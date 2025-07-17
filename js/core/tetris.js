@@ -587,8 +587,12 @@ class TetrisGame {
                             gameOverlay.appendChild(gameOverModal);
                         }
                         
-                        // Reset and restart immediately
-                        eventSystem.emit(GAME_EVENTS.GAME_RESTART);
+                        // Direct call to avoid event loops
+                        if (window.TetrisGame && typeof window.TetrisGame.restartGame === 'function') {
+                            window.TetrisGame.restartGame();
+                        } else {
+                            eventSystem.emit(GAME_EVENTS.GAME_RESTART);
+                        }
                     };
                 }
                 
@@ -1046,6 +1050,44 @@ class TetrisGame {
             console.info(`Optional element not found: ${id}`);
         }
         return element;
+    }
+
+    /**
+     * Cleanup method to prevent memory leaks
+     */
+    cleanup() {
+        console.log('🧹 Cleaning up TetrisGame resources...');
+        
+        // Stop game loop
+        if (gameLoop.isRunning) {
+            gameLoop.stop();
+        }
+        
+        // Unregister from game loop
+        gameLoop.offUpdate('tetris-core');
+        gameLoop.offRender('tetris-core');
+        
+        // Clear all system references
+        this.systems = {
+            renderer: null,
+            input: null,
+            audio: null,
+            ui: null,
+            themes: null,
+            board: null,
+            pieces: null,
+            scoring: null
+        };
+        
+        // Clear DOM element references
+        this.elements = {};
+        
+        // Clear global reference
+        if (window.TetrisGame === this) {
+            window.TetrisGame = null;
+        }
+        
+        console.log('✅ TetrisGame cleanup complete');
     }
 }
 

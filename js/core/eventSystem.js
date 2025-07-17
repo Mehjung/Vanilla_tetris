@@ -210,6 +210,17 @@ class EventSystem {
             console.log(`  ${eventType}: ${listeners.length} listeners`);
         }
     }
+
+    
+    /**
+     * Clear all event listeners (for cleanup)
+     */
+    clear() {
+        const listenerCount = Array.from(this.listeners.values()).reduce((sum, arr) => sum + arr.length, 0);
+        console.log(`🧹 Clearing ${listenerCount} event listeners`);
+        this.listeners.clear();
+        this.queue = [];
+    }
 }
 
 // Game Event Constants
