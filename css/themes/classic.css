@@ -1,0 +1,312 @@
+/* ===================================
+   CLASSIC THEME
+   Traditional Tetris Colors & Style
+   =================================== */
+
+:root {
+    /* Primary Colors */
+    --color-primary: #4a9eff;
+    --color-primary-light: #6bb2ff;
+    --color-primary-dark: #3a8eef;
+    --color-primary-rgb: 74, 158, 255;
+    --color-primary-glow: rgba(74, 158, 255, 0.5);
+    
+    /* Secondary Colors */
+    --color-secondary: #2d5aa0;
+    --color-secondary-light: #3d6ab0;
+    --color-secondary-dark: #1d4a90;
+    
+    /* Accent Colors */
+    --color-accent: #ff6b35;
+    --color-accent-light: #ff7b45;
+    --color-accent-dark: #ef5b25;
+    --color-accent-rgb: 255, 107, 53;
+    --color-accent-glow: rgba(255, 107, 53, 0.5);
+    
+    /* Text Colors */
+    --color-text-primary: #ffffff;
+    --color-text-secondary: #b0b0b0;
+    --color-text-muted: #808080;
+    
+    /* Background Colors */
+    --color-bg-primary: #1a1a2e;
+    --color-bg-secondary: #16213e;
+    --color-bg-tertiary: #0f3460;
+    
+    /* Tetris Piece Colors */
+    --piece-i: #00f0f0;  /* Cyan - I piece */
+    --piece-o: #f0f000;  /* Yellow - O piece */
+    --piece-t: #a000f0;  /* Purple - T piece */
+    --piece-s: #00f000;  /* Green - S piece */
+    --piece-z: #f00000;  /* Red - Z piece */
+    --piece-j: #0000f0;  /* Blue - J piece */
+    --piece-l: #f0a000;  /* Orange - L piece */
+    
+    /* Piece Glow Effects */
+    --piece-i-glow: rgba(0, 240, 240, 0.6);
+    --piece-o-glow: rgba(240, 240, 0, 0.6);
+    --piece-t-glow: rgba(160, 0, 240, 0.6);
+    --piece-s-glow: rgba(0, 240, 0, 0.6);
+    --piece-z-glow: rgba(240, 0, 0, 0.6);
+    --piece-j-glow: rgba(0, 0, 240, 0.6);
+    --piece-l-glow: rgba(240, 160, 0, 0.6);
+    
+    /* Game Board Colors */
+    --board-border: var(--color-primary);
+    --board-background: rgba(0, 0, 0, 0.8);
+    --board-grid: rgba(255, 255, 255, 0.1);
+    --board-shadow: var(--color-primary-glow);
+    
+    /* UI Element Colors */
+    --ui-panel-bg: rgba(255, 255, 255, 0.05);
+    --ui-panel-border: rgba(255, 255, 255, 0.1);
+    --ui-button-bg: rgba(255, 255, 255, 0.1);
+    --ui-button-hover: rgba(255, 255, 255, 0.2);
+    --ui-button-active: var(--color-primary);
+    
+    /* Status Colors */
+    --color-success: #22c55e;
+    --color-warning: #f59e0b;
+    --color-error: #ef4444;
+    --color-info: var(--color-primary);
+}
+
+/* Background Gradient */
+body {
+    background: linear-gradient(135deg, 
+        var(--color-bg-primary) 0%, 
+        var(--color-bg-secondary) 50%, 
+        var(--color-bg-tertiary) 100%);
+    background-attachment: fixed;
+}
+
+/* Animated Background Elements */
+body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: 
+        radial-gradient(circle at 20% 20%, rgba(74, 158, 255, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(255, 107, 53, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 40% 60%, rgba(160, 0, 240, 0.05) 0%, transparent 50%);
+    z-index: var(--z-background);
+    pointer-events: none;
+    animation: backgroundShift 20s ease-in-out infinite;
+}
+
+@keyframes backgroundShift {
+    0%, 100% {
+        transform: translateX(0) translateY(0);
+    }
+    25% {
+        transform: translateX(20px) translateY(-10px);
+    }
+    50% {
+        transform: translateX(-10px) translateY(20px);
+    }
+    75% {
+        transform: translateX(-20px) translateY(-15px);
+    }
+}
+
+/* Game Canvas Styling */
+#game-canvas {
+    box-shadow: 
+        0 0 30px var(--board-shadow),
+        0 0 60px rgba(var(--color-primary-rgb), 0.3),
+        inset 0 0 0 2px var(--board-border);
+    border-radius: 8px;
+}
+
+/* Piece Preview Canvases */
+#hold-canvas,
+.next-pieces canvas {
+    box-shadow: 
+        0 4px 12px rgba(0, 0, 0, 0.3),
+        0 0 15px rgba(var(--color-primary-rgb), 0.2);
+    border: 1px solid var(--ui-panel-border);
+}
+
+/* Score Display Enhancement */
+.score-value {
+    background: linear-gradient(45deg, var(--color-accent), var(--color-accent-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 10px var(--color-accent-glow));
+}
+
+/* Button Styling */
+.icon-btn {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.15), 
+        rgba(255, 255, 255, 0.05));
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 
+        0 4px 12px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.icon-btn:hover {
+    background: linear-gradient(135deg, 
+        rgba(var(--color-primary-rgb), 0.3), 
+        rgba(var(--color-primary-rgb), 0.1));
+    box-shadow: 
+        0 6px 16px rgba(0, 0, 0, 0.4),
+        0 0 20px var(--color-primary-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.game-btn.primary {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+    box-shadow: 
+        0 4px 12px rgba(0, 0, 0, 0.3),
+        0 0 20px var(--color-primary-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border: 1px solid var(--color-primary-light);
+}
+
+.game-btn.primary:hover {
+    background: linear-gradient(135deg, var(--color-primary-light), var(--color-primary));
+    box-shadow: 
+        0 6px 16px rgba(0, 0, 0, 0.4),
+        0 0 30px var(--color-primary-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Panel Styling */
+.left-panel > div,
+.right-panel > div {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.08), 
+        rgba(255, 255, 255, 0.02));
+    border: 1px solid var(--ui-panel-border);
+    box-shadow: 
+        0 8px 24px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Mobile Controls */
+.mobile-btn {
+    background: linear-gradient(135deg, 
+        rgba(255, 255, 255, 0.12), 
+        rgba(255, 255, 255, 0.04));
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 
+        0 4px 12px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.mobile-btn.large {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+    border: 1px solid var(--color-primary-light);
+    box-shadow: 
+        0 6px 16px rgba(0, 0, 0, 0.4),
+        0 0 25px var(--color-primary-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Settings Panel */
+.settings-content {
+    background: linear-gradient(135deg, 
+        rgba(26, 26, 46, 0.95), 
+        rgba(22, 33, 62, 0.95));
+    border: 1px solid rgba(var(--color-primary-rgb), 0.3);
+    box-shadow: 
+        0 20px 60px rgba(0, 0, 0, 0.5),
+        0 0 40px var(--color-primary-glow);
+}
+
+.settings-header {
+    background: linear-gradient(135deg, 
+        rgba(var(--color-primary-rgb), 0.2), 
+        rgba(var(--color-primary-rgb), 0.05));
+    border-bottom: 1px solid rgba(var(--color-primary-rgb), 0.3);
+}
+
+/* Loading Screen */
+.loading-screen {
+    background: linear-gradient(135deg, 
+        var(--color-bg-primary), 
+        var(--color-bg-secondary), 
+        var(--color-bg-tertiary));
+}
+
+.loading-title {
+    background: linear-gradient(45deg, 
+        var(--color-primary), 
+        var(--color-accent), 
+        var(--piece-t), 
+        var(--piece-s));
+    background-size: 400% 400%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: gradientShift 3s ease-in-out infinite, titleGlow 2s ease-in-out infinite;
+}
+
+@keyframes titleGlow {
+    0%, 100% {
+        filter: drop-shadow(0 0 20px var(--color-primary-glow));
+    }
+    50% {
+        filter: drop-shadow(0 0 40px var(--color-accent-glow));
+    }
+}
+
+/* Notification Styling */
+.notification {
+    background: linear-gradient(135deg, 
+        rgba(0, 0, 0, 0.9), 
+        rgba(26, 26, 46, 0.9));
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 
+        0 8px 24px rgba(0, 0, 0, 0.4),
+        0 0 20px rgba(var(--color-primary-rgb), 0.2);
+}
+
+/* Achievement Popup */
+.achievement-popup {
+    background: linear-gradient(135deg, 
+        rgba(255, 215, 0, 0.95), 
+        rgba(255, 140, 0, 0.95));
+    border: 2px solid #ffd700;
+    box-shadow: 
+        0 20px 60px rgba(0, 0, 0, 0.5),
+        0 0 50px rgba(255, 215, 0, 0.7),
+        inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    border-radius: 4px;
+    box-shadow: 0 0 10px rgba(var(--color-primary-rgb), 0.5);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(135deg, var(--color-primary-light), var(--color-accent-light));
+}
+
+/* Selection Styling */
+::selection {
+    background: rgba(var(--color-primary-rgb), 0.3);
+    color: var(--color-text-primary);
+}
+
+::-moz-selection {
+    background: rgba(var(--color-primary-rgb), 0.3);
+    color: var(--color-text-primary);
+}

@@ -1,0 +1,741 @@
+/**
+ * Tetris Deluxe - Advanced Renderer System
+ * High-performance canvas rendering with themes and effects
+ */
+
+import eventSystem, { GAME_EVENTS } from "../core/eventSystem.js";
+import gameState from "../core/gameState.js";
+
+/**
+ * Rendering configuration
+ */
+export const RENDER_CONFIG = {
+  CELL_SIZE: 40, // Better fit: 10*40 = 400px width, 20*40 = 800px height
+  BORDER_WIDTH: 2,
+  GRID_ALPHA: 0.1,
+  GHOST_ALPHA: 0.3,
+  CLEARING_ALPHA: 0.7,
+  ANIMATION_SPEED: 0.1,
+  OFFSET_X: 0, // No offset needed - perfect fit
+  OFFSET_Y: 0, // No offset needed - perfect fit
+
+  // High refresh rate compensation
+  get EFFECTIVE_ANIMATION_SPEED() {
+    // Slower animations on high refresh rate to maintain same visual speed
+    const currentFPS = performance?.now
+      ? window.gameLoop?.currentFPS || 60
+      : 60;
+    return currentFPS > 90 ? this.ANIMATION_SPEED * 0.6 : this.ANIMATION_SPEED;
+  },
+};
+
+/**
+ * Color themes
+ */
+export const COLOR_THEMES = {
+  classic: {
+    background: "#000011",
+    border: "#444444",
+    grid: "#333333",
+    ghost: "#666666",
+  },
+  dark: {
+    background: "#1a1a1a",
+    border: "#555555",
+    grid: "#2a2a2a",
+    ghost: "#777777",
+  },
+  neon: {
+    background: "#0a0a0a",
+    border: "#00ffff",
+    grid: "#003333",
+    ghost: "#00aaaa",
+  },
+};
+
+/**
+ * Advanced canvas renderer
+ */
+export class Renderer {
+  constructor() {
+    this.canvas = null;
+    this.context = null;
+    this.theme = "classic";
+    this.animationFrame = 0;
+
+    // Rendering state
+    this.boardData = null;
+    this.currentPiece = null;
+    this.ghostPiece = null;
+
+    // Animation tracking
+    this.animations = [];
+    this.particles = [];
+  }
+
+  /**
+   * Initialize renderer
+   */
+  initialize() {
+    this.canvas = document.getElementById("game-canvas");
+    if (!this.canvas) {
+      console.error("Game canvas not found");
+      return false;
+    }
+
+    // Force canvas to be visible
+    this.canvas.style.display = "block";
+    this.canvas.style.visibility = "visible";
+    this.canvas.style.opacity = "1";
+
+    this.context = this.canvas.getContext("2d");
+    this.setupCanvas();
+    this.setupEventListeners();
+
+    console.log("🎨 Renderer initialized");
+    return true;
+  }
+
+  /**
+   * Setup canvas properties
+   */
+  setupCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+
+    // Force canvas size directly
+    this.canvas.width = 400;
+    this.canvas.height = 800;
+    this.canvas.style.width = "400px";
+    this.canvas.style.height = "800px";
+
+    // Set pixel-perfect dimensions
+    this.canvas.width = 400 * dpr;
+    this.canvas.height = 800 * dpr;
+
+    // Scale context to match display size
+    this.context.scale(dpr, dpr);
+    this.context.imageSmoothingEnabled = false;
+    this.context.textBaseline = "top";
+
+    console.log("🎨 Canvas setup (forced):", {
+      displaySize: "400x800",
+      actualSize: `${this.canvas.width}x${this.canvas.height}`,
+      dpr: dpr,
+    });
+  }
+
+  /**
+   * Setup event listeners
+   */
+  setupEventListeners() {
+    eventSystem.on(GAME_EVENTS.THEME_CHANGE, (event) => {
+      this.setTheme(event.data.theme);
+    });
+
+    eventSystem.on(GAME_EVENTS.LINE_CLEAR_START, (event) => {
+      this.addClearAnimation(event.data.lines);
+    });
+
+    eventSystem.on(GAME_EVENTS.PIECE_LOCK, (event) => {
+      this.addLockEffect(event.data.piece, event.data.position);
+    });
+
+    // REMOVED: TetrisGame now handles restart coordination directly
+
+    window.addEventListener("resize", () => {
+      this.setupCanvas();
+    });
+  }
+
+  /**
+   * Set rendering theme
+   */
+  setTheme(themeName) {
+    if (COLOR_THEMES[themeName]) {
+      this.theme = themeName;
+      console.log(`🎨 Theme set to: ${themeName}`);
+    }
+  }
+
+  /**
+   * Main render method
+   */
+  render(deltaTime) {
+    this.clear();
+    this.updateAnimations(deltaTime);
+
+    if (this.boardData) {
+      this.renderBoard();
+    } else {
+      // Render a simple test pattern if no board data
+      this.context.fillStyle = "#ff0000";
+      this.context.fillRect(10, 10, 50, 50);
+      this.context.fillStyle = "#ffffff";
+      this.context.font = "16px Arial";
+      this.context.fillText("No Board Data", 70, 30);
+    }
+
+    if (this.ghostPiece) {
+      this.renderGhostPiece();
+    }
+
+    if (this.currentPiece) {
+      this.renderCurrentPiece();
+    }
+
+    this.renderAnimations();
+    this.renderParticles();
+
+    this.animationFrame++;
+  }
+
+  /**
+   * Clear canvas
+   */
+  clear() {
+    const theme = COLOR_THEMES[this.theme];
+    this.context.fillStyle = theme.background;
+
+    // Get display size (not pixel size)
+    const displayWidth = this.canvas.width / (window.devicePixelRatio || 1);
+    const displayHeight = this.canvas.height / (window.devicePixelRatio || 1);
+
+    this.context.fillRect(0, 0, displayWidth, displayHeight);
+
+    // Always render a border to show canvas is working
+    this.context.strokeStyle = "#00ff00";
+    this.context.lineWidth = 2;
+    this.context.strokeRect(1, 1, displayWidth - 2, displayHeight - 2);
+  }
+
+  /**
+   * Reset renderer state and clear all canvases
+   */
+  reset() {
+    console.log('🎨 Renderer: Resetting all renderer state');
+    
+    // Clear main game canvas
+    this.clear();
+    
+    // Clear animations and particles
+    this.animations = [];
+    this.particles = [];
+    
+    // Clear hold canvas
+    const holdCanvas = document.getElementById('hold-canvas');
+    if (holdCanvas) {
+      const holdCtx = holdCanvas.getContext('2d');
+      holdCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+      console.log('🎨 Cleared hold canvas');
+    }
+    
+    // Clear next piece canvases
+    for (let i = 0; i < 3; i++) {
+      const nextCanvas = document.getElementById(`next-${i + 1}`);
+      if (nextCanvas) {
+        const nextCtx = nextCanvas.getContext('2d');
+        nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+        console.log(`🎨 Cleared next canvas ${i}`);
+      }
+    }
+    
+    // Reset internal state
+    this.boardData = null;
+    this.currentPiece = null;
+    this.ghostPiece = null;
+    this.heldPiece = null;
+    this.nextPieces = [];
+    
+    // Force clear next pieces display by updating with empty array
+    this.updateNextPieces([]);
+    
+    console.log('🎨 Renderer reset complete');
+  }
+
+  /**
+   * Render game board
+   */
+  renderBoard() {
+    const { grid, width, height } = this.boardData;
+    const theme = COLOR_THEMES[this.theme];
+    const cellSize = RENDER_CONFIG.CELL_SIZE;
+    const offsetX = RENDER_CONFIG.OFFSET_X;
+    const offsetY = RENDER_CONFIG.OFFSET_Y;
+
+    // Save context and translate to board position
+    this.context.save();
+    this.context.translate(offsetX, offsetY);
+
+    // Render grid lines
+    this.context.strokeStyle = theme.grid;
+    this.context.globalAlpha = RENDER_CONFIG.GRID_ALPHA;
+    this.context.lineWidth = 1;
+
+    // Vertical lines
+    for (let x = 0; x <= width; x++) {
+      this.context.beginPath();
+      this.context.moveTo(x * cellSize, 0);
+      this.context.lineTo(x * cellSize, height * cellSize);
+      this.context.stroke();
+    }
+
+    // Horizontal lines
+    for (let y = 0; y <= height; y++) {
+      this.context.beginPath();
+      this.context.moveTo(0, y * cellSize);
+      this.context.lineTo(width * cellSize, y * cellSize);
+      this.context.stroke();
+    }
+
+    this.context.globalAlpha = 1.0;
+
+    // Render filled cells
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        const cell = grid[row][col];
+        if (cell.type === 1) {
+          // FILLED
+          this.renderCell(col, row, cell.color, 1.0);
+        } else if (cell.type === 4) {
+          // CLEARING
+          const alpha = RENDER_CONFIG.CLEARING_ALPHA;
+          this.renderCell(col, row, cell.color, alpha);
+        }
+      }
+    }
+
+    // Render board border
+    this.context.strokeStyle = theme.border;
+    this.context.lineWidth = RENDER_CONFIG.BORDER_WIDTH;
+    this.context.strokeRect(
+      -RENDER_CONFIG.BORDER_WIDTH / 2,
+      -RENDER_CONFIG.BORDER_WIDTH / 2,
+      width * cellSize + RENDER_CONFIG.BORDER_WIDTH,
+      height * cellSize + RENDER_CONFIG.BORDER_WIDTH
+    );
+
+    // Restore context
+    this.context.restore();
+  }
+
+  /**
+   * Render ghost piece
+   */
+  renderGhostPiece() {
+    if (!this.ghostPiece) return;
+
+    const { shape, position, color } = this.ghostPiece;
+    const theme = COLOR_THEMES[this.theme];
+    const offsetX = RENDER_CONFIG.OFFSET_X;
+    const offsetY = RENDER_CONFIG.OFFSET_Y;
+
+    // Save context and translate to board position
+    this.context.save();
+    this.context.translate(offsetX, offsetY);
+
+    for (let row = 0; row < shape.length; row++) {
+      for (let col = 0; col < shape[row].length; col++) {
+        if (shape[row][col] === 1) {
+          const x = position.x + col;
+          const y = position.y + row;
+          this.renderCell(x, y, theme.ghost, RENDER_CONFIG.GHOST_ALPHA);
+        }
+      }
+    }
+
+    this.context.restore();
+  }
+
+  /**
+   * Render current piece
+   */
+  renderCurrentPiece() {
+    if (!this.currentPiece) return;
+
+    const { shape, position, color } = this.currentPiece;
+    const offsetX = RENDER_CONFIG.OFFSET_X;
+    const offsetY = RENDER_CONFIG.OFFSET_Y;
+
+    // Save context and translate to board position
+    this.context.save();
+    this.context.translate(offsetX, offsetY);
+
+    for (let row = 0; row < shape.length; row++) {
+      for (let col = 0; col < shape[row].length; col++) {
+        if (shape[row][col] === 1) {
+          const x = position.x + col;
+          const y = position.y + row;
+          this.renderCell(x, y, color, 1.0);
+        }
+      }
+    }
+
+    this.context.restore();
+  }
+
+  /**
+   * Render individual cell
+   */
+  renderCell(x, y, color, alpha = 1.0) {
+    const cellSize = RENDER_CONFIG.CELL_SIZE;
+    const pixelX = x * cellSize;
+    const pixelY = y * cellSize;
+
+    this.context.globalAlpha = alpha;
+
+    // Fill cell - full size for perfect canvas utilization
+    this.context.fillStyle = color;
+    this.context.fillRect(pixelX, pixelY, cellSize, cellSize);
+
+    // Add subtle border effect
+    this.context.strokeStyle = "rgba(255, 255, 255, 0.2)";
+    this.context.lineWidth = 1;
+    this.context.strokeRect(pixelX, pixelY, cellSize, cellSize);
+
+    this.context.globalAlpha = 1.0;
+  }
+
+  /**
+   * Update animations
+   */
+  updateAnimations(deltaTime) {
+    this.animations = this.animations.filter((animation) => {
+      animation.progress += deltaTime * RENDER_CONFIG.EFFECTIVE_ANIMATION_SPEED;
+      return animation.progress < 1.0;
+    });
+
+    this.particles = this.particles.filter((particle) => {
+      particle.life -= deltaTime;
+      particle.x += particle.vx * deltaTime;
+      particle.y += particle.vy * deltaTime;
+      particle.vy += 0.5 * deltaTime; // Gravity
+      return particle.life > 0;
+    });
+  }
+
+  /**
+   * Render animations
+   */
+  renderAnimations() {
+    this.animations.forEach((animation) => {
+      if (animation.type === "line_clear") {
+        this.renderLineClearAnimation(animation);
+      }
+    });
+  }
+
+  /**
+   * Render particles
+   */
+  renderParticles() {
+    this.particles.forEach((particle) => {
+      const alpha = particle.life / particle.maxLife;
+      this.context.globalAlpha = alpha;
+      this.context.fillStyle = particle.color;
+
+      this.context.beginPath();
+      this.context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      this.context.fill();
+    });
+
+    this.context.globalAlpha = 1.0;
+  }
+
+  /**
+   * Render line clear animation
+   */
+  renderLineClearAnimation(animation) {
+    const { lines, progress } = animation;
+    const cellSize = RENDER_CONFIG.CELL_SIZE;
+    const alpha = 1.0 - progress;
+
+    this.context.globalAlpha = alpha;
+    this.context.fillStyle = "#ffffff";
+
+    lines.forEach((row) => {
+      const y = row * cellSize;
+      const width = this.boardData.width * cellSize;
+      this.context.fillRect(0, y, width, cellSize);
+    });
+
+    this.context.globalAlpha = 1.0;
+  }
+
+  /**
+   * Add line clear animation
+   */
+  addClearAnimation(lines) {
+    this.animations.push({
+      type: "line_clear",
+      lines: lines,
+      progress: 0,
+      duration: 300,
+    });
+
+    // Add particles for each cleared line
+    lines.forEach((row) => {
+      this.addLineClearParticles(row);
+    });
+  }
+
+  /**
+   * Add line clear particles
+   */
+  addLineClearParticles(row) {
+    const cellSize = RENDER_CONFIG.CELL_SIZE;
+    const y = row * cellSize + cellSize / 2;
+    const width = this.boardData.width * cellSize;
+
+    for (let i = 0; i < 10; i++) {
+      this.particles.push({
+        x: Math.random() * width,
+        y: y,
+        vx: (Math.random() - 0.5) * 200,
+        vy: -Math.random() * 100 - 50,
+        size: Math.random() * 3 + 1,
+        color: `hsl(${Math.random() * 360}, 100%, 50%)`,
+        life: 1.0,
+        maxLife: 1.0,
+      });
+    }
+  }
+
+  /**
+   * Add piece lock effect
+   */
+  addLockEffect(piece, position) {
+    const cellSize = RENDER_CONFIG.CELL_SIZE;
+    const shape = piece.getCurrentShape();
+
+    for (let row = 0; row < shape.length; row++) {
+      for (let col = 0; col < shape[row].length; col++) {
+        if (shape[row][col] === 1) {
+          const x = (position.x + col) * cellSize + cellSize / 2;
+          const y = (position.y + row) * cellSize + cellSize / 2;
+
+          // Add sparkle particles
+          for (let i = 0; i < 3; i++) {
+            this.particles.push({
+              x: x,
+              y: y,
+              vx: (Math.random() - 0.5) * 100,
+              vy: (Math.random() - 0.5) * 100,
+              size: Math.random() * 2 + 1,
+              color: piece.color,
+              life: 0.5,
+              maxLife: 0.5,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Update render data
+   */
+  updateBoardData(boardData) {
+    this.boardData = boardData;
+  }
+
+  /**
+   * Update current piece
+   */
+  updateCurrentPiece(piece) {
+    this.currentPiece = piece;
+  }
+
+  /**
+   * Update ghost piece
+   */
+  updateGhostPiece(ghostPiece) {
+    this.ghostPiece = ghostPiece;
+  }
+
+    /**
+     * Update hold piece display
+     */
+    updateHoldPiece(holdPiece) {
+        const holdCanvas = document.getElementById('hold-canvas');
+        if (!holdCanvas) {
+            console.warn('⚠️ Hold canvas not found');
+            return;
+        }
+        
+        const ctx = holdCanvas.getContext('2d');
+        const cellSize = 24; // Smaller cells for preview
+        
+        // Clear canvas
+        ctx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+        
+        if (!holdPiece) {
+            console.log('🔄 No hold piece to display');
+            return;
+        }
+        
+        console.log('🔄 Rendering hold piece:', holdPiece);
+        
+        // Get piece shape - handle both piece object and shape data
+        let shape, pieceType;
+        
+        if (holdPiece.shapes) {
+            // It's a piece with shapes array
+            shape = holdPiece.shapes[0];
+            pieceType = holdPiece.type;
+        } else if (holdPiece.getCurrentShape) {
+            // It's a piece object with methods
+            shape = holdPiece.getCurrentShape();
+            pieceType = holdPiece.type;
+        } else {
+            console.warn('⚠️ Invalid hold piece format:', holdPiece);
+            return;
+        }
+        
+        // Use theme colors or fallback
+        const colors = {
+            'I': '#00f0f0', // Cyan
+            'O': '#f0f000', // Yellow  
+            'T': '#a000f0', // Purple
+            'S': '#00f000', // Green
+            'Z': '#f00000', // Red
+            'J': '#0000f0', // Blue
+            'L': '#f0a000'  // Orange
+        };
+        
+        const pieceColor = colors[pieceType] || '#ffffff';
+        
+        // Calculate centering offset
+        const offsetX = (holdCanvas.width - shape[0].length * cellSize) / 2;
+        const offsetY = (holdCanvas.height - shape.length * cellSize) / 2;
+        
+        // Render piece
+        shape.forEach((row, y) => {
+            row.forEach((cell, x) => {
+                if (cell) {
+                    const drawX = offsetX + x * cellSize;
+                    const drawY = offsetY + y * cellSize;
+                    
+                    // Draw cell with border
+                    ctx.fillStyle = pieceColor;
+                    ctx.fillRect(drawX, drawY, cellSize - 1, cellSize - 1);
+                    
+                    // Add subtle border
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(drawX, drawY, cellSize - 1, cellSize - 1);
+                }
+            });
+        });
+        
+        console.log('✅ Hold piece rendered successfully');
+    }
+
+    /**
+     * Update next pieces display
+     */
+    updateNextPieces(nextPieces) {
+        if (!nextPieces || nextPieces.length === 0) return;
+        
+        const nextCanvases = [
+            document.getElementById('next-1'),
+            document.getElementById('next-2'),
+            document.getElementById('next-3')
+        ];
+        
+        console.log('🔄 Updating next pieces - Available:', nextPieces.length, 'Canvas elements:', nextCanvases.length);
+        
+        nextCanvases.forEach((canvas, index) => {
+            if (!canvas) {
+                console.warn(`⚠️ Next canvas ${index + 1} not found`);
+                return;
+            }
+            
+            const ctx = canvas.getContext('2d');
+            const cellSize = index === 0 ? 16 : 12; // Smaller for subsequent pieces
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (!nextPieces[index]) {
+                console.log(`🔄 No piece for next-${index + 1}`);
+                return;
+            }
+            
+            const piece = nextPieces[index];
+            console.log(`🔄 Rendering next-${index + 1}:`, piece.type);
+            
+            // Get piece shape - handle both piece object and shape data
+            let shape, pieceType;
+            
+            if (piece.shapes) {
+                shape = piece.shapes[0];
+                pieceType = piece.type;
+            } else if (piece.getCurrentShape) {
+                shape = piece.getCurrentShape();
+                pieceType = piece.type;
+            } else {
+                console.warn('⚠️ Invalid next piece format:', piece);
+                return;
+            }
+            
+            // Use theme colors
+            const colors = {
+                'I': '#00f0f0', // Cyan
+                'O': '#f0f000', // Yellow  
+                'T': '#a000f0', // Purple
+                'S': '#00f000', // Green
+                'Z': '#f00000', // Red
+                'J': '#0000f0', // Blue
+                'L': '#f0a000'  // Orange
+            };
+            
+            const pieceColor = colors[pieceType] || '#ffffff';
+            
+            // Calculate centering offset
+            const offsetX = (canvas.width - shape[0].length * cellSize) / 2;
+            const offsetY = (canvas.height - shape.length * cellSize) / 2;
+            
+            // Render piece
+            shape.forEach((row, y) => {
+                row.forEach((cell, x) => {
+                    if (cell) {
+                        const drawX = offsetX + x * cellSize;
+                        const drawY = offsetY + y * cellSize;
+                        
+                        // Draw cell
+                        ctx.fillStyle = pieceColor;
+                        ctx.fillRect(drawX, drawY, cellSize - 1, cellSize - 1);
+                        
+                        // Add border
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+                        ctx.lineWidth = 0.5;
+                        ctx.strokeRect(drawX, drawY, cellSize - 1, cellSize - 1);
+                    }
+                });
+            });
+        });
+        
+        console.log('✅ Next pieces update completed');
+    }
+
+  /**
+   * Debug renderer
+   */
+  debug() {
+    console.log("🎨 Renderer Debug:");
+    console.log(`Theme: ${this.theme}`);
+    console.log(`Canvas size: ${this.canvas.width}x${this.canvas.height}`);
+    console.log(`Animations: ${this.animations.length}`);
+    console.log(`Particles: ${this.particles.length}`);
+  }
+}
+
+// Create global instance
+export const renderer = new Renderer();
+
+// Global debug access
+if (typeof window !== "undefined") {
+  window.TetrisRenderer = renderer;
+}
+
+export default renderer;

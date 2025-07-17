@@ -1,0 +1,214 @@
+/* ===================================
+   ICE THEME
+   Cool Winter Theme with Ice Colors
+   =================================== */
+
+:root {
+    /* Primary Colors */
+    --color-primary: #87ceeb;
+    --color-primary-light: #a7deff;
+    --color-primary-dark: #6bb8d8;
+    --color-primary-rgb: 135, 206, 235;
+    --color-primary-glow: rgba(135, 206, 235, 0.6);
+    
+    /* Secondary Colors */
+    --color-secondary: #4682b4;
+    --color-secondary-light: #5f9ea0;
+    --color-secondary-dark: #2e5984;
+    
+    /* Accent Colors */
+    --color-accent: #b0e0e6;
+    --color-accent-light: #c0f0f6;
+    --color-accent-dark: #a0d0d6;
+    --color-accent-rgb: 176, 224, 230;
+    --color-accent-glow: rgba(176, 224, 230, 0.6);
+    
+    /* Text Colors */
+    --color-text-primary: #2e5984;
+    --color-text-secondary: #4682b4;
+    --color-text-muted: #6bb8d8;
+    
+    /* Background Colors */
+    --color-bg-primary: #e6f3ff;
+    --color-bg-secondary: #cce7f0;
+    --color-bg-tertiary: #b8dae6;
+    
+    /* Tetris Piece Colors - Ice Variants */
+    --piece-i: #00bfff;  /* Deep Sky Blue */
+    --piece-o: #f0f8ff;  /* Alice Blue */
+    --piece-t: #b0e0e6;  /* Powder Blue */
+    --piece-s: #afeeee;  /* Pale Turquoise */
+    --piece-z: #add8e6;  /* Light Blue */
+    --piece-j: #4682b4;  /* Steel Blue */
+    --piece-l: #5f9ea0;  /* Cadet Blue */
+    
+    /* Game Board Colors */
+    --board-border: var(--color-primary);
+    --board-background: rgba(240, 248, 255, 0.9);
+    --board-grid: rgba(70, 130, 180, 0.1);
+    --board-shadow: var(--color-primary-glow);
+    
+    /* UI Element Colors */
+    --ui-panel-bg: rgba(240, 248, 255, 0.8);
+    --ui-panel-border: rgba(70, 130, 180, 0.3);
+    --ui-button-bg: rgba(135, 206, 235, 0.2);
+    --ui-button-hover: rgba(135, 206, 235, 0.4);
+    --ui-button-active: var(--color-primary);
+    
+    /* Status Colors */
+    --color-success: #20b2aa;
+    --color-warning: #daa520;
+    --color-error: #dc143c;
+    --color-info: var(--color-primary);
+}
+
+/* Ice Background */
+body {
+    background: linear-gradient(135deg, 
+        var(--color-bg-primary) 0%, 
+        var(--color-bg-secondary) 50%, 
+        var(--color-bg-tertiary) 100%);
+    background-attachment: fixed;
+    color: var(--color-text-primary);
+}
+
+/* Ice Header */
+.game-header {
+    background: rgba(240, 248, 255, 0.9);
+    border-bottom: 2px solid var(--color-primary);
+    box-shadow: 0 0 20px var(--color-primary-glow);
+    backdrop-filter: blur(10px);
+}
+
+.game-title {
+    color: var(--color-primary-dark);
+    text-shadow: 0 0 20px var(--color-primary-glow);
+}
+
+/* Ice Score Display */
+.score-value {
+    color: var(--color-primary-dark);
+    text-shadow: 0 0 15px var(--color-primary-glow);
+}
+
+/* Ice Buttons */
+.icon-btn {
+    background: linear-gradient(135deg, 
+        rgba(240, 248, 255, 0.8), 
+        rgba(176, 224, 230, 0.6));
+    border: 2px solid var(--color-primary);
+    box-shadow: 0 0 15px var(--color-primary-glow);
+    backdrop-filter: blur(10px);
+    color: var(--color-text-primary);
+}
+
+.icon-btn:hover {
+    background: linear-gradient(135deg, 
+        rgba(240, 248, 255, 0.9), 
+        rgba(176, 224, 230, 0.8));
+    box-shadow: 0 0 25px var(--color-primary-glow);
+    transform: translateY(-2px);
+}
+
+.game-btn.primary {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+    box-shadow: 0 0 20px var(--color-primary-glow);
+    border: 2px solid var(--color-accent);
+    color: white;
+}
+
+/* Ice Panels */
+.left-panel > div,
+.right-panel > div {
+    background: linear-gradient(135deg, 
+        rgba(240, 248, 255, 0.85), 
+        rgba(176, 224, 230, 0.7));
+    border: 2px solid rgba(135, 206, 235, 0.4);
+    box-shadow: 0 0 20px rgba(135, 206, 235, 0.2);
+    backdrop-filter: blur(10px);
+    color: var(--color-text-primary);
+}
+
+/* Ice Canvas */
+#game-canvas {
+    border: 3px solid var(--color-primary);
+    box-shadow: 0 0 30px var(--color-primary-glow);
+    background: rgba(240, 248, 255, 0.95);
+    backdrop-filter: blur(5px);
+}
+
+/* Settings Panel Ice */
+.settings-content {
+    background: linear-gradient(135deg, 
+        rgba(240, 248, 255, 0.95), 
+        rgba(176, 224, 230, 0.9));
+    border: 2px solid var(--color-primary);
+    box-shadow: 0 0 40px var(--color-primary-glow);
+    backdrop-filter: blur(15px);
+    color: var(--color-text-primary);
+}
+
+.settings-header {
+    background: linear-gradient(135deg, 
+        rgba(135, 206, 235, 0.3), 
+        rgba(176, 224, 230, 0.2));
+    border-bottom: 2px solid var(--color-primary);
+}
+
+.settings-header h2 {
+    color: var(--color-primary-dark);
+}
+
+/* Loading Screen Ice */
+.loading-screen {
+    background: linear-gradient(135deg, 
+        var(--color-bg-primary), 
+        var(--color-bg-secondary), 
+        var(--color-bg-tertiary));
+}
+
+.loading-title {
+    color: var(--color-primary-dark);
+    text-shadow: 0 0 30px var(--color-primary-glow);
+}
+
+/* Ice Notifications */
+.notification {
+    background: linear-gradient(135deg, 
+        rgba(240, 248, 255, 0.95), 
+        rgba(176, 224, 230, 0.9));
+    border: 1px solid var(--color-primary);
+    border-left: 4px solid var(--color-accent);
+    box-shadow: 0 0 25px rgba(135, 206, 235, 0.3);
+    backdrop-filter: blur(10px);
+    color: var(--color-text-primary);
+}
+
+/* Mobile Controls Ice */
+.mobile-btn {
+    background: linear-gradient(135deg, 
+        rgba(240, 248, 255, 0.8), 
+        rgba(176, 224, 230, 0.6));
+    border: 2px solid rgba(135, 206, 235, 0.5);
+    box-shadow: 0 0 15px rgba(135, 206, 235, 0.3);
+    backdrop-filter: blur(10px);
+    color: var(--color-text-primary);
+}
+
+.mobile-btn.large {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+    box-shadow: 0 0 30px var(--color-primary-glow);
+    color: white;
+}
+
+/* Ice Scrollbars */
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    box-shadow: 0 0 10px var(--color-primary-glow);
+}
+
+/* Ice Selection */
+::selection {
+    background: rgba(135, 206, 235, 0.3);
+    color: var(--color-text-primary);
+}

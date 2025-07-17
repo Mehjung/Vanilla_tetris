@@ -1,0 +1,275 @@
+/* ===================================
+   DARK THEME
+   Sleek Dark Mode with Blue Accents
+   =================================== */
+
+:root {
+    /* Primary Colors */
+    --color-primary: #3c6e71;
+    --color-primary-light: #52848a;
+    --color-primary-dark: #284d52;
+    --color-primary-rgb: 60, 110, 113;
+    --color-primary-glow: rgba(60, 110, 113, 0.6);
+    
+    /* Secondary Colors */
+    --color-secondary: #1d3a3d;
+    --color-secondary-light: #2d4a4d;
+    --color-secondary-dark: #0d2a2d;
+    
+    /* Accent Colors */
+    --color-accent: #52b788;
+    --color-accent-light: #62c798;
+    --color-accent-dark: #42a778;
+    --color-accent-rgb: 82, 183, 136;
+    --color-accent-glow: rgba(82, 183, 136, 0.6);
+    
+    /* Text Colors */
+    --color-text-primary: #f8f9fa;
+    --color-text-secondary: #adb5bd;
+    --color-text-muted: #6c757d;
+    
+    /* Background Colors */
+    --color-bg-primary: #212529;
+    --color-bg-secondary: #343a40;
+    --color-bg-tertiary: #495057;
+    
+    /* Tetris Piece Colors - Dark Theme Variants */
+    --piece-i: #00d4ff;  /* Bright Cyan */
+    --piece-o: #ffd700;  /* Gold */
+    --piece-t: #9d4edd;  /* Purple */
+    --piece-s: #06ffa5;  /* Mint Green */
+    --piece-z: #ff006e;  /* Hot Pink */
+    --piece-j: #4361ee;  /* Blue */
+    --piece-l: #f77f00;  /* Orange */
+    
+    /* Piece Glow Effects */
+    --piece-i-glow: rgba(0, 212, 255, 0.7);
+    --piece-o-glow: rgba(255, 215, 0, 0.7);
+    --piece-t-glow: rgba(157, 78, 221, 0.7);
+    --piece-s-glow: rgba(6, 255, 165, 0.7);
+    --piece-z-glow: rgba(255, 0, 110, 0.7);
+    --piece-j-glow: rgba(67, 97, 238, 0.7);
+    --piece-l-glow: rgba(247, 127, 0, 0.7);
+    
+    /* Game Board Colors */
+    --board-border: var(--color-primary);
+    --board-background: rgba(0, 0, 0, 0.9);
+    --board-grid: rgba(255, 255, 255, 0.05);
+    --board-shadow: var(--color-primary-glow);
+    
+    /* UI Element Colors */
+    --ui-panel-bg: rgba(52, 58, 64, 0.8);
+    --ui-panel-border: rgba(255, 255, 255, 0.15);
+    --ui-button-bg: rgba(255, 255, 255, 0.1);
+    --ui-button-hover: rgba(255, 255, 255, 0.2);
+    --ui-button-active: var(--color-primary);
+    
+    /* Status Colors */
+    --color-success: #40916c;
+    --color-warning: #f48c06;
+    --color-error: #d90429;
+    --color-info: var(--color-primary);
+}
+
+/* Dark Background */
+body {
+    background: linear-gradient(135deg, 
+        var(--color-bg-primary) 0%, 
+        var(--color-bg-secondary) 50%, 
+        var(--color-bg-tertiary) 100%);
+    background-attachment: fixed;
+    color: var(--color-text-primary);
+}
+
+/* Animated Background Elements */
+body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: 
+        radial-gradient(circle at 15% 25%, rgba(60, 110, 113, 0.15) 0%, transparent 50%),
+        radial-gradient(circle at 85% 75%, rgba(82, 183, 136, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(157, 78, 221, 0.08) 0%, transparent 50%);
+    z-index: var(--z-background);
+    pointer-events: none;
+    animation: darkBackgroundShift 25s ease-in-out infinite;
+}
+
+@keyframes darkBackgroundShift {
+    0%, 100% {
+        transform: translateX(0) translateY(0) scale(1);
+    }
+    25% {
+        transform: translateX(15px) translateY(-20px) scale(1.02);
+    }
+    50% {
+        transform: translateX(-20px) translateY(15px) scale(0.98);
+    }
+    75% {
+        transform: translateX(-10px) translateY(-25px) scale(1.01);
+    }
+}
+
+/* Enhanced Dark Styling */
+.game-header {
+    background: rgba(33, 37, 41, 0.95);
+    border-bottom-color: rgba(255, 255, 255, 0.2);
+}
+
+.score-value {
+    background: linear-gradient(45deg, var(--color-accent), #06ffa5);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 15px var(--color-accent-glow));
+}
+
+/* Dark Button Styling */
+.icon-btn {
+    background: linear-gradient(135deg, 
+        rgba(60, 110, 113, 0.3), 
+        rgba(60, 110, 113, 0.1));
+    border: 1px solid rgba(60, 110, 113, 0.4);
+    box-shadow: 
+        0 4px 15px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.icon-btn:hover {
+    background: linear-gradient(135deg, 
+        rgba(60, 110, 113, 0.5), 
+        rgba(60, 110, 113, 0.2));
+    box-shadow: 
+        0 6px 20px rgba(0, 0, 0, 0.5),
+        0 0 25px var(--color-primary-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.game-btn.primary {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+    box-shadow: 
+        0 4px 15px rgba(0, 0, 0, 0.4),
+        0 0 25px var(--color-primary-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border: 1px solid var(--color-primary-light);
+}
+
+/* Dark Panels */
+.left-panel > div,
+.right-panel > div {
+    background: linear-gradient(135deg, 
+        rgba(52, 58, 64, 0.9), 
+        rgba(33, 37, 41, 0.8));
+    border: 1px solid var(--ui-panel-border);
+    box-shadow: 
+        0 8px 25px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Settings Panel Dark Mode */
+.settings-content {
+    background: linear-gradient(135deg, 
+        rgba(33, 37, 41, 0.98), 
+        rgba(52, 58, 64, 0.95));
+    border: 1px solid rgba(60, 110, 113, 0.4);
+    box-shadow: 
+        0 25px 70px rgba(0, 0, 0, 0.6),
+        0 0 50px var(--color-primary-glow);
+}
+
+.settings-header {
+    background: linear-gradient(135deg, 
+        rgba(60, 110, 113, 0.3), 
+        rgba(60, 110, 113, 0.1));
+    border-bottom: 1px solid rgba(60, 110, 113, 0.4);
+}
+
+/* Loading Screen Dark */
+.loading-screen {
+    background: linear-gradient(135deg, 
+        var(--color-bg-primary), 
+        var(--color-bg-secondary), 
+        var(--color-bg-tertiary));
+}
+
+.loading-title {
+    background: linear-gradient(45deg, 
+        var(--color-primary), 
+        var(--color-accent), 
+        #06ffa5, 
+        #4361ee);
+    background-size: 400% 400%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: gradientShift 4s ease-in-out infinite, darkTitleGlow 3s ease-in-out infinite;
+}
+
+@keyframes darkTitleGlow {
+    0%, 100% {
+        filter: drop-shadow(0 0 25px var(--color-primary-glow));
+    }
+    50% {
+        filter: drop-shadow(0 0 50px var(--color-accent-glow));
+    }
+}
+
+/* Dark Notifications */
+.notification {
+    background: linear-gradient(135deg, 
+        rgba(33, 37, 41, 0.95), 
+        rgba(52, 58, 64, 0.9));
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 
+        0 10px 30px rgba(0, 0, 0, 0.5),
+        0 0 25px rgba(60, 110, 113, 0.3);
+}
+
+/* Dark Scrollbars */
+::-webkit-scrollbar {
+    width: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(33, 37, 41, 0.8);
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    border-radius: 5px;
+    box-shadow: 0 0 15px rgba(60, 110, 113, 0.6);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(135deg, var(--color-primary-light), #62c798);
+}
+
+/* Dark Selection */
+::selection {
+    background: rgba(60, 110, 113, 0.4);
+    color: var(--color-text-primary);
+}
+
+/* Mobile Controls Dark */
+.mobile-btn {
+    background: linear-gradient(135deg, 
+        rgba(52, 58, 64, 0.8), 
+        rgba(33, 37, 41, 0.6));
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.mobile-btn.large {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark));
+}
+
+/* Canvas Dark Enhancement */
+#game-canvas {
+    box-shadow: 
+        0 0 40px var(--board-shadow),
+        0 0 80px rgba(60, 110, 113, 0.4),
+        inset 0 0 0 2px var(--board-border);
+}

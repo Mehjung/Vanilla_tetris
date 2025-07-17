@@ -1,0 +1,572 @@
+/**
+ * TETRIS DELUXE - Settings Panel Management
+ * Handles the advanced settings interface
+ */
+
+import eventSystem, { GAME_EVENTS } from '../core/eventSystem.js';
+import gameState from '../core/gameState.js';
+import storage from '../utils/storage.js';
+import themeManager from '../graphics/themes.js';
+
+class SettingsPanel {
+    constructor() {
+        this.isOpen = false;
+        this.currentTab = 'gameplay';
+        this.elements = {};
+        this.isInitialized = false;
+        
+        this.tabs = ['gameplay', 'controls', 'graphics', 'audio', 'about'];
+        this.keyListening = false;
+        this.listeningForKey = null;
+        
+        this.initializeEventListeners();
+    }
+
+    /**
+     * Initialize event system listeners
+     */
+    initializeEventListeners() {
+        eventSystem.on(GAME_EVENTS.SETTINGS_OPEN, () => this.open());
+        eventSystem.on(GAME_EVENTS.SETTINGS_CLOSE, () => this.close());
+    }
+
+    /**
+     * Initialize settings panel
+     */
+    initialize() {
+        if (this.isInitialized) return;
+
+        try {
+            this.findElements();
+            this.setupEventListeners();
+            this.loadSettings();
+            this.setupTabs();
+            this.setupRangeSliders();
+            this.setupControlMapping();
+            
+            this.isInitialized = true;
+            console.log('Settings panel initialized');
+            
+        } catch (error) {
+            console.error('Failed to initialize settings panel:', error);
+        }
+    }
+
+    /**
+     * Find and cache DOM elements
+     */
+    findElements() {
+        this.elements = {
+            panel: document.getElementById('settings-panel'),
+            closeBtn: document.getElementById('close-settings'),
+            tabs: document.querySelectorAll('.settings-tab'),
+            sections: document.querySelectorAll('.settings-section'),
+            
+            // Gameplay settings
+            ghostPiece: document.getElementById('ghost-piece'),
+            holdEnabled: document.getElementById('hold-enabled'),
+            nextPieces: document.getElementById('next-pieces'),
+            lockDelay: document.getElementById('lock-delay'),
+            
+            // Graphics settings
+            themeSelect: document.getElementById('theme-select'),
+            particleEffects: document.getElementById('particle-effects'),
+            screenShake: document.getElementById('screen-shake'),
+            animations: document.getElementById('animations'),
+            fpsDisplay: document.getElementById('fps-display'),
+            
+            // Audio settings
+            masterVolume: document.getElementById('master-volume'),
+            musicVolume: document.getElementById('music-volume'),
+            sfxVolume: document.getElementById('sfx-volume'),
+            audioTheme: document.getElementById('audio-theme'),
+            
+            // Controls
+            keyBinds: document.querySelectorAll('.key-bind'),
+            resetControls: document.getElementById('reset-controls')
+        };
+    }
+
+    /**
+     * Setup event listeners
+     */
+    setupEventListeners() {
+        // Close button
+        if (this.elements.closeBtn) {
+            this.elements.closeBtn.addEventListener('click', () => this.close());
+        }
+
+        // Close on overlay click
+        if (this.elements.panel) {
+            this.elements.panel.addEventListener('click', (event) => {
+                if (event.target === this.elements.panel) {
+                    this.close();
+                }
+            });
+        }
+
+        // Tab switching
+        this.elements.tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                this.switchTab(tab.dataset.tab);
+            });
+        });
+
+        // Gameplay settings
+        if (this.elements.ghostPiece) {
+            this.elements.ghostPiece.addEventListener('change', (e) => {
+                this.updateSetting('ghostPiece', e.target.checked);
+            });
+        }
+
+        if (this.elements.holdEnabled) {
+            this.elements.holdEnabled.addEventListener('change', (e) => {
+                this.updateSetting('holdEnabled', e.target.checked);
+            });
+        }
+
+        if (this.elements.nextPieces) {
+            this.elements.nextPieces.addEventListener('change', (e) => {
+                this.updateSetting('nextPiecesCount', parseInt(e.target.value));
+            });
+        }
+
+        // Graphics settings
+        if (this.elements.themeSelect) {
+            this.elements.themeSelect.addEventListener('change', (e) => {
+                themeManager.setTheme(e.target.value);
+            });
+        }
+
+        if (this.elements.particleEffects) {
+            this.elements.particleEffects.addEventListener('change', (e) => {
+                this.updateSetting('particleEffects', e.target.checked);
+            });
+        }
+
+        if (this.elements.screenShake) {
+            this.elements.screenShake.addEventListener('change', (e) => {
+                this.updateSetting('screenShake', e.target.checked);
+            });
+        }
+
+        if (this.elements.animations) {
+            this.elements.animations.addEventListener('change', (e) => {
+                this.updateSetting('animations', e.target.checked);
+            });
+        }
+
+        if (this.elements.fpsDisplay) {
+            this.elements.fpsDisplay.addEventListener('change', (e) => {
+                this.updateSetting('showFPS', e.target.checked);
+            });
+        }
+
+        // Audio settings
+        if (this.elements.masterVolume) {
+            this.elements.masterVolume.addEventListener('input', (e) => {
+                this.updateSetting('masterVolume', parseFloat(e.target.value) / 100);
+            });
+        }
+
+        if (this.elements.musicVolume) {
+            this.elements.musicVolume.addEventListener('input', (e) => {
+                this.updateSetting('musicVolume', parseFloat(e.target.value) / 100);
+            });
+        }
+
+        if (this.elements.sfxVolume) {
+            this.elements.sfxVolume.addEventListener('input', (e) => {
+                this.updateSetting('sfxVolume', parseFloat(e.target.value) / 100);
+            });
+        }
+
+        // Key mapping
+        this.elements.keyBinds.forEach(button => {
+            button.addEventListener('click', () => {
+                this.startListeningForKey(button);
+            });
+        });
+
+        if (this.elements.resetControls) {
+            this.elements.resetControls.addEventListener('click', () => {
+                this.resetControls();
+            });
+        }
+
+        // Keyboard listener for key mapping
+        document.addEventListener('keydown', (e) => {
+            if (this.keyListening) {
+                e.preventDefault();
+                this.setKeyBinding(e.code);
+            }
+        });
+
+        // ESC handling is now managed by main game controller
+        // Removed conflicting event listener to prevent Settings toggle issues
+    }
+
+    /**
+     * Load settings from storage and update UI
+     */
+    loadSettings() {
+        const settings = storage.loadSettings();
+        
+        // Gameplay settings
+        if (this.elements.ghostPiece) {
+            this.elements.ghostPiece.checked = settings.ghostPiece;
+        }
+        if (this.elements.holdEnabled) {
+            this.elements.holdEnabled.checked = settings.holdEnabled;
+        }
+        if (this.elements.nextPieces) {
+            this.elements.nextPieces.value = settings.nextPiecesCount;
+        }
+        if (this.elements.lockDelay) {
+            this.elements.lockDelay.value = settings.lockDelay;
+        }
+
+        // Graphics settings
+        if (this.elements.themeSelect) {
+            this.elements.themeSelect.value = settings.theme;
+        }
+        if (this.elements.particleEffects) {
+            this.elements.particleEffects.checked = settings.particleEffects;
+        }
+        if (this.elements.screenShake) {
+            this.elements.screenShake.checked = settings.screenShake;
+        }
+        if (this.elements.animations) {
+            this.elements.animations.checked = settings.animations;
+        }
+        if (this.elements.fpsDisplay) {
+            this.elements.fpsDisplay.checked = settings.showFPS;
+        }
+
+        // Audio settings
+        if (this.elements.masterVolume) {
+            this.elements.masterVolume.value = Math.round(settings.masterVolume * 100);
+        }
+        if (this.elements.musicVolume) {
+            this.elements.musicVolume.value = Math.round(settings.musicVolume * 100);
+        }
+        if (this.elements.sfxVolume) {
+            this.elements.sfxVolume.value = Math.round(settings.sfxVolume * 100);
+        }
+
+        // Load control bindings
+        this.loadControlBindings(settings.controls);
+        
+        // Update range slider displays
+        this.updateRangeDisplays();
+    }
+
+    /**
+     * Setup tab switching functionality
+     */
+    setupTabs() {
+        this.switchTab(this.currentTab);
+    }
+
+    /**
+     * Switch to a specific tab
+     */
+    switchTab(tabName) {
+        if (!this.tabs.includes(tabName)) {
+            console.warn(`Invalid tab: ${tabName}`);
+            return;
+        }
+
+        this.currentTab = tabName;
+
+        // Update tab buttons
+        this.elements.tabs.forEach(tab => {
+            if (tab.dataset.tab === tabName) {
+                tab.classList.add('active');
+            } else {
+                tab.classList.remove('active');
+            }
+        });
+
+        // Update sections
+        this.elements.sections.forEach(section => {
+            if (section.id === `${tabName}-settings`) {
+                section.classList.add('active');
+            } else {
+                section.classList.remove('active');
+            }
+        });
+    }
+
+    /**
+     * Setup range slider displays
+     */
+    setupRangeSliders() {
+        const ranges = ['lock-delay', 'master-volume', 'music-volume', 'sfx-volume'];
+        
+        ranges.forEach(rangeId => {
+            const range = document.getElementById(rangeId);
+            if (range) {
+                range.addEventListener('input', () => {
+                    this.updateRangeDisplay(range);
+                });
+                this.updateRangeDisplay(range);
+            }
+        });
+    }
+
+    /**
+     * Update range slider display
+     */
+    updateRangeDisplay(rangeElement) {
+        const valueDisplay = rangeElement.parentElement.querySelector('.range-value');
+        if (valueDisplay) {
+            const value = rangeElement.value;
+            if (rangeElement.id.includes('volume')) {
+                valueDisplay.textContent = `${value}%`;
+            } else if (rangeElement.id === 'lock-delay') {
+                valueDisplay.textContent = `${value}ms`;
+            } else {
+                valueDisplay.textContent = value;
+            }
+        }
+    }
+
+    /**
+     * Update all range displays
+     */
+    updateRangeDisplays() {
+        const ranges = document.querySelectorAll('input[type="range"]');
+        ranges.forEach(range => this.updateRangeDisplay(range));
+    }
+
+    /**
+     * Setup control mapping functionality
+     */
+    setupControlMapping() {
+        this.loadControlBindings();
+    }
+
+    /**
+     * Load control bindings into UI
+     */
+    loadControlBindings(controls = null) {
+        const settings = controls || storage.loadSettings().controls;
+        
+        this.elements.keyBinds.forEach(button => {
+            const action = button.dataset.action;
+            if (settings[action]) {
+                button.textContent = this.formatKeyName(settings[action]);
+            }
+        });
+    }
+
+    /**
+     * Start listening for a key press
+     */
+    startListeningForKey(button) {
+        if (this.keyListening) return;
+
+        this.keyListening = true;
+        this.listeningForKey = button;
+        
+        button.classList.add('listening');
+        button.textContent = 'Press key...';
+        
+        // Auto-cancel after 5 seconds
+        setTimeout(() => {
+            if (this.keyListening && this.listeningForKey === button) {
+                this.cancelKeyListening();
+            }
+        }, 5000);
+    }
+
+    /**
+     * Set key binding
+     */
+    setKeyBinding(keyCode) {
+        if (!this.keyListening || !this.listeningForKey) return;
+
+        const button = this.listeningForKey;
+        const action = button.dataset.action;
+        
+        // Update button display
+        button.textContent = this.formatKeyName(keyCode);
+        button.classList.remove('listening');
+        
+        // Update settings
+        const settings = storage.loadSettings();
+        settings.controls[action] = keyCode;
+        storage.saveSettings(settings);
+        
+        // Update game state
+        gameState.updateSettings({ controls: settings.controls });
+        
+        // Emit control change event
+        eventSystem.emit(GAME_EVENTS.INPUT_BIND_CHANGE, {
+            action,
+            keyCode,
+            settings: settings.controls
+        });
+        
+        this.keyListening = false;
+        this.listeningForKey = null;
+    }
+
+    /**
+     * Cancel key listening
+     */
+    cancelKeyListening() {
+        if (this.listeningForKey) {
+            this.listeningForKey.classList.remove('listening');
+            
+            // Restore original text
+            const action = this.listeningForKey.dataset.action;
+            const settings = storage.loadSettings();
+            this.listeningForKey.textContent = this.formatKeyName(settings.controls[action]);
+        }
+        
+        this.keyListening = false;
+        this.listeningForKey = null;
+    }
+
+    /**
+     * Format key name for display
+     */
+    formatKeyName(keyCode) {
+        const keyNames = {
+            'ArrowUp': '↑',
+            'ArrowDown': '↓',
+            'ArrowLeft': '←',
+            'ArrowRight': '→',
+            'Space': 'Space',
+            'KeyA': 'A',
+            'KeyD': 'D',
+            'KeyS': 'S',
+            'KeyW': 'W',
+            'KeyZ': 'Z',
+            'KeyC': 'C',
+            'KeyP': 'P',
+            'Enter': 'Enter',
+            'Escape': 'Esc',
+            'ShiftLeft': 'L Shift',
+            'ShiftRight': 'R Shift',
+            'ControlLeft': 'L Ctrl',
+            'ControlRight': 'R Ctrl'
+        };
+        
+        return keyNames[keyCode] || keyCode.replace(/^Key/, '').replace(/^Digit/, '');
+    }
+
+    /**
+     * Reset controls to default
+     */
+    resetControls() {
+        const defaultControls = {
+            moveLeft: 'KeyA',
+            moveRight: 'KeyD',
+            softDrop: 'KeyS',
+            hardDrop: 'Space',
+            rotateCW: 'ArrowUp',
+            rotateCCW: 'KeyZ',
+            hold: 'KeyC',
+            pause: 'KeyP'
+        };
+        
+        // Update storage
+        const settings = storage.loadSettings();
+        settings.controls = defaultControls;
+        storage.saveSettings(settings);
+        
+        // Update game state
+        gameState.updateSettings({ controls: defaultControls });
+        
+        // Update UI
+        this.loadControlBindings(defaultControls);
+        
+        // Show notification
+        eventSystem.emit(GAME_EVENTS.NOTIFICATION, {
+            title: 'Controls Reset',
+            message: 'Controls have been reset to default',
+            type: 'success'
+        });
+    }
+
+    /**
+     * Update a setting
+     */
+    updateSetting(key, value) {
+        const settings = storage.loadSettings();
+        settings[key] = value;
+        storage.saveSettings(settings);
+        
+        gameState.updateSettings({ [key]: value });
+        
+        // Update range displays if needed
+        this.updateRangeDisplays();
+    }
+
+    /**
+     * Open settings panel
+     */
+    open() {
+        if (!this.isInitialized) {
+            this.initialize();
+        }
+        
+        this.isOpen = true;
+        
+        if (this.elements.panel) {
+            this.elements.panel.style.display = 'flex';
+            // Force reflow
+            this.elements.panel.offsetHeight;
+            this.elements.panel.classList.add('show');
+        }
+        
+        // Load current settings
+        this.loadSettings();
+    }
+
+    /**
+     * Close settings panel
+     */
+    close() {
+        this.isOpen = false;
+        
+        // Cancel any key listening
+        this.cancelKeyListening();
+        
+        if (this.elements.panel) {
+            this.elements.panel.classList.remove('show');
+            setTimeout(() => {
+                this.elements.panel.style.display = 'none';
+            }, 300);
+        }
+        
+        // Note: Don't emit SETTINGS_CLOSE here to avoid infinite loop
+        // The event should be emitted by the caller, not by close() itself
+    }
+
+    /**
+     * Debug settings panel
+     */
+    debug() {
+        console.log('Settings Panel Debug:');
+        console.log('Initialized:', this.isInitialized);
+        console.log('Open:', this.isOpen);
+        console.log('Current Tab:', this.currentTab);
+        console.log('Key Listening:', this.keyListening);
+    }
+}
+
+// Create global settings panel instance
+const settingsPanel = new SettingsPanel();
+
+// Export as default and named export
+export default settingsPanel;
+export { SettingsPanel };
+
+// Make available globally for debugging
+if (typeof window !== 'undefined') {
+    window.TetrisSettingsPanel = settingsPanel;
+}

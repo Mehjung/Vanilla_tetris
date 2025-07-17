@@ -1,0 +1,1072 @@
+/**
+ * TETRIS DELUXE - Main Game Orchestrator
+ * Coordinates all game systems and manages initialization
+ */
+
+import eventSystem, { GAME_EVENTS } from './eventSystem.js';
+import gameState, { GAME_STATES } from './gameState.js';
+import gameLoop from './gameLoop.js';
+
+class TetrisGame {
+    constructor() {
+        this.isInitialized = false;
+        this.loadingProgress = 0;
+        this.loadingSteps = [
+            'Initializing core systems...',
+            'Loading game assets...',
+            'Setting up graphics...',
+            'Preparing audio system...',
+            'Finalizing setup...'
+        ];
+        this.currentLoadingStep = 0;
+        this.lastStateDebug = 0; // For debug logging
+        
+        // Simple state tracking for settings
+        this.lastActionTime = 0;
+        
+        // Store previous game state for settings menu
+        this.previousGameState = null;
+        
+        // Loop prevention for settings
+        this.settingsClosing = false;
+        
+        // DOM elements
+        this.elements = {
+            loadingScreen: null,
+            gameContainer: null,
+            gameCanvas: null,
+            // Will be populated during initialization
+        };
+        
+        // System modules (will be loaded dynamically)
+        this.systems = {
+            renderer: null,
+            input: null,
+            audio: null,
+            ui: null,
+            themes: null
+        };
+        
+        this.initializeEventListeners();
+    }
+
+    /**
+     * Initialize event system listeners
+     */
+    initializeEventListeners() {
+        // Game state events
+        eventSystem.on(GAME_EVENTS.GAME_START, () => this.startGame());
+        eventSystem.on(GAME_EVENTS.GAME_PAUSE, () => this.pauseGame());
+        eventSystem.on(GAME_EVENTS.GAME_RESUME, () => this.resumeGame());
+        eventSystem.on(GAME_EVENTS.GAME_OVER, () => this.gameOver());
+        eventSystem.on(GAME_EVENTS.GAME_RESTART, () => this.restartGame());
+        
+        // UI events
+        eventSystem.on(GAME_EVENTS.SETTINGS_OPEN, () => this.openSettings());
+        eventSystem.on(GAME_EVENTS.SETTINGS_CLOSE, () => this.closeSettings());
+        eventSystem.on(GAME_EVENTS.THEME_CHANGE, (event) => this.changeTheme(event.data));
+        
+        // Performance monitoring
+        eventSystem.on(GAME_EVENTS.FPS_UPDATE, (event) => this.updateFPSDisplay(event.data));
+        eventSystem.on(GAME_EVENTS.PERFORMANCE_WARNING, (event) => this.handlePerformanceWarning(event.data));
+    }
+
+    /**
+     * Initialize the game
+     */
+    async initialize() {
+        if (this.isInitialized) {
+            console.warn('Game already initialized');
+            return;
+        }
+
+        try {
+            console.log('🎮 Starting Tetris Deluxe initialization...');
+            
+            // Step 1: Initialize DOM elements
+            await this.initializeDOMElements();
+            this.updateLoadingProgress(0, this.loadingSteps[0]);
+            
+            // Step 2: Load and initialize core systems
+            await this.initializeSystems();
+            this.updateLoadingProgress(1, this.loadingSteps[1]);
+            
+            // Step 3: Setup graphics system
+            await this.initializeGraphics();
+            this.updateLoadingProgress(2, this.loadingSteps[2]);
+            
+            // Step 4: Initialize audio system
+            await this.initializeAudio();
+            this.updateLoadingProgress(3, this.loadingSteps[3]);
+            
+            // Step 5: Final setup
+            await this.finalizeInitialization();
+            this.updateLoadingProgress(4, this.loadingSteps[4]);
+            
+            // Complete initialization
+            this.isInitialized = true;
+            await this.completeInitialization();
+            
+            console.log('✅ Tetris Deluxe initialized successfully!');
+            
+        } catch (error) {
+            console.error('❌ Failed to initialize Tetris Deluxe:', error);
+            this.showError('Failed to initialize game. Please refresh and try again.');
+        }
+    }
+
+    /**
+     * Initialize DOM elements
+     */
+    async initializeDOMElements() {
+        // Get main DOM elements
+        this.elements.loadingScreen = document.getElementById('loading-screen');
+        this.elements.gameContainer = document.getElementById('game-container');
+        this.elements.gameCanvas = document.getElementById('game-canvas');
+        
+        // Force game container to be visible immediately
+        if (this.elements.gameContainer) {
+            this.elements.gameContainer.style.display = 'flex';
+            this.elements.gameContainer.style.visibility = 'visible';
+            this.elements.gameContainer.style.opacity = '1';
+            console.log('🎯 Game container made visible');
+        }
+        
+        // Verify essential elements exist
+        if (!this.elements.gameCanvas) {
+            throw new Error('Game canvas not found');
+        }
+        
+        // Force canvas size and visibility
+        this.elements.gameCanvas.width = 400;
+        this.elements.gameCanvas.height = 800;
+        this.elements.gameCanvas.style.width = '400px';
+        this.elements.gameCanvas.style.height = '800px';
+        this.elements.gameCanvas.style.display = 'block';
+        this.elements.gameCanvas.style.visibility = 'visible';
+        this.elements.gameCanvas.style.border = '3px solid red';
+        this.elements.gameCanvas.style.backgroundColor = 'blue';
+        this.elements.gameCanvas.style.position = 'relative';
+        this.elements.gameCanvas.style.zIndex = '1000';
+        
+        // Setup canvas context
+        this.elements.canvasContext = this.elements.gameCanvas.getContext('2d');
+        if (!this.elements.canvasContext) {
+            throw new Error('Could not get canvas 2D context');
+        }
+        
+        // Force canvas dimensions again (IMPORTANT!)
+        this.elements.gameCanvas.width = 400;
+        this.elements.gameCanvas.height = 800;
+        this.elements.gameCanvas.setAttribute('width', '400');
+        this.elements.gameCanvas.setAttribute('height', '800');
+        
+        // Draw immediate test content
+        this.elements.canvasContext.fillStyle = 'yellow';
+        this.elements.canvasContext.fillRect(0, 0, 200, 100);
+        this.elements.canvasContext.fillStyle = 'black';
+        this.elements.canvasContext.font = '20px Arial';
+        this.elements.canvasContext.fillText('CANVAS WORKS!', 10, 30);
+        
+        console.log('🎯 Canvas element found and test content drawn');
+        console.log('🎯 Canvas final size:', this.elements.gameCanvas.width, 'x', this.elements.gameCanvas.height);
+        
+        // Get UI elements
+        this.elements.scoreElement = document.getElementById('score');
+        this.elements.levelElement = document.getElementById('level');
+        this.elements.linesElement = document.getElementById('lines');
+        this.elements.timeElement = document.getElementById('time');
+        this.elements.ppsElement = document.getElementById('pps');
+        this.elements.apmElement = document.getElementById('apm');
+        
+        // Get control elements
+        this.elements.settingsBtn = document.getElementById('settings-btn');
+        this.elements.themeBtn = document.getElementById('theme-btn');
+        this.elements.soundBtn = document.getElementById('sound-btn');
+        this.elements.fullscreenBtn = document.getElementById('fullscreen-btn');
+        
+        // Setup basic event listeners
+        this.setupBasicEventListeners();
+        
+        console.log('DOM elements initialized');
+    }
+
+    /**
+     * Setup basic DOM event listeners
+     */
+    setupBasicEventListeners() {
+        // Settings button
+        if (this.elements.settingsBtn) {
+            this.elements.settingsBtn.addEventListener('click', () => {
+                eventSystem.emit(GAME_EVENTS.SETTINGS_OPEN);
+            });
+        }
+        
+        // Theme button
+        if (this.elements.themeBtn) {
+            this.elements.themeBtn.addEventListener('click', () => {
+                this.cycleTheme();
+            });
+        }
+        
+        // Sound button
+        if (this.elements.soundBtn) {
+            this.elements.soundBtn.addEventListener('click', () => {
+                this.toggleSound();
+            });
+        }
+        
+        // Fullscreen button
+        if (this.elements.fullscreenBtn) {
+            this.elements.fullscreenBtn.addEventListener('click', () => {
+                this.toggleFullscreen();
+            });
+        }
+        
+        // Keyboard events for basic game control (only non-game keys)
+        document.addEventListener('keydown', (event) => {
+            const currentState = gameState.getProperty('currentState');
+            
+            // PREVENT MULTIPLE EVENT PROCESSING
+            if (event.defaultPrevented) return;
+            
+            switch (event.code) {
+                case 'Space':
+                    event.preventDefault();
+                    event.stopPropagation();
+                    
+                    if (currentState === GAME_STATES.MENU) {
+                        eventSystem.emit(GAME_EVENTS.GAME_START);
+                    } else if (currentState === GAME_STATES.PLAYING) {
+                        this.pauseGame();
+                    } else if (currentState === GAME_STATES.PAUSED) {
+                        this.resumeGame();
+                    } else if (currentState === GAME_STATES.SETTINGS) {
+                        // Close settings and return to previous state
+                        eventSystem.emit(GAME_EVENTS.SETTINGS_CLOSE);
+                    } else if (currentState === GAME_STATES.GAME_OVER) {
+                        // Restart game from game over screen
+                        console.log('🔄 Space pressed in Game Over - hiding modal and restarting');
+                        
+                        // FORCE hide modal first
+                        const gameOverModal = document.getElementById('game-over');
+                        if (gameOverModal) gameOverModal.style.display = 'none';
+                        const backdrop = document.getElementById('game-over-backdrop');
+                        if (backdrop) backdrop.style.display = 'none';
+                        
+                        eventSystem.emit(GAME_EVENTS.GAME_RESTART);
+                    }
+                    return false; // Prevent further processing
+                    break;
+                case 'KeyP':
+                    event.preventDefault();
+                    if (currentState === GAME_STATES.PLAYING) {
+                        this.pauseGame();
+                    } else if (currentState === GAME_STATES.PAUSED) {
+                        this.resumeGame();
+                    }
+                    break;
+                case 'Escape':
+                    event.preventDefault();
+                    event.stopPropagation();
+                    console.log('🔑 Escape pressed - Current state:', currentState);
+                    
+                    if (currentState === GAME_STATES.SETTINGS) {
+                        console.log('🔧 Escape closing settings...');
+                        eventSystem.emit(GAME_EVENTS.SETTINGS_CLOSE);
+                    } else if (currentState === GAME_STATES.PLAYING) {
+                        console.log('🔧 Escape opening settings...');
+                        eventSystem.emit(GAME_EVENTS.SETTINGS_OPEN);
+                    }
+                    return false; // Prevent further processing
+                    break;
+                // DON'T handle arrow keys here - let input system handle them
+            }
+        });
+    }
+
+    /**
+     * Initialize core systems
+     */
+    async initializeSystems() {
+        try {
+            console.log('🔧 Loading core game systems...');
+            
+            // Import all core modules
+            const boardModule = await import('../gameplay/board.js');
+            const piecesModule = await import('../gameplay/pieces.js');
+            const scoringModule = await import('../gameplay/scoring.js');
+            const inputModule = await import('../input/keyboard.js');
+            const rendererModule = await import('../graphics/renderer.js');
+            const gameUIModule = await import('../ui/gameUI.js');
+            
+            // Store system references
+            this.systems.board = boardModule.gameBoard;
+            this.systems.pieces = piecesModule.pieceSystem;
+            this.systems.scoring = scoringModule.scoringSystem;
+            this.systems.input = inputModule.inputController;
+            this.systems.renderer = rendererModule.renderer;
+            this.systems.gameUI = gameUIModule.gameUI;
+            
+            // Initialize all systems
+            console.log('🎲 Initializing piece system...');
+            await this.systems.pieces.initialize();
+            
+            // Connect systems together
+            if (this.systems.pieces && this.systems.board) {
+                this.systems.pieces.boardRef = this.systems.board;
+                console.log('🔗 Connected piece system to board');
+            }
+            
+            console.log('🎨 Initializing renderer...');
+            this.systems.renderer.initialize();
+            
+            console.log('🎮 Initializing input controller...');
+            // Input system auto-initializes in constructor, just verify it exists
+            if (!this.systems.input) {
+                throw new Error('Input controller not loaded');
+            }
+            
+            console.log('🖼️ Initializing game UI...');
+            if (this.systems.gameUI) {
+                this.systems.gameUI.initialize();
+            }
+            
+            // Force canvas size again after renderer init
+            this.elements.gameCanvas.width = 400;
+            this.elements.gameCanvas.height = 800;
+            this.elements.gameCanvas.setAttribute('width', '400');
+            this.elements.gameCanvas.setAttribute('height', '800');
+            console.log('🎯 Canvas size forced after renderer init:', this.elements.gameCanvas.width, 'x', this.elements.gameCanvas.height);
+            
+            console.log('✅ All core systems loaded and initialized');
+            
+        } catch (error) {
+            console.error('❌ Failed to initialize core systems:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Initialize graphics system
+     */
+    async initializeGraphics() {
+        // Setup canvas properties
+        const canvas = this.elements.gameCanvas;
+        const dpr = window.devicePixelRatio || 1;
+        
+        // FORCE canvas size - ignore CSS
+        canvas.width = 400 * dpr;
+        canvas.height = 800 * dpr;
+        canvas.style.width = '400px';
+        canvas.style.height = '800px';
+        
+        const ctx = this.elements.canvasContext;
+        ctx.scale(dpr, dpr);
+        
+        // Set canvas style for proper rendering
+        ctx.imageSmoothingEnabled = false;
+        ctx.textBaseline = 'top';
+        
+        console.log('Graphics system initialized - FORCED canvas size:', canvas.width, 'x', canvas.height);
+    }
+
+    /**
+     * Initialize audio system
+     */
+    async initializeAudio() {
+        // Audio system will be implemented later
+        console.log('Audio system initialized');
+    }
+
+    /**
+     * Finalize initialization
+     */
+    async finalizeInitialization() {
+        // Setup game state
+        gameState.setState({
+            currentState: GAME_STATES.MENU
+        });
+        
+        // Register with game loop
+        gameLoop.onUpdate('tetris-core', (deltaTime) => {
+            this.update(deltaTime);
+        }, 100);
+        
+        gameLoop.onRender('tetris-core', (deltaTime) => {
+            this.render(deltaTime);
+        }, 100);
+        
+        console.log('Finalization complete');
+    }
+
+    /**
+     * Complete initialization and show game
+     */
+    async completeInitialization() {
+        // Show game container immediately
+        if (this.elements.gameContainer) {
+            this.elements.gameContainer.style.display = 'flex';
+            this.elements.gameContainer.style.visibility = 'visible';
+            this.elements.gameContainer.style.opacity = '1';
+        }
+        
+        // Hide loading screen
+        if (this.elements.loadingScreen) {
+            this.elements.loadingScreen.style.opacity = '0';
+            setTimeout(() => {
+                this.elements.loadingScreen.style.display = 'none';
+            }, 500);
+        }
+        
+        // Start the game loop
+        gameLoop.start();
+        
+        // Show welcome message
+        this.showNotification('Welcome to Tetris Deluxe!', 'Press SPACE to start playing');
+    }
+
+    /**
+     * Update loading progress
+     */
+    updateLoadingProgress(step, message) {
+        this.currentLoadingStep = step;
+        this.loadingProgress = (step / (this.loadingSteps.length - 1)) * 100;
+        
+        const loadingText = document.querySelector('.loading-text');
+        if (loadingText) {
+            loadingText.textContent = message;
+        }
+        
+        console.log(`Loading: ${this.loadingProgress.toFixed(0)}% - ${message}`);
+    }
+
+    /**
+     * Game control methods
+     */
+    startGame() {
+        console.log('🎮 Starting Tetris Deluxe game...');
+        
+        // Coordinate all systems for game start
+        console.log('🎮 TetrisGame: Coordinating GAME_START for all systems');
+        
+        // DIRECT coordination - no events to prevent loops
+        console.log('🎮 Direct coordination: Starting game systems');
+        
+        // Use GameState's startGame method to ensure consistency
+        gameState.startGame();
+        
+        // Start game loop directly
+        if (!gameLoop.isRunning) {
+            gameLoop.start();
+        }
+        
+        // Enable input directly (no events)
+        if (this.systems.input && typeof this.systems.input.setEnabled === 'function') {
+            this.systems.input.setEnabled(true);
+        }
+        
+        // Initialize scoring system
+        if (this.systems.scoring) {
+            this.systems.scoring.startGame();
+        }
+        
+        // Initialize piece system if not already done
+        if (this.systems.pieces && !this.systems.pieces.getCurrentPiece()) {
+            console.log('🎲 Spawning first piece...');
+            this.systems.pieces.spawnNextPiece();
+        }
+        
+        // Game start event already handled by caller
+        
+        this.showNotification('Game Started!', 'Use arrow keys and space to play!');
+    }
+
+    pauseGame() {
+        console.log('⏸️ TetrisGame: Coordinating GAME_PAUSE for all systems');
+        
+        // DIRECT coordination - no events to prevent loops
+        gameState.pauseGame();
+        gameLoop.pause();
+        
+        // Disable input directly (no events)
+        if (this.systems.input && typeof this.systems.input.setEnabled === 'function') {
+            this.systems.input.setEnabled(false);
+        }
+        this.showNotification('Game Paused', 'Press Space or P to resume');
+    }
+
+    resumeGame() {
+        console.log('▶️ TetrisGame: Coordinating GAME_RESUME for all systems');
+        
+        // DIRECT coordination - no events to prevent loops
+        gameState.resumeGame();
+        gameLoop.resume();
+        
+        // Enable input directly (no events)
+        if (this.systems.input && typeof this.systems.input.setEnabled === 'function') {
+            this.systems.input.setEnabled(true);
+        }
+        
+        // If no current piece exists (e.g., after restart), spawn the first piece
+        if (this.systems.pieces && !this.systems.pieces.getCurrentPiece()) {
+            console.log('🔄 No current piece - spawning first piece on resume');
+            const firstPiece = this.systems.pieces.spawnNextPiece();
+            if (firstPiece && this.systems.renderer) {
+                this.systems.renderer.updateCurrentPiece(firstPiece.getRenderData());
+            }
+        }
+        this.showNotification('Game Resumed!');
+    }
+
+    gameOver() {
+        console.log('💀 TetrisGame: Coordinating GAME_OVER for all systems');
+        
+        // DIRECT coordination - no events to prevent loops
+        // Pause the game loop first
+        gameLoop.pause();
+        
+        // Use GameState's gameOver method to ensure consistency
+        gameState.gameOver();
+        
+        // Clear input directly (no events)
+        if (this.systems.input && typeof this.systems.input.clearAllInputs === 'function') {
+            this.systems.input.clearAllInputs();
+        }
+        
+        // PREVENT DUPLICATE NOTIFICATIONS - Track if notification was sent
+        let notificationSent = false;
+        
+        // Show game over notification - ONLY if gameUI is available
+        if (this.systems.gameUI) {
+            this.showNotification('Game Over!', `Final Score: ${gameState.getProperty('score')}`);
+            notificationSent = true;
+        }
+        
+        // Show game over popup via GameUI - Force direct call
+        if (this.systems.gameUI) {
+            console.log('💀 Calling gameUI.showGameOver() directly');
+            this.systems.gameUI.showGameOver();
+        } else {
+            console.error('💀 GameUI system not available!');
+        }
+        
+        // BACKUP: Force modal display even if gameUI fails
+        setTimeout(() => {
+            const gameOverModal = document.getElementById('game-over');
+            if (gameOverModal && (gameOverModal.style.display === 'none' || gameOverModal.style.display === '')) {
+                console.log('💀 BACKUP: Forcing modal display');
+                gameOverModal.style.display = 'flex';
+                gameOverModal.style.position = 'fixed';
+                gameOverModal.style.top = '50%';
+                gameOverModal.style.left = '50%';
+                gameOverModal.style.transform = 'translate(-50%, -50%)';
+                gameOverModal.style.zIndex = '9999999'; // Even higher z-index
+                
+                // Ensure modal is moved to body to escape canvas stacking context
+                if (gameOverModal.parentElement !== document.body) {
+                    document.body.appendChild(gameOverModal);
+                    console.log('💀 BACKUP: Moved modal to document.body for correct stacking');
+                }
+                gameOverModal.style.width = '480px';
+                gameOverModal.style.maxWidth = '90vw';
+                gameOverModal.style.background = 'rgba(30, 30, 50, 0.95)';
+                gameOverModal.style.border = '2px solid #00d4ff';
+                gameOverModal.style.borderRadius = '16px';
+                gameOverModal.style.padding = '20px';
+                gameOverModal.style.color = 'white';
+                gameOverModal.style.textAlign = 'center';
+                gameOverModal.style.flexDirection = 'column';
+                gameOverModal.style.justifyContent = 'center';
+                gameOverModal.style.alignItems = 'center';
+                
+                // Add restart functionality to buttons if they exist
+                const restartBtn = gameOverModal.querySelector('#restart-btn');
+                if (restartBtn) {
+                    restartBtn.onclick = () => {
+                        console.log('🔄 Restart button clicked (backup handler)');
+                        
+                        // PROPERLY close modal (not just hide)
+                        gameOverModal.style.display = 'none';
+                        gameOverModal.style.position = '';
+                        gameOverModal.style.top = '';
+                        gameOverModal.style.left = '';
+                        gameOverModal.style.transform = '';
+                        gameOverModal.style.zIndex = '';
+                        
+                        // Remove backdrop completely
+                        const backdrop = document.getElementById('game-over-backdrop');
+                        if (backdrop) {
+                            backdrop.remove();
+                        }
+                        
+                        // Move modal back to original container
+                        const gameOverlay = document.getElementById('game-overlay');
+                        if (gameOverlay && gameOverModal.parentElement !== gameOverlay) {
+                            gameOverlay.appendChild(gameOverModal);
+                        }
+                        
+                        // Reset and restart immediately
+                        eventSystem.emit(GAME_EVENTS.GAME_RESTART);
+                    };
+                }
+                
+                // Add menu functionality
+                const menuBtn = gameOverModal.querySelector('#menu-btn');
+                if (menuBtn) {
+                    menuBtn.onclick = () => {
+                        console.log('🏠 Menu button clicked (backup handler)');
+                        gameOverModal.style.display = 'none';
+                        gameState.setState({ currentState: GAME_STATES.MENU });
+                    };
+                }
+            }
+        }, 100);
+    }
+
+    async restartGame() {
+        // PREVENT MULTIPLE RESTARTS
+        if (this.isRestarting) {
+            console.log('🔄 Already restarting - ignoring duplicate restart request');
+            return;
+        }
+        this.isRestarting = true;
+        
+        console.log('🔄 Restarting game...');
+        
+        // Hide all overlays first
+        if (this.systems.gameUI) {
+            this.systems.gameUI.hideAllOverlays();
+        }
+        
+        // BACKUP: Also hide any modal manually displayed
+        const gameOverModal = document.getElementById('game-over');
+        if (gameOverModal) {
+            gameOverModal.style.display = 'none';
+        }
+        
+        // Reset all systems in correct order BEFORE setting game state
+        console.log('🔄 Resetting all game systems in sequence...');
+        
+        // Reset in specific order to avoid conflicts
+        if (this.systems.scoring) {
+            console.log('🔄 Resetting scoring system');
+            this.systems.scoring.reset();
+        }
+        
+        if (this.systems.board) {
+            console.log('🔄 Resetting board');
+            this.systems.board.reset();
+        }
+        
+        if (this.systems.pieces) {
+            console.log('🔄 Resetting pieces system');
+            this.systems.pieces.reset();
+        }
+        
+        if (this.systems.renderer && typeof this.systems.renderer.reset === 'function') {
+            console.log('🔄 Resetting renderer');
+            this.systems.renderer.reset();
+        } else {
+            console.log('🔄 Renderer reset method not available');
+        }
+        
+        if (this.systems.gameUI && typeof this.systems.gameUI.resetUI === 'function') {
+            console.log('🔄 Resetting game UI');
+            this.systems.gameUI.resetUI();
+        } else {
+            console.log('🔄 GameUI resetUI method not available - calling updateUI instead');
+            if (this.systems.gameUI && typeof this.systems.gameUI.updateUI === 'function') {
+                this.systems.gameUI.updateUI();
+            }
+        }
+        
+        // Reset game loop stats
+        console.log('🔄 Resetting game loop stats');
+        gameLoop.resetStats();
+        
+        // Wait a frame to ensure all resets are complete
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        
+        // Set game state to PAUSED first, so user can start with Space
+        console.log('🔄 Setting game state to PAUSED - user can start with Space');
+        gameState.setState({
+            currentState: GAME_STATES.PAUSED,
+            score: 0,
+            level: 1,
+            lines: 0,
+            totalPieces: 0,
+            gameStartTime: Date.now(),
+            board: gameState.createEmptyBoard(),
+            statistics: {
+                piecesPerSecond: 0,
+                attacksPerMinute: 0,
+                efficiency: 0,
+                tSpins: 0,
+                tetrises: 0,
+                perfectClears: 0,
+                maxCombo: 0,
+                currentCombo: 0
+            }
+        });
+        
+        // Resume game loop if it was paused
+        if (gameLoop.isPaused) {
+            gameLoop.resume();
+        }
+        
+        // Initialize scoring system for new game
+        if (this.systems.scoring) {
+            console.log('🔄 Starting scoring system for new game');
+            this.systems.scoring.startGame();
+        }
+        
+        // Initialize piece system for new game (but don't spawn piece yet)
+        if (this.systems.pieces) {
+            console.log('🔄 Initializing piece system for new game');
+            
+            // Generate next pieces without spawning current piece
+            this.systems.pieces.generator.generateNextPieces();
+            
+            // Update renderer with next pieces (no current piece yet)
+            if (this.systems.renderer) {
+                // Wait a bit to ensure reset is complete
+                setTimeout(() => {
+                    const nextPieces = this.systems.pieces.getPreviewPieces();
+                    console.log('🔄 Updating renderer with NEW next pieces for preview:', nextPieces.length, nextPieces.map(p => p.type));
+                    this.systems.renderer.updateNextPieces(nextPieces);
+                    this.systems.renderer.updateCurrentPiece(null); // No current piece yet
+                    this.systems.renderer.updateHoldPiece(null); // No hold piece yet
+                }, 100);
+            }
+        }
+        
+        // Event emission removed to prevent circular dependency
+        
+        // DON'T auto-start - let user start manually with Space
+        console.log('🔄 Game reset complete - ready for new game');
+        
+        this.showNotification('New Game Ready!', 'Press SPACE to start playing');
+        
+        // Reset restart guard
+        this.isRestarting = false;
+    }
+
+    /**
+     * UI control methods
+     */
+    openSettings() {
+        // PREVENT SETTINGS LOOP - Don't open if already in settings
+        const currentState = gameState.getProperty('currentState');
+        if (currentState === GAME_STATES.SETTINGS) {
+            console.log('🔧 Already in settings - ignoring open request');
+            return;
+        }
+        
+        // Remember the current state before opening settings
+        this.previousGameState = currentState;
+        console.log('🔧 Opening Settings - Previous state:', this.previousGameState);
+        
+        // If game is playing, pause it DIRECTLY
+        if (this.previousGameState === GAME_STATES.PLAYING) {
+            console.log('🔧 Pausing game for settings...');
+            gameLoop.pause();  // Direct pause, no events
+        }
+        
+        const settingsPanel = document.getElementById('settings-panel');
+        if (settingsPanel) {
+            settingsPanel.style.display = 'flex';
+            settingsPanel.style.zIndex = '10000'; // Ensure it appears above canvas
+            setTimeout(() => settingsPanel.classList.add('show'), 10);
+        }
+        gameState.setState({ currentState: GAME_STATES.SETTINGS });
+    }
+
+    closeSettings() {
+        // PREVENT INFINITE LOOP - Check if already closing
+        if (this.settingsClosing) {
+            console.log('🔧 Settings already closing - preventing loop');
+            return;
+        }
+        this.settingsClosing = true;
+        
+        console.log('🔧 Closing Settings - Restoring to state:', this.previousGameState);
+        const settingsPanel = document.getElementById('settings-panel');
+        if (settingsPanel) {
+            settingsPanel.classList.remove('show');
+            setTimeout(() => settingsPanel.style.display = 'none', 300);
+        }
+        
+        // DON'T emit SETTINGS_CLOSE here - it causes the loop!
+        // The event system listener calls this method
+        
+        // Restore the previous game state - SINGLE EVENT ONLY
+        if (this.previousGameState === GAME_STATES.PLAYING) {
+            console.log('🔧 Resuming game to PLAYING state...');
+            // DIRECT state change - no events to prevent cascades
+            gameState.setState({ currentState: GAME_STATES.PLAYING });
+            // SINGLE resume call
+            if (gameLoop.isPaused) {
+                gameLoop.resume();
+            }
+        } else if (this.previousGameState === GAME_STATES.PAUSED) {
+            console.log('🔧 Returning to paused state...');
+            gameState.setState({ currentState: GAME_STATES.PAUSED });
+            // Keep game loop paused
+        } else {
+            console.log('🔧 Setting state to:', this.previousGameState || GAME_STATES.MENU);
+            gameState.setState({ currentState: this.previousGameState || GAME_STATES.MENU });
+        }
+        
+        // Clear the stored state and reset loop guard
+        this.previousGameState = null;
+        
+        // Reset loop guard after short delay
+        setTimeout(() => {
+            this.settingsClosing = false;
+        }, 100);
+    }
+
+    cycleTheme() {
+        const themes = ['classic', 'dark', 'neon', 'retro', 'ice'];
+        const currentTheme = gameState.getProperty('settings.theme');
+        const currentIndex = themes.indexOf(currentTheme);
+        const nextIndex = (currentIndex + 1) % themes.length;
+        const nextTheme = themes[nextIndex];
+        
+        eventSystem.emit(GAME_EVENTS.THEME_CHANGE, { theme: nextTheme });
+    }
+
+    changeTheme(themeData) {
+        const { theme } = themeData;
+        
+        // Update theme CSS
+        const themeLink = document.getElementById('theme-css');
+        if (themeLink) {
+            themeLink.href = `css/themes/${theme}.css`;
+        }
+        
+        // Update game state
+        gameState.updateSettings({ theme });
+        
+        this.showNotification('Theme Changed!', `Switched to ${theme} theme`);
+    }
+
+    toggleSound() {
+        const currentVolume = gameState.getProperty('settings.masterVolume');
+        const newVolume = currentVolume > 0 ? 0 : 0.7;
+        
+        gameState.updateSettings({ masterVolume: newVolume });
+        
+        const soundBtn = this.elements.soundBtn;
+        if (soundBtn) {
+            soundBtn.textContent = newVolume > 0 ? '🔊' : '🔇';
+        }
+        
+        this.showNotification(newVolume > 0 ? 'Sound On' : 'Sound Off');
+    }
+
+    toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+        } else {
+            document.exitFullscreen();
+        }
+    }
+
+    /**
+     * Core game loop methods
+     */
+    update(deltaTime) {
+        // Only update systems when game is playing
+        const currentState = gameState.getProperty('currentState');
+        
+        // Debug game state every 3 seconds
+        if (Math.floor(Date.now() / 3000) !== this.lastStateDebug) {
+            this.lastStateDebug = Math.floor(Date.now() / 3000);
+            const gameLoopPaused = gameLoop.isPaused;
+            const performanceFPS = gameState.getProperty('performance.fps');
+            console.log('🎮 Game state:', currentState, '- Loop paused:', gameLoopPaused, '- Performance FPS:', performanceFPS, '- Will update:', currentState === GAME_STATES.PLAYING && !gameLoopPaused);
+        }
+        
+        if (currentState === GAME_STATES.PLAYING) {
+            // Update core systems
+            if (this.systems.pieces) {
+                this.systems.pieces.update(deltaTime);
+            }
+            
+            if (this.systems.board) {
+                this.systems.board.update(deltaTime);
+            }
+            
+            if (this.systems.input) {
+                this.systems.input.update(deltaTime);
+            }
+        } else if (currentState === GAME_STATES.GAME_OVER) {
+            // Game Over: Stop all game updates but keep UI running
+            console.log('💀 Game Over - stopping game updates');
+            return; // Skip all game updates
+        }
+        
+        // Always update UI
+        this.updateUI();
+        
+        // Update scoring system timing statistics
+        if (this.systems.scoring && currentState === GAME_STATES.PLAYING) {
+            this.systems.scoring.updateTimingStatistics();
+        }
+    }
+
+    render(deltaTime) {
+        // Check if game is over
+        const currentState = gameState.getProperty('currentState');
+        if (currentState === GAME_STATES.GAME_OVER) {
+            // Still render current board state but don't update pieces
+            if (this.systems.renderer && this.systems.board) {
+                const boardData = this.systems.board.getRenderData();
+                this.systems.renderer.updateBoardData(boardData);
+                this.systems.renderer.render(deltaTime);
+            }
+            return; // Skip piece updates
+        }
+        
+        // Use the advanced renderer system instead of placeholder
+        if (this.systems.renderer) {
+            // Update render data
+            if (this.systems.board) {
+                const boardData = this.systems.board.getRenderData();
+                if (!boardData || !boardData.grid) {
+                    console.warn('⚠️ Board data is invalid:', boardData);
+                }
+                this.systems.renderer.updateBoardData(boardData);
+            }
+            
+            if (this.systems.pieces) {
+                const currentPiece = this.systems.pieces.getCurrentPiece();
+                if (currentPiece) {
+                    this.systems.renderer.updateCurrentPiece(currentPiece.getRenderData());
+                    
+                    // Update ghost piece
+                    const ghostPiece = this.systems.pieces.getGhostPiece();
+                    if (ghostPiece) {
+                        this.systems.renderer.updateGhostPiece(ghostPiece);
+                    }
+                }
+                
+                // Update hold piece display
+                const holdPiece = this.systems.pieces.getHeldPiece();
+                this.systems.renderer.updateHoldPiece(holdPiece);
+                
+                // Update next pieces display
+                const nextPieces = this.systems.pieces.getPreviewPieces();
+                this.systems.renderer.updateNextPieces(nextPieces);
+            }
+            
+            // Render everything
+            this.systems.renderer.render(deltaTime);
+        } else {
+            // Fallback rendering if renderer not loaded
+            const ctx = this.elements.canvasContext;
+            const canvas = this.elements.gameCanvas;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Show loading message
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('Loading Game Systems...', canvas.width / 2, canvas.height / 2);
+        }
+    }
+
+    /**
+     * Update UI elements
+     */
+    updateUI() {
+        // Delegate to the advanced GameUI system
+        if (this.systems.gameUI) {
+            this.systems.gameUI.updateUI();
+        }
+    }
+
+    /**
+     * Update FPS display
+     */
+    updateFPSDisplay(fpsData) {
+        if (gameState.getProperty('settings.showFPS')) {
+            let fpsCounter = document.querySelector('.fps-counter');
+            if (!fpsCounter) {
+                fpsCounter = document.createElement('div');
+                fpsCounter.className = 'fps-counter';
+                document.body.appendChild(fpsCounter);
+            }
+            fpsCounter.textContent = `FPS: ${fpsData.fps}`;
+        } else {
+            const fpsCounter = document.querySelector('.fps-counter');
+            if (fpsCounter) {
+                fpsCounter.remove();
+            }
+        }
+    }
+
+    /**
+     * Handle performance warnings
+     */
+    handlePerformanceWarning(warningData) {
+        console.warn('⚠️ Performance warning:', warningData);
+        // Only show warning for consistently low FPS, not invalid readings
+        if (warningData.fps < 20 && warningData.fps > 5) {
+            this.showNotification('Performance Warning', 'Low FPS detected. Consider reducing graphics settings.', 'warning');
+        }
+    }
+
+    /**
+     * Show notification
+     */
+    showNotification(title, message = '', type = 'info') {
+        eventSystem.emit(GAME_EVENTS.NOTIFICATION, {
+            title,
+            message,
+            type,
+            duration: 3000
+        });
+    }
+
+    /**
+     * Show error message
+     */
+    showError(message) {
+        console.error(message);
+        alert(message); // Temporary - will be replaced with proper error UI
+    }
+
+    /**
+     * Debug information
+     */
+    debug() {
+        console.log('🎮 Tetris Deluxe Debug Information');
+        console.log('Initialized:', this.isInitialized);
+        console.log('Loading Progress:', this.loadingProgress + '%');
+        console.log('Current State:', gameState.getProperty('currentState'));
+        
+        gameState.debug();
+        gameLoop.debug();
+        eventSystem.debug();
+    }
+}
+
+// Initialize game when DOM is ready
+document.addEventListener('DOMContentLoaded', async () => {
+    const tetrisGame = new TetrisGame();
+    
+    // Make available globally for debugging
+    window.TetrisGame = tetrisGame;
+    
+    // Start initialization
+    await tetrisGame.initialize();
+});
+
+// Export for module use
+export default TetrisGame;

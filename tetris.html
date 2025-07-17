@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tetris Deluxe - Modern Tetris Experience</title>
+    
+    <!-- Main CSS -->
+    <link rel="stylesheet" href="css/tetris.css">
+    <link rel="stylesheet" href="css/components/game-ui.css">
+    <link rel="stylesheet" href="css/components/settings-panel.css">
+    <link rel="stylesheet" href="css/components/animations.css">
+    
+    <!-- Theme CSS (Default: Classic) -->
+    <link rel="stylesheet" href="css/themes/classic.css" id="theme-css">
+    
+    <!-- Preload Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="loading-content">
+            <h1 class="loading-title">TETRIS DELUXE</h1>
+            <div class="loading-spinner"></div>
+            <p class="loading-text">Loading assets...</p>
+        </div>
+    </div>
+
+    <!-- Main Game Container -->
+    <div id="game-container" class="game-container" style="display: none;">
+        
+        <!-- Header -->
+        <header class="game-header">
+            <h1 class="game-title">TETRIS DELUXE</h1>
+            <div class="header-controls">
+                <button id="settings-btn" class="icon-btn" title="Settings">⚙️</button>
+                <button id="fullscreen-btn" class="icon-btn" title="Fullscreen">⛶</button>
+                <button id="theme-btn" class="icon-btn" title="Change Theme">🎨</button>
+                <button id="sound-btn" class="icon-btn" title="Toggle Sound">🔊</button>
+            </div>
+        </header>
+
+        <!-- Main Game Area -->
+        <main class="game-main">
+            
+            <!-- Left Panel - Game Info -->
+            <aside class="left-panel">
+                <div class="score-section">
+                    <div class="score-item">
+                        <label>Score</label>
+                        <div id="score" class="score-value">0</div>
+                    </div>
+                    <div class="score-item">
+                        <label>Level</label>
+                        <div id="level" class="score-value">1</div>
+                    </div>
+                    <div class="score-item">
+                        <label>Lines</label>
+                        <div id="lines" class="score-value">0</div>
+                    </div>
+                </div>
+
+                <div class="hold-section">
+                    <h3>Hold</h3>
+                    <canvas id="hold-canvas" width="120" height="120"></canvas>
+                </div>
+
+                <div class="stats-section">
+                    <h3>Statistics</h3>
+                    <div class="stat-item">
+                        <label>PPS</label>
+                        <span id="pps">0.0</span>
+                    </div>
+                    <div class="stat-item">
+                        <label>Time</label>
+                        <span id="time">00:00</span>
+                    </div>
+                    <div class="stat-item">
+                        <label>APM</label>
+                        <span id="apm">0</span>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Center Panel - Game Board -->
+            <section class="center-panel">
+                <div class="game-board-container">
+                    <canvas id="game-canvas" width="400" height="800"></canvas>
+                    <div id="game-overlay" class="game-overlay">
+                        <!-- Game Over Screen -->
+                        <div id="game-over" class="overlay-screen" style="display: none;">
+                            <h2>Game Over</h2>
+                            <div class="final-stats">
+                                <p>Final Score: <span id="final-score">0</span></p>
+                                <p>Level Reached: <span id="final-level">1</span></p>
+                                <p>Lines Cleared: <span id="final-lines">0</span></p>
+                            </div>
+                            <div class="overlay-buttons">
+                                <button id="restart-btn" class="game-btn primary">Play Again</button>
+                                <button id="menu-btn" class="game-btn">Main Menu</button>
+                            </div>
+                        </div>
+                        
+                        <!-- Pause Screen -->
+                        <div id="pause-screen" class="overlay-screen" style="display: none;">
+                            <h2>Paused</h2>
+                            <div class="overlay-buttons">
+                                <button id="resume-btn" class="game-btn primary">Resume</button>
+                                <button id="restart-pause-btn" class="game-btn">Restart</button>
+                                <button id="settings-pause-btn" class="game-btn">Settings</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Game Controls Info -->
+                <div class="controls-info">
+                    <div class="control-group">
+                        <span class="control-key">A/D</span>
+                        <span class="control-desc">Move</span>
+                    </div>
+                    <div class="control-group">
+                        <span class="control-key">S</span>
+                        <span class="control-desc">Soft Drop</span>
+                    </div>
+                    <div class="control-group">
+                        <span class="control-key">W/↑</span>
+                        <span class="control-desc">Rotate</span>
+                    </div>
+                    <div class="control-group">
+                        <span class="control-key">Space</span>
+                        <span class="control-desc">Hard Drop</span>
+                    </div>
+                    <div class="control-group">
+                        <span class="control-key">C</span>
+                        <span class="control-desc">Hold</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel - Next Pieces -->
+            <aside class="right-panel">
+                <div class="next-section">
+                    <h3>Next</h3>
+                    <div class="next-pieces">
+                        <canvas id="next-1" width="80" height="80"></canvas>
+                        <canvas id="next-2" width="60" height="60"></canvas>
+                        <canvas id="next-3" width="60" height="60"></canvas>
+                    </div>
+                </div>
+
+                <div class="game-mode-section">
+                    <h3>Mode</h3>
+                    <select id="game-mode" class="mode-select">
+                        <option value="marathon">Marathon</option>
+                        <option value="sprint">Sprint (40L)</option>
+                        <option value="ultra">Ultra (2min)</option>
+                        <option value="survival">Survival</option>
+                    </select>
+                </div>
+
+                <div class="theme-preview">
+                    <h3>Theme</h3>
+                    <div id="theme-preview" class="theme-preview-box"></div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- Mobile Controls -->
+        <div class="mobile-controls" id="mobile-controls">
+            <div class="mobile-controls-left">
+                <button class="mobile-btn" id="mobile-left">←</button>
+                <button class="mobile-btn" id="mobile-right">→</button>
+                <button class="mobile-btn" id="mobile-down">↓</button>
+            </div>
+            <div class="mobile-controls-center">
+                <button class="mobile-btn large" id="mobile-drop">DROP</button>
+            </div>
+            <div class="mobile-controls-right">
+                <button class="mobile-btn" id="mobile-rotate-ccw">↶</button>
+                <button class="mobile-btn" id="mobile-rotate-cw">↷</button>
+                <button class="mobile-btn" id="mobile-hold">HOLD</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Panel -->
+    <div id="settings-panel" class="settings-panel" style="display: none;">
+        <div class="settings-content">
+            <div class="settings-header">
+                <h2>Settings</h2>
+                <button id="close-settings" class="close-btn">×</button>
+            </div>
+            
+            <div class="settings-tabs">
+                <button class="settings-tab active" data-tab="gameplay">Gameplay</button>
+                <button class="settings-tab" data-tab="controls">Controls</button>
+                <button class="settings-tab" data-tab="graphics">Graphics</button>
+                <button class="settings-tab" data-tab="audio">Audio</button>
+                <button class="settings-tab" data-tab="about">About</button>
+            </div>
+
+            <div class="settings-body">
+                <!-- Gameplay Settings -->
+                <div id="gameplay-settings" class="settings-section active">
+                    <div class="setting-group">
+                        <label for="ghost-piece">Ghost Piece</label>
+                        <input type="checkbox" id="ghost-piece" checked>
+                    </div>
+                    <div class="setting-group">
+                        <label for="hold-enabled">Hold Piece</label>
+                        <input type="checkbox" id="hold-enabled" checked>
+                    </div>
+                    <div class="setting-group">
+                        <label for="next-pieces">Next Pieces</label>
+                        <select id="next-pieces">
+                            <option value="1">1</option>
+                            <option value="3">3</option>
+                            <option value="5" selected>5</option>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label for="lock-delay">Lock Delay (ms)</label>
+                        <input type="range" id="lock-delay" min="100" max="1000" value="500">
+                        <span class="range-value">500ms</span>
+                    </div>
+                </div>
+
+                <!-- Controls Settings -->
+                <div id="controls-settings" class="settings-section">
+                    <div class="controls-mapping">
+                        <div class="control-map">
+                            <label>Move Left</label>
+                            <button class="key-bind" data-action="move-left">A</button>
+                        </div>
+                        <div class="control-map">
+                            <label>Move Right</label>
+                            <button class="key-bind" data-action="move-right">D</button>
+                        </div>
+                        <div class="control-map">
+                            <label>Soft Drop</label>
+                            <button class="key-bind" data-action="soft-drop">S</button>
+                        </div>
+                        <div class="control-map">
+                            <label>Hard Drop</label>
+                            <button class="key-bind" data-action="hard-drop">Space</button>
+                        </div>
+                        <div class="control-map">
+                            <label>Rotate CW</label>
+                            <button class="key-bind" data-action="rotate-cw">↑</button>
+                        </div>
+                        <div class="control-map">
+                            <label>Rotate CCW</label>
+                            <button class="key-bind" data-action="rotate-ccw">Z</button>
+                        </div>
+                        <div class="control-map">
+                            <label>Hold</label>
+                            <button class="key-bind" data-action="hold">C</button>
+                        </div>
+                        <div class="control-map">
+                            <label>Pause</label>
+                            <button class="key-bind" data-action="pause">P</button>
+                        </div>
+                    </div>
+                    <button id="reset-controls" class="game-btn">Reset to Default</button>
+                </div>
+
+                <!-- Graphics Settings -->
+                <div id="graphics-settings" class="settings-section">
+                    <div class="setting-group">
+                        <label for="theme-select">Theme</label>
+                        <select id="theme-select">
+                            <option value="classic">Classic</option>
+                            <option value="dark">Dark Mode</option>
+                            <option value="neon">Neon</option>
+                            <option value="retro">Retro</option>
+                            <option value="ice">Ice</option>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label for="particle-effects">Particle Effects</label>
+                        <input type="checkbox" id="particle-effects" checked>
+                    </div>
+                    <div class="setting-group">
+                        <label for="screen-shake">Screen Shake</label>
+                        <input type="checkbox" id="screen-shake" checked>
+                    </div>
+                    <div class="setting-group">
+                        <label for="animations">Animations</label>
+                        <input type="checkbox" id="animations" checked>
+                    </div>
+                    <div class="setting-group">
+                        <label for="fps-display">Show FPS</label>
+                        <input type="checkbox" id="fps-display">
+                    </div>
+                </div>
+
+                <!-- Audio Settings -->
+                <div id="audio-settings" class="settings-section">
+                    <div class="setting-group">
+                        <label for="master-volume">Master Volume</label>
+                        <input type="range" id="master-volume" min="0" max="100" value="70">
+                        <span class="range-value">70%</span>
+                    </div>
+                    <div class="setting-group">
+                        <label for="music-volume">Music Volume</label>
+                        <input type="range" id="music-volume" min="0" max="100" value="50">
+                        <span class="range-value">50%</span>
+                    </div>
+                    <div class="setting-group">
+                        <label for="sfx-volume">SFX Volume</label>
+                        <input type="range" id="sfx-volume" min="0" max="100" value="80">
+                        <span class="range-value">80%</span>
+                    </div>
+                    <div class="setting-group">
+                        <label for="audio-theme">Audio Theme</label>
+                        <select id="audio-theme">
+                            <option value="classic">Classic</option>
+                            <option value="modern">Modern</option>
+                            <option value="retro">Retro Synth</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- About Settings -->
+                <div id="about-settings" class="settings-section">
+                    <div class="about-content">
+                        <h3>Tetris Deluxe</h3>
+                        <p class="version">Version 1.0.0</p>
+                        <p>A modern, feature-rich Tetris implementation with advanced graphics, particle effects, and customizable gameplay.</p>
+                        
+                        <h4>Features</h4>
+                        <ul>
+                            <li>5 Beautiful Themes</li>
+                            <li>Particle Effects & Animations</li>
+                            <li>Customizable Controls</li>
+                            <li>Multiple Game Modes</li>
+                            <li>Mobile Support</li>
+                            <li>Statistics Tracking</li>
+                        </ul>
+                        
+                        <h4>Credits</h4>
+                        <p>Developed with Claude Sonnet 4 & Serena Agent</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core JavaScript Modules -->
+    <script type="module" src="js/core/eventSystem.js"></script>
+    <script type="module" src="js/core/gameState.js"></script>
+    <script type="module" src="js/core/gameLoop.js"></script>
+    <script type="module" src="js/utils/storage.js"></script>
+    <script type="module" src="js/graphics/themes.js"></script>
+    <script type="module" src="js/ui/settingsPanel.js"></script>
+    <script type="module" src="js/ui/gameUI.js"></script>
+    <script type="module" src="js/core/tetris.js"></script>
+</body>
+</html>

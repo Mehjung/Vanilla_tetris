@@ -1,0 +1,567 @@
+/* ===================================
+   ANIMATIONS & EFFECTS
+   Visual Enhancement System
+   =================================== */
+
+/* Particle System Base */
+.particle {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+    z-index: var(--z-overlay);
+}
+
+.particle.sparkle {
+    width: 4px;
+    height: 4px;
+    background: radial-gradient(circle, var(--color-accent), transparent);
+    animation: sparkleFloat 2s ease-out forwards;
+}
+
+.particle.explosion {
+    width: 8px;
+    height: 8px;
+    background: radial-gradient(circle, #fff, var(--color-primary));
+    animation: explosionParticle 1s ease-out forwards;
+}
+
+.particle.line-clear {
+    width: 6px;
+    height: 6px;
+    background: linear-gradient(45deg, var(--color-primary), var(--color-accent));
+    animation: lineClearParticle 1.5s ease-out forwards;
+}
+
+@keyframes sparkleFloat {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(0);
+    }
+    20% {
+        opacity: 1;
+        transform: translateY(-20px) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-100px) scale(0.5);
+    }
+}
+
+@keyframes explosionParticle {
+    0% {
+        opacity: 1;
+        transform: scale(0) rotate(0deg);
+    }
+    20% {
+        opacity: 1;
+        transform: scale(1) rotate(90deg);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0) rotate(360deg);
+    }
+}
+
+@keyframes lineClearParticle {
+    0% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.2) translateY(-50px);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0.5) translateY(-150px);
+    }
+}
+
+/* Piece Animations */
+.piece-drop {
+    animation: pieceDrop 0.3s ease-out;
+}
+
+.piece-rotate {
+    animation: pieceRotate 0.2s ease-in-out;
+}
+
+.piece-lock {
+    animation: pieceLock 0.4s ease-out;
+}
+
+.piece-hold {
+    animation: pieceHold 0.5s ease-in-out;
+}
+
+@keyframes pieceDrop {
+    0% {
+        transform: translateY(-20px);
+        opacity: 0.8;
+    }
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes pieceRotate {
+    0% {
+        transform: rotate(0deg) scale(1);
+    }
+    50% {
+        transform: rotate(90deg) scale(1.1);
+    }
+    100% {
+        transform: rotate(90deg) scale(1);
+    }
+}
+
+@keyframes pieceLock {
+    0% {
+        transform: scale(1);
+        filter: brightness(1);
+    }
+    25% {
+        transform: scale(1.05);
+        filter: brightness(1.3);
+    }
+    50% {
+        transform: scale(1.1);
+        filter: brightness(1.5);
+    }
+    75% {
+        transform: scale(1.05);
+        filter: brightness(1.2);
+    }
+    100% {
+        transform: scale(1);
+        filter: brightness(1);
+    }
+}
+
+@keyframes pieceHold {
+    0% {
+        transform: scale(1) translateX(0);
+        opacity: 1;
+    }
+    25% {
+        transform: scale(0.8) translateX(-50px);
+        opacity: 0.8;
+    }
+    50% {
+        transform: scale(0.6) translateX(-100px);
+        opacity: 0.5;
+    }
+    75% {
+        transform: scale(0.8) translateX(-50px);
+        opacity: 0.8;
+    }
+    100% {
+        transform: scale(1) translateX(0);
+        opacity: 1;
+    }
+}
+
+/* UI Element Animations */
+.slide-in-left {
+    animation: slideInLeft 0.5s ease-out;
+}
+
+.slide-in-right {
+    animation: slideInRight 0.5s ease-out;
+}
+
+.slide-in-top {
+    animation: slideInTop 0.5s ease-out;
+}
+
+.slide-in-bottom {
+    animation: slideInBottom 0.5s ease-out;
+}
+
+@keyframes slideInLeft {
+    0% {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes slideInRight {
+    0% {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    100% {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes slideInTop {
+    0% {
+        transform: translateY(-100%);
+        opacity: 0;
+    }
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes slideInBottom {
+    0% {
+        transform: translateY(100%);
+        opacity: 0;
+    }
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+/* Score Animations */
+.score-increase {
+    animation: scoreIncrease 0.8s ease-out;
+}
+
+.level-up {
+    animation: levelUp 1s ease-out;
+}
+
+.high-score {
+    animation: highScore 2s ease-in-out infinite;
+}
+
+@keyframes scoreIncrease {
+    0% {
+        transform: scale(1);
+        color: var(--color-accent);
+    }
+    25% {
+        transform: scale(1.2);
+        color: var(--color-primary);
+    }
+    50% {
+        transform: scale(1.15);
+        color: #fff;
+    }
+    100% {
+        transform: scale(1);
+        color: var(--color-accent);
+    }
+}
+
+@keyframes levelUp {
+    0% {
+        transform: scale(1) rotate(0deg);
+        color: var(--color-accent);
+        text-shadow: 0 0 10px var(--color-accent-glow);
+    }
+    25% {
+        transform: scale(1.5) rotate(5deg);
+        color: var(--color-primary);
+        text-shadow: 0 0 30px var(--color-primary-glow);
+    }
+    50% {
+        transform: scale(1.3) rotate(-5deg);
+        color: #fff;
+        text-shadow: 0 0 40px rgba(255, 255, 255, 0.8);
+    }
+    75% {
+        transform: scale(1.1) rotate(2deg);
+        color: var(--color-primary);
+        text-shadow: 0 0 20px var(--color-primary-glow);
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+        color: var(--color-accent);
+        text-shadow: 0 0 10px var(--color-accent-glow);
+    }
+}
+
+@keyframes highScore {
+    0%, 100% {
+        text-shadow: 0 0 10px var(--color-accent-glow);
+        transform: scale(1);
+    }
+    50% {
+        text-shadow: 0 0 30px var(--color-accent-glow), 0 0 50px rgba(255, 215, 0, 0.5);
+        transform: scale(1.05);
+    }
+}
+
+/* Background Animations */
+.floating-shapes {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    z-index: var(--z-background);
+    pointer-events: none;
+}
+
+.floating-shape {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.02);
+    animation: floatUpwards 20s linear infinite;
+}
+
+.floating-shape.square {
+    width: 20px;
+    height: 20px;
+}
+
+.floating-shape.rectangle {
+    width: 40px;
+    height: 20px;
+}
+
+.floating-shape.l-shape {
+    width: 30px;
+    height: 30px;
+    clip-path: polygon(0 0, 66% 0, 66% 33%, 100% 33%, 100% 100%, 0 100%);
+}
+
+@keyframes floatUpwards {
+    0% {
+        transform: translateY(100vh) rotate(0deg);
+        opacity: 0;
+    }
+    10% {
+        opacity: 1;
+    }
+    90% {
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(-100px) rotate(360deg);
+        opacity: 0;
+    }
+}
+
+/* Glow Effects */
+.glow-pulse {
+    animation: glowPulse 2s ease-in-out infinite;
+}
+
+.glow-intense {
+    animation: glowIntense 1s ease-in-out infinite;
+}
+
+@keyframes glowPulse {
+    0%, 100% {
+        box-shadow: 0 0 20px var(--color-primary-glow);
+    }
+    50% {
+        box-shadow: 0 0 40px var(--color-primary-glow), 0 0 60px rgba(var(--color-primary-rgb), 0.3);
+    }
+}
+
+@keyframes glowIntense {
+    0%, 100% {
+        box-shadow: 0 0 30px var(--color-accent-glow);
+        filter: brightness(1);
+    }
+    50% {
+        box-shadow: 0 0 60px var(--color-accent-glow), 0 0 90px rgba(var(--color-accent-rgb), 0.4);
+        filter: brightness(1.2);
+    }
+}
+
+/* Tetris-specific Effects */
+.tetris-flash {
+    animation: tetrisFlash 1s ease-out;
+}
+
+.t-spin-effect {
+    animation: tSpinEffect 1s ease-out;
+}
+
+.perfect-clear {
+    animation: perfectClear 2s ease-out;
+}
+
+@keyframes tetrisFlash {
+    0% {
+        background: rgba(255, 255, 255, 0);
+    }
+    10% {
+        background: rgba(255, 255, 255, 0.3);
+    }
+    20% {
+        background: rgba(var(--color-primary-rgb), 0.4);
+    }
+    40% {
+        background: rgba(255, 255, 255, 0.2);
+    }
+    100% {
+        background: rgba(255, 255, 255, 0);
+    }
+}
+
+@keyframes tSpinEffect {
+    0% {
+        filter: hue-rotate(0deg) brightness(1);
+        transform: scale(1);
+    }
+    25% {
+        filter: hue-rotate(90deg) brightness(1.3);
+        transform: scale(1.02);
+    }
+    50% {
+        filter: hue-rotate(180deg) brightness(1.5);
+        transform: scale(1.05);
+    }
+    75% {
+        filter: hue-rotate(270deg) brightness(1.3);
+        transform: scale(1.02);
+    }
+    100% {
+        filter: hue-rotate(360deg) brightness(1);
+        transform: scale(1);
+    }
+}
+
+@keyframes perfectClear {
+    0% {
+        background: rgba(255, 255, 255, 0);
+        transform: scale(1);
+    }
+    15% {
+        background: rgba(255, 215, 0, 0.3);
+        transform: scale(1.02);
+    }
+    30% {
+        background: rgba(255, 255, 255, 0.5);
+        transform: scale(1.05);
+    }
+    45% {
+        background: rgba(255, 215, 0, 0.4);
+        transform: scale(1.03);
+    }
+    60% {
+        background: rgba(255, 255, 255, 0.3);
+        transform: scale(1.02);
+    }
+    80% {
+        background: rgba(255, 215, 0, 0.2);
+        transform: scale(1.01);
+    }
+    100% {
+        background: rgba(255, 255, 255, 0);
+        transform: scale(1);
+    }
+}
+
+/* Loading Animations */
+.loading-spinner-advanced {
+    width: 60px;
+    height: 60px;
+    position: relative;
+}
+
+.loading-spinner-advanced::before,
+.loading-spinner-advanced::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    animation: loadingAdvanced 2s linear infinite;
+}
+
+.loading-spinner-advanced::before {
+    width: 100%;
+    height: 100%;
+    border: 4px solid rgba(var(--color-primary-rgb), 0.2);
+    border-top: 4px solid var(--color-primary);
+}
+
+.loading-spinner-advanced::after {
+    width: 80%;
+    height: 80%;
+    top: 10%;
+    left: 10%;
+    border: 3px solid rgba(var(--color-accent-rgb), 0.2);
+    border-top: 3px solid var(--color-accent);
+    animation-direction: reverse;
+    animation-duration: 1.5s;
+}
+
+@keyframes loadingAdvanced {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Responsive Animation Adjustments */
+@media (max-width: 768px) {
+    .floating-shape {
+        animation-duration: 15s;
+    }
+    
+    .combo-display {
+        animation-duration: 1.5s;
+    }
+    
+    .piece-lock {
+        animation-duration: 0.2s;
+    }
+    
+    .piece-rotate {
+        animation-duration: 0.15s;
+    }
+}
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+    .particle,
+    .floating-shape,
+    .glow-pulse,
+    .glow-intense {
+        animation-duration: 0.01ms;
+        animation-iteration-count: 1;
+    }
+    
+    .piece-drop,
+    .piece-rotate,
+    .piece-lock,
+    .piece-hold {
+        animation: none;
+    }
+    
+    .score-increase,
+    .level-up,
+    .high-score {
+        animation: none;
+    }
+    
+    .tetris-flash,
+    .t-spin-effect,
+    .perfect-clear {
+        animation: none;
+    }
+}
+
+/* Performance Optimizations */
+.gpu-accelerated {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    perspective: 1000px;
+}
+
+.will-change-transform {
+    will-change: transform;
+}
+
+.will-change-opacity {
+    will-change: opacity;
+}
+
+.will-change-auto {
+    will-change: auto;
+}
