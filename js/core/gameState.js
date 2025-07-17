@@ -122,19 +122,10 @@ class GameState {
     }
 
     /**
-     * Initialize event system listeners
+     * Initialize event system listeners (now handled by TetrisGame)
      */
     initializeEventListeners() {
-        // REMOVED: Let TetrisGame coordinate GAME_START
-        // REMOVED: Let TetrisGame coordinate GAME_PAUSE
-        // REMOVED: Let TetrisGame coordinate GAME_RESUME
-        // REMOVED: Let TetrisGame coordinate GAME_OVER
-        // REMOVED: Conflicted with TetrisGame restart - let TetrisGame handle restart coordination
-        
-        // Remove duplicate scoring events - let ScoringSystem handle these
-        // eventSystem.on(GAME_EVENTS.SCORE_UPDATE, (event) => this.updateScore(event.data));
-        // eventSystem.on(GAME_EVENTS.LEVEL_UP, () => this.levelUp());
-        // eventSystem.on(GAME_EVENTS.LINE_CLEAR, (event) => this.handleLineClear(event.data));
+        // Event coordination moved to TetrisGame for better control flow
     }
 
     /**
@@ -173,7 +164,7 @@ class GameState {
         this.notifySubscribers(oldState, this.state);
         
         // Emit state change event
-        eventSystem.emit('state:change', {
+        eventSystem.emit('stateChange', {
             oldState,
             newState: this.state,
             updates

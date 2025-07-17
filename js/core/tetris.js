@@ -144,46 +144,30 @@ class TetrisGame {
         this.elements.gameCanvas.style.height = '800px';
         this.elements.gameCanvas.style.display = 'block';
         this.elements.gameCanvas.style.visibility = 'visible';
-        this.elements.gameCanvas.style.border = '3px solid red';
-        this.elements.gameCanvas.style.backgroundColor = 'blue';
-        this.elements.gameCanvas.style.position = 'relative';
-        this.elements.gameCanvas.style.zIndex = '1000';
-        
-        // Setup canvas context
+// Setup canvas context
         this.elements.canvasContext = this.elements.gameCanvas.getContext('2d');
         if (!this.elements.canvasContext) {
             throw new Error('Could not get canvas 2D context');
         }
         
-        // Force canvas dimensions again (IMPORTANT!)
-        this.elements.gameCanvas.width = 400;
-        this.elements.gameCanvas.height = 800;
+        // Setup canvas dimensions
         this.elements.gameCanvas.setAttribute('width', '400');
-        this.elements.gameCanvas.setAttribute('height', '800');
-        
-        // Draw immediate test content
-        this.elements.canvasContext.fillStyle = 'yellow';
-        this.elements.canvasContext.fillRect(0, 0, 200, 100);
-        this.elements.canvasContext.fillStyle = 'black';
-        this.elements.canvasContext.font = '20px Arial';
-        this.elements.canvasContext.fillText('CANVAS WORKS!', 10, 30);
-        
-        console.log('🎯 Canvas element found and test content drawn');
+        this.elements.gameCanvas.setAttribute('height', '800');console.log('🎯 Canvas element found and test content drawn');
         console.log('🎯 Canvas final size:', this.elements.gameCanvas.width, 'x', this.elements.gameCanvas.height);
         
-        // Get UI elements
-        this.elements.scoreElement = document.getElementById('score');
-        this.elements.levelElement = document.getElementById('level');
-        this.elements.linesElement = document.getElementById('lines');
-        this.elements.timeElement = document.getElementById('time');
-        this.elements.ppsElement = document.getElementById('pps');
-        this.elements.apmElement = document.getElementById('apm');
+        // Get UI elements (with validation)
+        this.elements.scoreElement = this.findElement('score', true);
+        this.elements.levelElement = this.findElement('level', true);
+        this.elements.linesElement = this.findElement('lines', true);
+        this.elements.timeElement = this.findElement('time', true);
+        this.elements.ppsElement = this.findElement('pps', true);
+        this.elements.apmElement = this.findElement('apm', true);
         
-        // Get control elements
-        this.elements.settingsBtn = document.getElementById('settings-btn');
-        this.elements.themeBtn = document.getElementById('theme-btn');
-        this.elements.soundBtn = document.getElementById('sound-btn');
-        this.elements.fullscreenBtn = document.getElementById('fullscreen-btn');
+        // Get control elements (optional)
+        this.elements.settingsBtn = this.findElement('settings-btn');
+        this.elements.themeBtn = this.findElement('theme-btn');
+        this.elements.soundBtn = this.findElement('sound-btn');
+        this.elements.fullscreenBtn = this.findElement('fullscreen-btn');
         
         // Setup basic event listeners
         this.setupBasicEventListeners();
@@ -333,10 +317,7 @@ class TetrisGame {
             }
             
             // Force canvas size again after renderer init
-            this.elements.gameCanvas.width = 400;
-            this.elements.gameCanvas.height = 800;
-            this.elements.gameCanvas.setAttribute('width', '400');
-            this.elements.gameCanvas.setAttribute('height', '800');
+            // Canvas size already set in initializeDOMElements - no need to repeat
             console.log('🎯 Canvas size forced after renderer init:', this.elements.gameCanvas.width, 'x', this.elements.gameCanvas.height);
             
             console.log('✅ All core systems loaded and initialized');
@@ -882,11 +863,9 @@ class TetrisGame {
         const currentState = gameState.getProperty('currentState');
         
         // Debug game state every 3 seconds
-        if (Math.floor(Date.now() / 3000) !== this.lastStateDebug) {
-            this.lastStateDebug = Math.floor(Date.now() / 3000);
-            const gameLoopPaused = gameLoop.isPaused;
-            const performanceFPS = gameState.getProperty('performance.fps');
-            console.log('🎮 Game state:', currentState, '- Loop paused:', gameLoopPaused, '- Performance FPS:', performanceFPS, '- Will update:', currentState === GAME_STATES.PLAYING && !gameLoopPaused);
+        if (Math.floor(Date.now() / 10000) !== this.lastStateDebug) {
+            this.lastStateDebug = Math.floor(Date.now() / 10000);
+            console.log('🎮 State:', currentState, 'Paused:', gameLoop.isPaused);
         }
         
         if (currentState === GAME_STATES.PLAYING) {
@@ -1054,6 +1033,19 @@ class TetrisGame {
         gameState.debug();
         gameLoop.debug();
         eventSystem.debug();
+    }
+
+    /**
+     * Helper function to find DOM elements with validation
+     */
+    findElement(id, required = false) {
+        const element = document.getElementById(id);
+        if (!element && required) {
+            console.warn(`Required element not found: ${id}`);
+        } else if (!element) {
+            console.info(`Optional element not found: ${id}`);
+        }
+        return element;
     }
 }
 

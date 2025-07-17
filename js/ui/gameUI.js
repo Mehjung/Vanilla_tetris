@@ -25,6 +25,7 @@ class GameUI {
         
         eventSystem.on(GAME_EVENTS.SCORE_UPDATE, (event) => {
             this.animateScoreUpdate(event.data);
+            this.updateUI(); // Combined: animation + UI refresh
         });
         
         eventSystem.on(GAME_EVENTS.LEVEL_UP, () => {
@@ -37,12 +38,6 @@ class GameUI {
         });
         
         eventSystem.on(GAME_EVENTS.PIECE_HOLD, () => {
-            this.updateUI();
-        });
-        
-        // Listen for state updates
-        // Listen for score updates to refresh UI immediately
-        eventSystem.on(GAME_EVENTS.SCORE_UPDATE, () => {
             this.updateUI();
         });
         
@@ -90,8 +85,7 @@ class GameUI {
         if (restartBtn) {
             restartBtn.addEventListener('click', () => {
                 console.log('🔄 Restart button clicked');
-                this.hideAllOverlays();
-                eventSystem.emit(GAME_EVENTS.GAME_RESTART);
+                this.handleRestart();
             });
         }
 
@@ -118,8 +112,7 @@ class GameUI {
         if (restartPauseBtn) {
             restartPauseBtn.addEventListener('click', () => {
                 console.log('🔄 Restart from pause clicked');
-                this.hideAllOverlays();
-                eventSystem.emit(GAME_EVENTS.GAME_RESTART);
+                this.handleRestart();
             });
         }
     }
@@ -179,11 +172,19 @@ class GameUI {
                 if (gameOverModal && gameOverModal.style.display !== 'none') {
                     console.log('🔑 ENTER pressed - restarting game');
                     event.preventDefault();
-                    this.hideAllOverlays();
-                    eventSystem.emit(GAME_EVENTS.GAME_RESTART);
+                    this.handleRestart();
                 }
             }
         });
+    }
+
+    /**
+     * Handle game restart from any context
+     */
+    handleRestart() {
+        console.log('🔄 Game restart triggered');
+        this.hideAllOverlays();
+        eventSystem.emit(GAME_EVENTS.GAME_RESTART);
     }
 
     /**
@@ -698,22 +699,7 @@ class GameUI {
     /**
      * DEBUG: Manually trigger Game Over modal for testing
      */
-    debugShowGameOver() {
-        console.log('🧪 DEBUG: Manually triggering Game Over modal');
-        
-        // Set game state to Game Over
-        gameState.setState({ 
-            currentState: GAME_STATES.GAME_OVER,
-            score: 12345,
-            level: 5,
-            lines: 42
-        });
-        
-        // Force show the modal
-        this.showGameOver();
-        
-        console.log('🧪 DEBUG: Manual trigger complete');
-    }
+
 }
 
 // Create global game UI instance
@@ -728,45 +714,7 @@ window.addEventListener('resize', () => {
 export default gameUI;
 export { GameUI };
 
-// Make available globally for debugging
+// Export for debugging (development only)
 if (typeof window !== 'undefined') {
     window.TetrisGameUI = gameUI;
-    
-    // Add debug functions to global scope
-    window.debugGameOver = () => {
-        console.log('🧪 DEBUG: Manually triggering Game Over modal');
-        gameUI.debugShowGameOver();
-    };
-    
-    window.debugHideModal = () => {
-        console.log('🧪 DEBUG: Manually hiding modal');
-        gameUI.hideAllOverlays();
-    };
-    
-    window.forceShowModal = () => {
-        console.log('🧪 FORCE: Showing modal with direct DOM manipulation');
-        const modal = document.getElementById('game-over');
-        if (modal) {
-            modal.style.display = 'flex';
-            modal.style.position = 'fixed';
-            modal.style.top = '50%';
-            modal.style.left = '50%';
-            modal.style.transform = 'translate(-50%, -50%)';
-            modal.style.zIndex = '999999';
-            modal.style.width = '480px';
-            modal.style.maxWidth = '90vw';
-            modal.style.background = 'rgba(30, 30, 50, 0.95)';
-            modal.style.border = '2px solid #00d4ff';
-            modal.style.borderRadius = '16px';
-            modal.style.padding = '20px';
-            modal.style.color = 'white';
-            modal.style.textAlign = 'center';
-            modal.style.flexDirection = 'column';
-            modal.style.justifyContent = 'center';
-            modal.style.alignItems = 'center';
-            console.log('🧪 Modal forced to display');
-        } else {
-            console.error('🧪 Modal element not found');
-        }
-    };
 }

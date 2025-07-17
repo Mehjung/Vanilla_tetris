@@ -177,7 +177,7 @@ class ThemeManager {
             this.updateThemeUI();
             
             // Emit theme changed event
-            eventSystem.emit('theme:changed', {
+            eventSystem.emit('themeChanged', {
                 themeId,
                 theme: theme,
                 previousTheme: this.currentTheme

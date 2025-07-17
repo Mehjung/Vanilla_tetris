@@ -39,14 +39,10 @@ class GameLoop {
     }
 
     /**
-     * Initialize event system listeners
+     * Initialize event system listeners (delegation to TetrisGame)
      */
     initializeEventListeners() {
-        // REMOVED: TetrisGame now handles this directly
-        // REMOVED: TetrisGame now handles this directly
-        // REMOVED: TetrisGame now handles this directly
-        // REMOVED: TetrisGame now handles this directly
-        // REMOVED: TetrisGame now handles restart coordination directly
+        // All event coordination now handled by TetrisGame
     }
 
     /**
@@ -259,7 +255,10 @@ class GameLoop {
         if (currentTime - this.lastFPSTime >= 1000) {
             const timeDiff = currentTime - this.lastFPSTime;
             this.currentFPS = Math.round((this.frameCount * 1000) / timeDiff);
-            console.log('📊 FPS Calculation: frames=', this.frameCount, 'time=', timeDiff.toFixed(2), 'ms → FPS=', this.currentFPS);
+            // FPS logging reduced for performance - only log when low FPS or occasionally
+            if (this.currentFPS < 30 || this.frameCount % 120 === 0) {
+                console.log('📊 FPS:', this.currentFPS, 'avg:', this.getAverageFPS());
+            }
             this.fpsHistory.push(this.currentFPS);
             
             // Keep FPS history limited
