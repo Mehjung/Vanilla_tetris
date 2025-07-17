@@ -20,12 +20,12 @@ export const DEFAULT_CONTROLS = {
     // Rotation
     rotateClockwise: 'ArrowUp',
     rotateCounterClockwise: 'KeyZ',
-    rotate180: 'KeyA',
+    // rotate180: 'KeyA', // Disabled - causes unwanted events
     
     // Actions
     hold: 'KeyC',
     pause: 'KeyP',
-    restart: 'KeyR',
+    // restart: 'KeyR', // Disabled - too easy to trigger accidentally
     
     // UI  
     // openSettings: 'Escape', // Handled by main game controller

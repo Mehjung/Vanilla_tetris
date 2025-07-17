@@ -98,14 +98,7 @@ class GameUI {
             });
         }
 
-        // Menu button
-        const menuBtn = document.getElementById('menu-btn');
-        if (menuBtn) {
-            menuBtn.addEventListener('click', () => {
-                console.log('🏠 Menu button clicked');
-                this.showMainMenu();
-            });
-        }
+        // Menu button removed from Game Over modal for simplified UX
         
         // Also handle restart from pause screen
         const restartPauseBtn = document.getElementById('restart-pause-btn');

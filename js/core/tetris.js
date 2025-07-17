@@ -596,15 +596,7 @@ class TetrisGame {
                     };
                 }
                 
-                // Add menu functionality
-                const menuBtn = gameOverModal.querySelector('#menu-btn');
-                if (menuBtn) {
-                    menuBtn.onclick = () => {
-                        console.log('🏠 Menu button clicked (backup handler)');
-                        gameOverModal.style.display = 'none';
-                        gameState.setState({ currentState: GAME_STATES.MENU });
-                    };
-                }
+                // Menu functionality removed for simplified UX
             }
         }, 100);
     }

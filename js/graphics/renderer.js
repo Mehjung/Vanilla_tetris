@@ -4,7 +4,6 @@
  */
 
 import eventSystem, { GAME_EVENTS } from "../core/eventSystem.js";
-import gameState from "../core/gameState.js";
 
 /**
  * Rendering configuration
