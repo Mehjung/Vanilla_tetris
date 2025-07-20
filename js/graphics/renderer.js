@@ -4,6 +4,7 @@
  */
 
 import eventSystem, { GAME_EVENTS } from "../core/eventSystem.js";
+import gameState from "../core/gameState.js";
 
 /**
  * Rendering configuration
@@ -67,6 +68,7 @@ export class Renderer {
     this.currentPiece = null;
     this.ghostPiece = null;
     this.holdPieceEnabled = true;
+    this.nextPiecesCount = 3; // Default to 3 next pieces
 
     // Animation tracking
     this.animations = [];
@@ -643,10 +645,78 @@ export class Renderer {
     }
 
     /**
+     * Set next pieces count and update container visibility
+     */
+    setNextPiecesCount(count) {
+        this.nextPiecesCount = count;
+        
+        // Update container visibility immediately
+        this.updateNextPiecesContainerVisibility();
+    }
+    
+    /**
+     * Update next pieces container visibility based on count setting
+     */
+    updateNextPiecesContainerVisibility() {
+        const count = this.nextPiecesCount !== undefined ? this.nextPiecesCount : (gameState.getProperty('settings.nextPiecesCount') || 3);
+        
+        const nextSection = document.querySelector('.next-section');
+        
+        // Always keep the main section visible (even for count=0)
+        if (nextSection) {
+            nextSection.style.display = 'block';
+        }
+        
+        // Show/hide individual canvases based on count
+        for (let i = 1; i <= 3; i++) {
+            const canvas = document.getElementById(`next-${i}`);
+            if (canvas) {
+                if (count === 0) {
+                    // For count=0, show only first canvas but keep it empty
+                    if (i === 1) {
+                        canvas.style.display = 'block';
+                        // Clear the canvas to make it empty
+                        const ctx = canvas.getContext('2d');
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    } else {
+                        canvas.style.display = 'none';
+                    }
+                } else if (count > 0 && i <= count) {
+                    canvas.style.display = 'block';
+                } else {
+                    canvas.style.display = 'none';
+                }
+            }
+        }
+    }
+
+    /**
      * Update next pieces display
      */
     updateNextPieces(nextPieces) {
-        if (!nextPieces || nextPieces.length === 0) return;
+        // Update container visibility first
+        this.updateNextPiecesContainerVisibility();
+        
+        // Check if count is 0 - if so, don't render any pieces
+        const count = this.nextPiecesCount !== undefined ? this.nextPiecesCount : (gameState.getProperty('settings.nextPiecesCount') || 3);
+        
+        if (count === 0) {
+            // Don't render any pieces when count is 0, container visibility already handled
+            return;
+        }
+        
+        // Early return if no pieces to show
+        if (!nextPieces || nextPieces.length === 0) {
+            // Clear all canvases if no pieces to show
+            for (let i = 1; i <= 3; i++) {
+                const canvas = document.getElementById(`next-${i}`);
+                if (canvas) {
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+            return;
+        }
         
         const nextCanvases = [
             document.getElementById('next-1'),

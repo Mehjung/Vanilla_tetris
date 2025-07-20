@@ -221,12 +221,25 @@
                         <input type="checkbox" id="hold-enabled" checked>
                     </div>
                     <div class="setting-group">
-                        <label for="next-pieces">Next Pieces</label>
-                        <select id="next-pieces">
-                            <option value="1">1</option>
-                            <option value="3">3</option>
-                            <option value="5" selected>5</option>
-                        </select>
+                        <label>Next Pieces</label>
+                        <div class="radio-group" id="next-pieces-group">
+                            <label class="radio-option">
+                                <input type="radio" name="next-pieces" value="0">
+                                <span>0 (None)</span>
+                            </label>
+                            <label class="radio-option">
+                                <input type="radio" name="next-pieces" value="1">
+                                <span>1 Piece</span>
+                            </label>
+                            <label class="radio-option">
+                                <input type="radio" name="next-pieces" value="2">
+                                <span>2 Pieces</span>
+                            </label>
+                            <label class="radio-option">
+                                <input type="radio" name="next-pieces" value="3" checked>
+                                <span>3 Pieces</span>
+                            </label>
+                        </div>
                     </div>
                     <div class="setting-group">
                         <label for="lock-delay">Lock Delay (ms)</label>

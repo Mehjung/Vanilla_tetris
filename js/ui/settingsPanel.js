@@ -67,7 +67,7 @@ class SettingsPanel {
             // Gameplay settings
             ghostPiece: document.getElementById('ghost-piece'),
             holdEnabled: document.getElementById('hold-enabled'),
-            nextPieces: document.getElementById('next-pieces'),
+            nextPiecesGroup: document.getElementById('next-pieces-group'),
             lockDelay: document.getElementById('lock-delay'),
             
             // Graphics settings
@@ -140,9 +140,21 @@ class SettingsPanel {
             });
         }
 
-        if (this.elements.nextPieces) {
-            this.elements.nextPieces.addEventListener('change', (e) => {
-                this.updateSetting('nextPiecesCount', parseInt(e.target.value));
+        // Next pieces radio buttons
+        if (this.elements.nextPiecesGroup) {
+            const radioButtons = this.elements.nextPiecesGroup.querySelectorAll('input[type="radio"]');
+            radioButtons.forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        const count = parseInt(e.target.value);
+                        console.log('🎯 Next pieces count changed to:', count);
+                        
+                        // Emit event with debounced notification
+                        eventSystem.emit(GAME_EVENTS.NEXT_PIECES_CHANGE, {
+                            count: count
+                        });
+                    }
+                });
             });
         }
 
@@ -241,7 +253,7 @@ class SettingsPanel {
         const settings = gameState.getProperty('settings') || {
             ghostPiece: true,
             holdEnabled: true,
-            nextPiecesCount: 5,
+            nextPiecesCount: 3,
             lockDelay: 500,
             theme: 'classic',
             particleEffects: true,
@@ -272,8 +284,12 @@ class SettingsPanel {
         if (this.elements.holdEnabled) {
             this.elements.holdEnabled.checked = settings.holdEnabled;
         }
-        if (this.elements.nextPieces) {
-            this.elements.nextPieces.value = settings.nextPiecesCount;
+        // Next pieces radio buttons
+        if (this.elements.nextPiecesGroup) {
+            const radioButtons = this.elements.nextPiecesGroup.querySelectorAll('input[type="radio"]');
+            radioButtons.forEach(radio => {
+                radio.checked = (parseInt(radio.value) === settings.nextPiecesCount);
+            });
         }
         if (this.elements.lockDelay) {
             this.elements.lockDelay.value = settings.lockDelay;

@@ -191,6 +191,44 @@
     box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.2);
 }
 
+/* Radio Button Groups */
+.radio-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    min-width: 140px;
+}
+
+.radio-option {
+    display: flex !important;
+    align-items: center;
+    gap: var(--spacing-sm);
+    cursor: pointer;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-sm);
+    transition: background var(--transition-fast);
+    flex: none !important;
+    font-weight: normal !important;
+    font-size: 0.9rem !important;
+}
+
+.radio-option:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.radio-option input[type="radio"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--color-primary);
+    margin: 0;
+}
+
+.radio-option span {
+    color: var(--color-text-primary);
+    font-size: 0.9rem;
+}
+
 .setting-group input[type="range"] {
     flex: 1;
     max-width: 200px;

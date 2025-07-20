@@ -88,6 +88,11 @@ class TetrisGame {
             this.changeLockDelay(event.data);
         });
         
+        eventSystem.on(GAME_EVENTS.NEXT_PIECES_CHANGE, (event) => {
+            console.log('🎯 Next pieces change event received:', event);
+            this.changeNextPiecesCount(event.data);
+        });
+        
         eventSystem.on(GAME_EVENTS.THEME_CHANGE, (event) => this.changeTheme(event.data));
         
         // Performance monitoring
@@ -992,6 +997,40 @@ class TetrisGame {
         }, 500); // Show notification 500ms after last change
         
         console.log('⏱️ Lock delay change COMPLETE');
+    }
+
+    changeNextPiecesCount(data) {
+        const { count } = data;
+        console.log('🎯 Next pieces count change START:', count);
+        
+        // Update game state immediately
+        gameState.updateSettings({ nextPiecesCount: count });
+        console.log('🎯 Game state updated to:', count);
+        
+        // Update pieces system immediately if needed
+        if (this.systems.pieces && typeof this.systems.pieces.setNextPiecesCount === 'function') {
+            this.systems.pieces.setNextPiecesCount(count);
+            console.log('🎯 Pieces system next pieces count updated');
+        }
+        
+        // Update renderer to show/hide containers based on count
+        if (this.systems.renderer && typeof this.systems.renderer.setNextPiecesCount === 'function') {
+            this.systems.renderer.setNextPiecesCount(count);
+            console.log('🎯 Renderer next pieces count updated');
+        }
+        
+        // Immediately update next pieces display
+        if (this.systems.pieces && this.systems.renderer) {
+            const nextPieces = this.systems.pieces.getPreviewPieces();
+            this.systems.renderer.updateNextPieces(nextPieces);
+        }
+        
+        this.showNotification(
+            'Next Pieces Changed', 
+            count === 0 ? 'Next pieces hidden' : `Showing ${count} next piece${count > 1 ? 's' : ''}`
+        );
+        
+        console.log('🎯 Next pieces count change COMPLETE');
     }
 
     toggleSound() {

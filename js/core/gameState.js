@@ -75,7 +75,7 @@ class GameState {
             settings: {
                 ghostPiece: true,
                 holdEnabled: true,
-                nextPiecesCount: 5,
+                nextPiecesCount: 3,
                 lockDelay: 500,
                 softDropSpeed: 50,
                 hardDrop: true,
