@@ -91,6 +91,7 @@ export class InputController {
         };
         
         this.enabled = true;
+        this.holdEnabled = true;
         this.setupEventListeners();
         this.bindKeyboardEvents();
         
@@ -397,6 +398,10 @@ export class InputController {
                 eventSystem.emit(GAME_EVENTS.INPUT_ROTATE_180);
                 break;
             case 'hold':
+                if (!this.holdEnabled) {
+                    console.log('🚫 Hold action blocked - hold disabled');
+                    return;
+                }
                 console.log('🎯 EMITTING INPUT_HOLD EVENT');
                 eventSystem.emit(GAME_EVENTS.INPUT_HOLD);
                 break;
@@ -530,6 +535,14 @@ export class InputController {
         if (!enabled) {
             this.clearAllInputs();
         }
+    }
+
+    /**
+     * Enable/disable hold functionality
+     */
+    setHoldEnabled(enabled) {
+        console.log('🤲 Input Controller setHoldEnabled:', enabled, 'was:', this.holdEnabled);
+        this.holdEnabled = enabled;
     }
 
     /**

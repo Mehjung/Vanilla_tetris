@@ -66,6 +66,7 @@ export class Renderer {
     this.boardData = null;
     this.currentPiece = null;
     this.ghostPiece = null;
+    this.holdPieceEnabled = true;
 
     // Animation tracking
     this.animations = [];
@@ -597,7 +598,12 @@ export class Renderer {
             'L': '#f0a000'  // Orange
         };
         
-        const pieceColor = colors[pieceType] || '#ffffff';
+        let pieceColor = colors[pieceType] || '#ffffff';
+        
+        // If hold piece is disabled, gray out the piece
+        if (!this.holdPieceEnabled) {
+            pieceColor = '#666666'; // Gray color when disabled
+        }
         
         // Calculate centering offset
         const offsetX = (holdCanvas.width - shape[0].length * cellSize) / 2;
@@ -623,6 +629,17 @@ export class Renderer {
         });
         
         // Hold piece rendered
+    }
+
+    /**
+     * Set hold piece enabled/disabled state
+     */
+    setHoldPieceEnabled(enabled) {
+        this.holdPieceEnabled = enabled;
+        
+        // Update the hold piece display immediately to reflect the change
+        // We need to trigger a re-render of the hold piece with the new state
+        // This is handled automatically by the next render cycle
     }
 
     /**

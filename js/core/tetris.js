@@ -68,12 +68,12 @@ class TetrisGame {
         eventSystem.on(GAME_EVENTS.GHOST_PIECE_TOGGLE, (event) => {
             console.log('🔥 Event received in TetrisGame:', event);
             console.log('🔥 About to call toggleGhostPiece with data:', event.data);
-            try {
-                this.toggleGhostPiece(event.data);
-                console.log('🔥 toggleGhostPiece completed successfully');
-            } catch (error) {
-                console.error('🔥 ERROR in toggleGhostPiece:', error);
-            }
+            this.toggleGhostPiece(event.data?.enabled);
+        });
+        
+        eventSystem.on(GAME_EVENTS.HOLD_PIECE_TOGGLE, (event) => {
+            console.log('🤲 Hold piece toggle event received:', event);
+            this.toggleHoldPiece(event.data);
         });
         eventSystem.on(GAME_EVENTS.THEME_CHANGE, (event) => this.changeTheme(event.data));
         
@@ -905,6 +905,50 @@ class TetrisGame {
         );
         
         console.log('👻 Ghost piece toggle COMPLETE');
+    }
+
+    toggleHoldPiece(data) {
+        const { enabled } = data;
+        console.log('🤲 Hold piece toggle START:', enabled);
+        
+        // Update game state
+        gameState.updateSettings({ holdEnabled: enabled });
+        console.log('🤲 Game state updated to:', enabled);
+        
+        if (!enabled) {
+            // Disable hold functionality and gray out held piece
+            if (this.systems.renderer) {
+                this.systems.renderer.setHoldPieceEnabled(false);
+                
+                // Force immediate re-render of hold piece to show grayed out state
+                const holdPiece = this.systems.pieces?.getHeldPiece();
+                this.systems.renderer.updateHoldPiece(holdPiece);
+            }
+            
+            // Prevent hold action
+            if (this.systems.input) {
+                this.systems.input.setHoldEnabled(false);
+            }
+        } else {
+            // Re-enable hold functionality
+            if (this.systems.renderer) {
+                this.systems.renderer.setHoldPieceEnabled(true);
+                
+                // Force immediate re-render of hold piece to show normal state
+                const holdPiece = this.systems.pieces?.getHeldPiece();
+                this.systems.renderer.updateHoldPiece(holdPiece);
+            }
+            
+            if (this.systems.input) {
+                this.systems.input.setHoldEnabled(true);
+            }
+        }
+        
+        this.showNotification(
+            enabled ? 'Hold Piece On' : 'Hold Piece Off', 
+            enabled ? 'Hold functionality enabled' : 'Hold functionality disabled'
+        );
+        console.log('🤲 Hold piece toggle COMPLETE');
     }
 
     toggleSound() {

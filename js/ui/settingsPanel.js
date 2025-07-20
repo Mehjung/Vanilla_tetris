@@ -131,7 +131,12 @@ class SettingsPanel {
 
         if (this.elements.holdEnabled) {
             this.elements.holdEnabled.addEventListener('change', (e) => {
-                this.updateSetting('holdEnabled', e.target.checked);
+                console.log('🤲 Settings Panel: Hold piece checkbox changed to:', e.target.checked);
+                
+                // Emit event instead of direct setting update
+                eventSystem.emit(GAME_EVENTS.HOLD_PIECE_TOGGLE, {
+                    enabled: e.target.checked
+                });
             });
         }
 
