@@ -27,7 +27,6 @@ class SettingsPanel {
      */
     initializeEventListeners() {
         eventSystem.on(GAME_EVENTS.SETTINGS_OPEN, (event) => {
-            console.log('🔧 SettingsPanel: Received SETTINGS_OPEN event');
             this.open();
         });
         // REMOVED: Event listener that caused infinite loop
@@ -50,9 +49,7 @@ class SettingsPanel {
             this.setupControlMapping();
             
             this.isInitialized = true;
-            console.log('Settings panel initialized');
-            
-        } catch (error) {
+            } catch (error) {
             console.error('Failed to initialize settings panel:', error);
         }
     }
@@ -122,7 +119,13 @@ class SettingsPanel {
         // Gameplay settings
         if (this.elements.ghostPiece) {
             this.elements.ghostPiece.addEventListener('change', (e) => {
-                this.updateSetting('ghostPiece', e.target.checked);
+                // DEBUG: Log to see if this event handler is called
+                console.log('👻 Settings Panel: Ghost piece checkbox changed to:', e.target.checked);
+                
+                // Emit event instead of direct setting update
+                eventSystem.emit(GAME_EVENTS.GHOST_PIECE_TOGGLE, {
+                    enabled: e.target.checked
+                });
             });
         }
 
@@ -217,7 +220,34 @@ class SettingsPanel {
      * Load settings from storage and update UI
      */
     loadSettings() {
-        const settings = storage.loadSettings();
+        // BYPASS STORAGE - Load from GameState instead
+        console.log('👻 Settings Panel: Loading from GameState instead of storage');
+        const settings = gameState.getProperty('settings') || {
+            ghostPiece: true,
+            holdEnabled: true,
+            nextPiecesCount: 5,
+            lockDelay: 500,
+            theme: 'classic',
+            particleEffects: true,
+            screenShake: true,
+            animations: true,
+            showFPS: false,
+            masterVolume: 70,
+            musicVolume: 50,
+            sfxVolume: 80,
+            controls: {
+                moveLeft: 'KeyA',
+                moveRight: 'KeyD',
+                softDrop: 'KeyS',
+                hardDrop: 'Space',
+                rotateCW: 'ArrowUp',
+                rotateCCW: 'KeyZ',
+                hold: 'KeyC',
+                pause: 'KeyP'
+            }
+        };
+        
+        console.log('👻 Settings Panel: Loaded ghostPiece =', settings.ghostPiece);
         
         // Gameplay settings
         if (this.elements.ghostPiece) {
@@ -521,6 +551,9 @@ class SettingsPanel {
             this.initialize();
         }
         
+        // CRITICAL: Load current settings BEFORE opening panel
+        this.loadSettings();
+        
         this.isOpen = true;
         
         if (this.elements.panel) {
@@ -529,9 +562,6 @@ class SettingsPanel {
             this.elements.panel.offsetHeight;
             this.elements.panel.classList.add('show');
         }
-        
-        // Load current settings
-        this.loadSettings();
     }
 
     /**

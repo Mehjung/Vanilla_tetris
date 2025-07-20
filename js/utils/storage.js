@@ -181,16 +181,28 @@ class Storage {
      * Save game settings
      */
     saveSettings(settings) {
-        const mergedSettings = this.deepMerge(this.defaults.settings, settings);
-        return this.set('settings', mergedSettings);
+        try {
+            // SIMPLE: Use Object.assign instead of deepMerge to avoid circular refs
+            const mergedSettings = Object.assign({}, this.defaults.settings, settings);
+            return this.set('settings', mergedSettings);
+        } catch (error) {
+            console.error('Storage saveSettings error:', error);
+            return false;
+        }
     }
 
     /**
      * Load game settings
      */
     loadSettings() {
-        const saved = this.get('settings', {});
-        return this.deepMerge(this.defaults.settings, saved);
+        try {
+            const saved = this.get('settings', {});
+            // SIMPLE: Use Object.assign instead of deepMerge to avoid circular refs
+            return Object.assign({}, this.defaults.settings, saved);
+        } catch (error) {
+            console.error('Storage loadSettings error:', error);
+            return this.defaults.settings;
+        }
     }
 
     /**

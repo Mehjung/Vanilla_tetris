@@ -65,6 +65,16 @@ class TetrisGame {
         // UI events
         eventSystem.on(GAME_EVENTS.SETTINGS_OPEN, () => this.openSettings());
         eventSystem.on(GAME_EVENTS.SETTINGS_CLOSE, () => this.closeSettings());
+        eventSystem.on(GAME_EVENTS.GHOST_PIECE_TOGGLE, (event) => {
+            console.log('🔥 Event received in TetrisGame:', event);
+            console.log('🔥 About to call toggleGhostPiece with data:', event.data);
+            try {
+                this.toggleGhostPiece(event.data);
+                console.log('🔥 toggleGhostPiece completed successfully');
+            } catch (error) {
+                console.error('🔥 ERROR in toggleGhostPiece:', error);
+            }
+        });
         eventSystem.on(GAME_EVENTS.THEME_CHANGE, (event) => this.changeTheme(event.data));
         
         // Performance monitoring
@@ -265,14 +275,11 @@ class TetrisGame {
                     console.log('🔧 State comparison:', currentState === GAME_STATES.SETTINGS);
                     
                     if (currentState === GAME_STATES.SETTINGS) {
-                        console.log('🔧 Escape closing settings...');
                         eventSystem.emit(GAME_EVENTS.SETTINGS_CLOSE);
-                    } else if (currentState === GAME_STATES.PLAYING || currentState === GAME_STATES.MENU || currentState === GAME_STATES.PAUSED) {
-                        console.log('🔧 Escape opening settings...');
+                    } else if (currentState === GAME_STATES.PLAYING || currentState === GAME_STATES.MENU || currentState === GAME_STATES.PAUSED || currentState === GAME_STATES.READY_TO_START) {
                         eventSystem.emit(GAME_EVENTS.SETTINGS_OPEN);
                     } else {
-                        console.log('🔧 Unhandled state for Escape:', currentState);
-                    }
+                        }
                     return false; // Prevent further processing
                     break;
                 // DON'T handle arrow keys here - let input system handle them
@@ -780,17 +787,13 @@ class TetrisGame {
         // PREVENT SETTINGS LOOP - Don't open if already in settings
         const currentState = gameState.getProperty('currentState');
         if (currentState === GAME_STATES.SETTINGS) {
-            console.log('🔧 Already in settings - ignoring open request');
             return;
         }
         
         // Remember the current state before opening settings
         this.previousGameState = currentState;
-        console.log('🔧 Opening Settings - Previous state:', this.previousGameState);
-        
         // If game is playing, pause it DIRECTLY (no events to prevent conflicts)
         if (this.previousGameState === GAME_STATES.PLAYING) {
-            console.log('🔧 Pausing game for settings...');
             gameLoop.pause();
         }
         
@@ -798,8 +801,7 @@ class TetrisGame {
         // Show settings panel directly through UI instead of emitting event
         if (window.settingsPanel) {
             window.settingsPanel.open();
-            console.log('🔧 Settings panel opened as modal overlay');
-        }
+            }
         
         // Set settings state but keep game canvas visible
         gameState.setState({ currentState: GAME_STATES.SETTINGS });
@@ -808,25 +810,18 @@ class TetrisGame {
     closeSettings() {
         // PREVENT INFINITE LOOP - Check if already closing
         if (this.settingsClosing) {
-            console.log('🔧 Settings already closing - preventing loop');
             return;
         }
         this.settingsClosing = true;
-        
-        console.log('🔧 closeSettings() called - Current state:', gameState.getProperty('currentState'));
-        
-        console.log('🔧 Closing Settings - Restoring to state:', this.previousGameState);
         
         // FIXED: Direct settings panel close instead of event emission
         // Close settings panel directly to prevent infinite loops
         if (window.settingsPanel) {
             window.settingsPanel.close(true); // skipEvent = true
-            console.log('🔧 Settings panel closed directly (no event loop)');
-        }
+            }
         
         // Restore the previous game state - SINGLE EVENT ONLY
         if (this.previousGameState === GAME_STATES.PLAYING) {
-            console.log('🔧 Resuming game to PLAYING state...');
             // DIRECT state change - no events to prevent cascades
             gameState.setState({ currentState: GAME_STATES.PLAYING });
             // SINGLE resume call
@@ -834,11 +829,9 @@ class TetrisGame {
                 gameLoop.resume();
             }
         } else if (this.previousGameState === GAME_STATES.PAUSED) {
-            console.log('🔧 Returning to paused state...');
             gameState.setState({ currentState: GAME_STATES.PAUSED });
             // Keep game loop paused
         } else {
-            console.log('🔧 Setting state to:', this.previousGameState || GAME_STATES.MENU);
             gameState.setState({ currentState: this.previousGameState || GAME_STATES.MENU });
         }
         
@@ -874,6 +867,44 @@ class TetrisGame {
         gameState.updateSettings({ theme });
         
         this.showNotification('Theme Changed!', `Switched to ${theme} theme`);
+    }
+
+    toggleGhostPiece(data) {
+        const { enabled } = data;
+        console.log('👻 Ghost piece toggle START:', enabled);
+        
+        // BYPASS STORAGE COMPLETELY - Just update gameState
+        console.log('👻 Updating game state only...');
+        gameState.updateSettings({ ghostPiece: enabled });
+        console.log('👻 Game state updated to:', enabled);
+        
+        // Update renderer immediately
+        console.log('👻 Updating renderer...');
+        if (enabled) {
+            // Re-enable ghost piece: calculate and show current ghost piece
+            if (this.systems.pieces && this.systems.renderer) {
+                const currentPiece = this.systems.pieces.getCurrentPiece();
+                if (currentPiece) {
+                    const ghostPiece = this.systems.pieces.getGhostPiece();
+                    if (ghostPiece) {
+                        this.systems.renderer.updateGhostPiece(ghostPiece);
+                    }
+                }
+            }
+        } else {
+            // Disable ghost piece: clear from renderer
+            if (this.systems.renderer) {
+                this.systems.renderer.updateGhostPiece(null);
+            }
+        }
+        
+        console.log('👻 Showing notification...');
+        this.showNotification(
+            enabled ? 'Ghost Piece On' : 'Ghost Piece Off', 
+            enabled ? 'Ghost piece will help guide placement' : 'Ghost piece hidden'
+        );
+        
+        console.log('👻 Ghost piece toggle COMPLETE');
     }
 
     toggleSound() {

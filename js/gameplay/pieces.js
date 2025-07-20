@@ -607,6 +607,12 @@ export class PieceSystem {
     }
 
     getGhostPiece() {
+        // CHECK: Are ghost pieces enabled in settings?
+        const ghostEnabled = gameState.getProperty('settings.ghostPiece');
+        if (!ghostEnabled) {
+            return null; // Ghost pieces disabled
+        }
+        
         if (!this.currentPiece) return null;
         
         // Calculate ghost position using Event System for position checks

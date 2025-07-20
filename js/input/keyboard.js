@@ -500,8 +500,7 @@ export class InputController {
         const savedMappings = gameState.getProperty('settings.keyMappings');
         if (savedMappings) {
             this.keyMappings = { ...savedMappings };
-            console.log('🎮 Controls loaded from settings');
-        }
+            }
     }
 
     /**

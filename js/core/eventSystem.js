@@ -264,6 +264,7 @@ export const GAME_EVENTS = {
     THEME_CHANGE: 'ui:theme_change',
     SETTINGS_OPEN: 'ui:settings_open',
     SETTINGS_CLOSE: 'ui:settings_close',
+    GHOST_PIECE_TOGGLE: 'ui:ghost_piece_toggle',
     NOTIFICATION: 'ui:notification',
     
     // Audio Events (currently unused - reserved for future audio system)
