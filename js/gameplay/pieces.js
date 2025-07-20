@@ -471,6 +471,12 @@ export class PieceSystem {
         this.currentPiece = null;
         this.spawnPosition = { x: 3, y: 0 };
         this.dropTimer = 0; // Add missing timer
+        this.lockDelayTimer = 0; // Timer for lock delay
+        this.lockDelay = 500; // Default lock delay in ms
+        this.isWaitingToLock = false; // Flag to track if piece is waiting to lock
+        this.lockDelayResets = 0; // Counter for lock delay resets
+        this.maxLockDelayResets = 15; // Maximum number of resets allowed (modern Tetris guideline)
+        this.lockDelayStarted = false; // Flag to track if lock delay phase has started for current piece
         this.lastSpawnSuccessful = false; // Debug flag
         // REMOVED: this.boardRef - Using event system for all board interactions
         this.setupEventListeners();
@@ -479,6 +485,9 @@ export class PieceSystem {
     setupEventListeners() {
         // Piece lifecycle events - only listen to PIECE_LOCKED (sent by board)
         eventSystem.on(GAME_EVENTS.PIECE_LOCKED, () => {
+            // Reset lock delay state when piece is locked
+            this.isWaitingToLock = false;
+            this.lockDelayTimer = 0;
             // Spawning next piece after lock
             this.spawnNextPiece();
         });
@@ -487,15 +496,21 @@ export class PieceSystem {
         
         // Input events
         eventSystem.on(GAME_EVENTS.INPUT_MOVE_LEFT, () => {
-            if (this.currentPiece) this.currentPiece.moveLeft();
+            if (this.currentPiece && this.currentPiece.moveLeft()) {
+                this.resetLockDelay();
+            }
         });
         
         eventSystem.on(GAME_EVENTS.INPUT_MOVE_RIGHT, () => {
-            if (this.currentPiece) this.currentPiece.moveRight();
+            if (this.currentPiece && this.currentPiece.moveRight()) {
+                this.resetLockDelay();
+            }
         });
         
         eventSystem.on(GAME_EVENTS.INPUT_SOFT_DROP, () => {
-            if (this.currentPiece) this.currentPiece.moveDown();
+            if (this.currentPiece && this.currentPiece.moveDown()) {
+                this.resetLockDelay();
+            }
         });
         
         eventSystem.on(GAME_EVENTS.INPUT_HARD_DROP, () => {
@@ -506,17 +521,24 @@ export class PieceSystem {
         });
         
         eventSystem.on(GAME_EVENTS.INPUT_ROTATE_CW, () => {
-            if (this.currentPiece) this.currentPiece.rotateClockwise();
+            if (this.currentPiece && this.currentPiece.rotateClockwise()) {
+                this.resetLockDelay();
+            }
         });
         
         eventSystem.on(GAME_EVENTS.INPUT_ROTATE_CCW, () => {
-            if (this.currentPiece) this.currentPiece.rotateCounterClockwise();
+            if (this.currentPiece && this.currentPiece.rotateCounterClockwise()) {
+                this.resetLockDelay();
+            }
         });
         
         eventSystem.on(GAME_EVENTS.INPUT_ROTATE_180, () => {
             if (this.currentPiece) {
-                this.currentPiece.rotateClockwise();
-                this.currentPiece.rotateClockwise();
+                const rotated1 = this.currentPiece.rotateClockwise();
+                const rotated2 = this.currentPiece.rotateClockwise();
+                if (rotated1 || rotated2) {
+                    this.resetLockDelay();
+                }
             }
         });
         
@@ -548,15 +570,17 @@ export class PieceSystem {
         
         this.currentPiece = piece;
         this.dropTimer = 0; // Reset drop timer for new piece
+        this.lockDelayTimer = 0; // Reset lock delay timer for new piece
+        this.isWaitingToLock = false; // Reset lock delay state for new piece
+        this.lockDelayResets = 0; // Reset lock delay reset counter for new piece
+        this.lockDelayStarted = false; // Reset lock delay phase flag for new piece
         
-        // Piece spawned
+        console.log('🆕 New piece spawned - all lock delay state reset');
         
         eventSystem.emit(GAME_EVENTS.PIECE_SPAWNED, {
             piece: piece,
             nextPieces: this.generator.getPreviewPieces()
         });
-        
-        // Spawn event completed
         
         this.lastSpawnSuccessful = Date.now(); // Mark successful spawn
         return piece;
@@ -669,6 +693,10 @@ export class PieceSystem {
         this.holdSystem.reset();
         this.currentPiece = null;
         this.dropTimer = 0; // Reset drop timer
+        this.lockDelayTimer = 0; // Reset lock delay timer
+        this.isWaitingToLock = false; // Reset lock delay state
+        this.lockDelayResets = 0; // Reset lock delay reset counter
+        this.lockDelayStarted = false; // Reset lock delay phase flag
     }
 
     initialize() {
@@ -687,17 +715,47 @@ export class PieceSystem {
         // Check if piece needs immediate locking (after hard drop)
         if (this.currentPiece.needsLocking) {
             // Hard drop completed
+            console.log('⚡ Hard drop - immediate lock');
             this.lockCurrentPiece();
             return;
         }
+        
+        // Handle lock delay timer
+        if (this.isWaitingToLock) {
+            this.lockDelayTimer += deltaTime;
+            
+            // Debug every 200ms while waiting to lock
+            if (Math.floor(this.lockDelayTimer / 200) > Math.floor((this.lockDelayTimer - deltaTime) / 200)) {
+                console.log(`⏱️ Lock delay: ${Math.round(this.lockDelayTimer)}ms / ${this.lockDelay}ms`);
+            }
+            
+            if (this.lockDelayTimer >= this.lockDelay) {
+                // Lock delay expired - lock the piece
+                console.log('⏱️ Lock delay EXPIRED - locking piece');
+                this.lockCurrentPiece();
+                return;
+            }
+            
+            // Check if piece can move down again (reset lock delay if it can)
+            const newY = this.currentPiece.y + 1;
+            const isValid = eventSystem.emitSync(GAME_EVENTS.CHECK_POSITION, {
+                piece: this.currentPiece,
+                position: { x: this.currentPiece.x, y: newY }
+            });
+            
+            if (isValid) {
+                // Piece can move down again - completely reset lock delay for this piece
+                console.log('⏱️ Piece can fall again - lock delay phase ENDED');
+                this.isWaitingToLock = false;
+                this.lockDelayTimer = 0;
+                this.lockDelayStarted = false;
+                this.lockDelayResets = 0;
+            }
+        }
+        
         // Auto-drop logic (gravity)
         this.dropTimer += deltaTime;
         const dropInterval = Math.max(500, 1000 - (gameState.getProperty('level') * 50)); // Speed increases with level
-        
-        // Debug every 2 seconds
-        if (Math.floor(this.dropTimer / 2000) > Math.floor((this.dropTimer - deltaTime) / 2000)) {
-            // Auto-drop timer check
-        }
         
         if (this.dropTimer >= dropInterval) {
             this.dropTimer = 0;
@@ -709,18 +767,54 @@ export class PieceSystem {
                 position: { x: this.currentPiece.x, y: newY }
             });
             
-            // Auto-drop attempt
-            
             if (isValid) {
                 this.currentPiece.y = newY;
                 eventSystem.emit(GAME_EVENTS.PIECE_MOVE, {
                     piece: this.currentPiece,
                     direction: 'down'
                 });
-                // Piece moved down
+                // Piece moved down - completely reset lock delay for this piece
+                if (this.isWaitingToLock || this.lockDelayStarted) {
+                    console.log('⏱️ Gravity drop - lock delay phase ENDED');
+                    this.isWaitingToLock = false;
+                    this.lockDelayTimer = 0;
+                    this.lockDelayStarted = false;
+                    this.lockDelayResets = 0;
+                }
             } else {
-                // Piece can't move down - lock it
-                // Piece hit bottom
+                // Piece can't move down (collision with ground OR other pieces) - start/resume lock delay
+                if (!this.lockDelayStarted) {
+                    // First time hitting something - start lock delay
+                    this.isWaitingToLock = true;
+                    this.lockDelayTimer = 0;
+                    this.lockDelayStarted = true;
+                    this.lockDelayResets = 0;
+                    console.log(`⏱️ Lock delay STARTED (collision detected) - will lock in ${this.lockDelay}ms`);
+                } else if (!this.isWaitingToLock) {
+                    // Resume paused lock delay
+                    this.isWaitingToLock = true;
+                    console.log(`⏱️ Lock delay RESUMED - timer at ${Math.round(this.lockDelayTimer)}ms / ${this.lockDelay}ms`);
+                }
+            }
+        }
+    }
+
+    setLockDelay(newLockDelay) {
+        this.lockDelay = newLockDelay;
+        console.log('⏱️ Pieces system lock delay updated to:', this.lockDelay, 'ms');
+    }
+
+    resetLockDelay() {
+        if (this.isWaitingToLock) {
+            // Check if we still have resets available
+            if (this.lockDelayResets < this.maxLockDelayResets) {
+                // PAUSE timer instead of resetting to 0
+                this.isWaitingToLock = false;
+                this.lockDelayResets++;
+                console.log(`⏱️ Lock delay PAUSED due to movement (${this.lockDelayResets}/${this.maxLockDelayResets}) - timer at ${Math.round(this.lockDelayTimer)}ms`);
+            } else {
+                console.log(`⏱️ Lock delay reset DENIED - max resets reached (${this.lockDelayResets}/${this.maxLockDelayResets})`);
+                // Force lock immediately when max resets reached
                 this.lockCurrentPiece();
             }
         }

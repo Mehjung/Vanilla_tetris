@@ -30,6 +30,13 @@ class TetrisGame {
         // Loop prevention for settings
         this.settingsClosing = false;
         
+        // Debounced notification timers
+        this.notificationTimeouts = {
+            lockDelay: null,
+            volume: null,
+            // Add more as needed
+        };
+        
         // DOM elements
         this.elements = {
             loadingScreen: null,
@@ -75,6 +82,12 @@ class TetrisGame {
             console.log('🤲 Hold piece toggle event received:', event);
             this.toggleHoldPiece(event.data);
         });
+        
+        eventSystem.on(GAME_EVENTS.LOCK_DELAY_CHANGE, (event) => {
+            console.log('⏱️ Lock delay change event received:', event);
+            this.changeLockDelay(event.data);
+        });
+        
         eventSystem.on(GAME_EVENTS.THEME_CHANGE, (event) => this.changeTheme(event.data));
         
         // Performance monitoring
@@ -949,6 +962,36 @@ class TetrisGame {
             enabled ? 'Hold functionality enabled' : 'Hold functionality disabled'
         );
         console.log('🤲 Hold piece toggle COMPLETE');
+    }
+
+    changeLockDelay(data) {
+        const { lockDelay } = data;
+        console.log('⏱️ Lock delay change START:', lockDelay);
+        
+        // Update game state immediately (for responsive gameplay)
+        gameState.updateSettings({ lockDelay });
+        console.log('⏱️ Game state updated to:', lockDelay);
+        
+        // Update pieces system immediately (for responsive gameplay)
+        if (this.systems.pieces && typeof this.systems.pieces.setLockDelay === 'function') {
+            this.systems.pieces.setLockDelay(lockDelay);
+            console.log('⏱️ Pieces system lock delay updated');
+        }
+        
+        // Debounce the notification to prevent spam
+        if (this.notificationTimeouts.lockDelay) {
+            clearTimeout(this.notificationTimeouts.lockDelay);
+        }
+        
+        this.notificationTimeouts.lockDelay = setTimeout(() => {
+            this.showNotification(
+                'Lock Delay Changed', 
+                `Lock delay set to ${lockDelay}ms`
+            );
+            console.log('⏱️ Lock delay change notification sent (debounced)');
+        }, 500); // Show notification 500ms after last change
+        
+        console.log('⏱️ Lock delay change COMPLETE');
     }
 
     toggleSound() {

@@ -266,6 +266,7 @@ export const GAME_EVENTS = {
     SETTINGS_CLOSE: 'ui:settings_close',
     GHOST_PIECE_TOGGLE: 'ui:ghost_piece_toggle',
     HOLD_PIECE_TOGGLE: 'ui:hold_piece_toggle',
+    LOCK_DELAY_CHANGE: 'ui:lock_delay_change',
     NOTIFICATION: 'ui:notification',
     
     // Audio Events (currently unused - reserved for future audio system)

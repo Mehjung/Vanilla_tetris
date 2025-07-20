@@ -146,6 +146,17 @@ class SettingsPanel {
             });
         }
 
+        if (this.elements.lockDelay) {
+            this.elements.lockDelay.addEventListener('input', (e) => {
+                console.log('⏱️ Lock delay slider changed to:', e.target.value);
+                
+                // Emit event instead of direct setting update
+                eventSystem.emit(GAME_EVENTS.LOCK_DELAY_CHANGE, {
+                    lockDelay: parseInt(e.target.value)
+                });
+            });
+        }
+
         // Graphics settings
         if (this.elements.themeSelect) {
             this.elements.themeSelect.addEventListener('change', (e) => {
