@@ -400,15 +400,15 @@ export class InputController {
                 console.log('🎯 EMITTING INPUT_HOLD EVENT');
                 eventSystem.emit(GAME_EVENTS.INPUT_HOLD);
                 break;
-            case 'pause':
-                eventSystem.emit(GAME_EVENTS.INPUT_PAUSE);
-                break;
-            case 'restart':
-                eventSystem.emit(GAME_EVENTS.INPUT_RESTART);
-                break;
-            case 'openSettings':
-                eventSystem.emit(GAME_EVENTS.SETTINGS_OPEN);
-                break;
+            // case 'pause': // REMOVED - TetrisGame handles KeyP directly
+                // eventSystem.emit(GAME_EVENTS.INPUT_PAUSE);
+                // break;
+            // case 'restart': // REMOVED - TetrisGame handles restart directly  
+                // eventSystem.emit(GAME_EVENTS.INPUT_RESTART);
+                // break;
+            // case 'openSettings': // REMOVED - TetrisGame handles Escape directly
+                // eventSystem.emit(GAME_EVENTS.SETTINGS_OPEN);
+                // break;
             case 'toggleTheme':
                 eventSystem.emit(GAME_EVENTS.INPUT_TOGGLE_THEME);
                 break;

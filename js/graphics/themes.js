@@ -177,7 +177,7 @@ class ThemeManager {
             this.updateThemeUI();
             
             // Emit theme changed event
-            eventSystem.emit('themeChanged', {
+            eventSystem.emit(GAME_EVENTS.THEME_CHANGED, {
                 themeId,
                 theme: theme,
                 previousTheme: this.currentTheme

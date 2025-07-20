@@ -56,6 +56,7 @@ class TetrisGame {
     initializeEventListeners() {
         // Game state events
         eventSystem.on(GAME_EVENTS.GAME_START, () => this.startGame());
+        eventSystem.on(GAME_EVENTS.FIRST_GAME_START, () => this.firstGameStart());
         eventSystem.on(GAME_EVENTS.GAME_PAUSE, () => this.pauseGame());
         eventSystem.on(GAME_EVENTS.GAME_RESUME, () => this.resumeGame());
         eventSystem.on(GAME_EVENTS.GAME_OVER, () => this.gameOver());
@@ -218,9 +219,14 @@ class TetrisGame {
                 case 'Space':
                     event.preventDefault();
                     event.stopPropagation();
+                    console.log('🎮 Space pressed - Current state:', currentState, 'MENU state:', GAME_STATES.MENU);
                     
                     if (currentState === GAME_STATES.MENU) {
+                        console.log('🎮 Emitting GAME_START event...');
                         eventSystem.emit(GAME_EVENTS.GAME_START);
+                    } else if (currentState === GAME_STATES.READY_TO_START) {
+                        console.log('🎮 First game start - spawning piece...');
+                        eventSystem.emit(GAME_EVENTS.FIRST_GAME_START);
                     } else if (currentState === GAME_STATES.PLAYING) {
                         this.pauseGame();
                     } else if (currentState === GAME_STATES.PAUSED) {
@@ -238,7 +244,8 @@ class TetrisGame {
                         const backdrop = document.getElementById('game-over-backdrop');
                         if (backdrop) backdrop.style.display = 'none';
                         
-                        eventSystem.emit(GAME_EVENTS.GAME_RESTART);
+                        // Direct call instead of event to prevent circular dependencies
+                        this.restartGame();
                     }
                     return false; // Prevent further processing
                     break;
@@ -254,13 +261,17 @@ class TetrisGame {
                     event.preventDefault();
                     event.stopPropagation();
                     console.log('🔑 Escape pressed - Current state:', currentState);
+                    console.log('🔧 GAME_STATES.SETTINGS =', GAME_STATES.SETTINGS);
+                    console.log('🔧 State comparison:', currentState === GAME_STATES.SETTINGS);
                     
                     if (currentState === GAME_STATES.SETTINGS) {
                         console.log('🔧 Escape closing settings...');
                         eventSystem.emit(GAME_EVENTS.SETTINGS_CLOSE);
-                    } else if (currentState === GAME_STATES.PLAYING) {
+                    } else if (currentState === GAME_STATES.PLAYING || currentState === GAME_STATES.MENU || currentState === GAME_STATES.PAUSED) {
                         console.log('🔧 Escape opening settings...');
                         eventSystem.emit(GAME_EVENTS.SETTINGS_OPEN);
+                    } else {
+                        console.log('🔧 Unhandled state for Escape:', currentState);
                     }
                     return false; // Prevent further processing
                     break;
@@ -366,7 +377,7 @@ class TetrisGame {
     async finalizeInitialization() {
         // Setup game state
         gameState.setState({
-            currentState: GAME_STATES.MENU
+            currentState: GAME_STATES.READY_TO_START
         });
         
         // Register with game loop
@@ -452,15 +463,57 @@ class TetrisGame {
             this.systems.scoring.startGame();
         }
         
-        // Initialize piece system if not already done
-        if (this.systems.pieces && !this.systems.pieces.getCurrentPiece()) {
-            console.log('🎲 Spawning first piece...');
-            this.systems.pieces.spawnNextPiece();
+        // DON'T spawn piece immediately - wait for user input like restart does
+        // This ensures clean start like game over → restart
+        if (this.systems.pieces) {
+            // Generate next pieces but don't spawn current piece yet
+            this.systems.pieces.generator.generateNextPieces();
+            
+            // Clear all visual displays - no pieces shown at start
+            if (this.systems.renderer) {
+                this.systems.renderer.updateNextPieces([]);  // Empty next pieces
+                this.systems.renderer.updateCurrentPiece(null);  // No current piece
+                this.systems.renderer.updateHoldPiece(null);     // No hold piece
+            }
         }
         
-        // Game start event already handled by caller
+        this.showNotification('Game Started!', 'Press SPACE to spawn first piece!');
+    }
+
+    
+    firstGameStart() {
+        console.log('🎮 First Game Start - spawning initial piece and showing next pieces');
         
-        this.showNotification('Game Started!', 'Use arrow keys and space to play!');
+        // Change state to PLAYING
+        gameState.setState({ currentState: GAME_STATES.PLAYING });
+        
+        // Enable input
+        if (this.systems.input && typeof this.systems.input.setEnabled === 'function') {
+            this.systems.input.setEnabled(true);
+        }
+        
+        // Spawn the first piece and show next pieces
+        if (this.systems.pieces && this.systems.renderer) {
+            // Spawn first piece
+            const firstPiece = this.systems.pieces.spawnNextPiece();
+            if (firstPiece) {
+                this.systems.renderer.updateCurrentPiece(firstPiece.getRenderData());
+                
+                // Update ghost piece
+                const ghostPiece = this.systems.pieces.getGhostPiece();
+                if (ghostPiece) {
+                    this.systems.renderer.updateGhostPiece(ghostPiece);
+                }
+            }
+            
+            // Show next pieces
+            const nextPieces = this.systems.pieces.getPreviewPieces();
+            this.systems.renderer.updateNextPieces(nextPieces);
+            
+            console.log('🎮 First piece spawned and next pieces displayed');
+        }
+        
+        this.showNotification('Game Started!', 'Good luck!');
     }
 
     pauseGame() {
@@ -587,12 +640,8 @@ class TetrisGame {
                             gameOverlay.appendChild(gameOverModal);
                         }
                         
-                        // Direct call to avoid event loops
-                        if (window.TetrisGame && typeof window.TetrisGame.restartGame === 'function') {
-                            window.TetrisGame.restartGame();
-                        } else {
-                            eventSystem.emit(GAME_EVENTS.GAME_RESTART);
-                        }
+                        // Direct self-call (within same class)
+                        this.restartGame();
                     };
                 }
                 
@@ -698,23 +747,18 @@ class TetrisGame {
             this.systems.scoring.startGame();
         }
         
-        // Initialize piece system for new game (but don't spawn piece yet)
+        // Initialize piece system for new game (but don't show pieces yet)
         if (this.systems.pieces) {
             console.log('🔄 Initializing piece system for new game');
             
-            // Generate next pieces without spawning current piece
+            // Generate next pieces but don't show them until first spawn
             this.systems.pieces.generator.generateNextPieces();
             
-            // Update renderer with next pieces (no current piece yet)
+            // CLEAR all visual displays - no pieces shown at start
             if (this.systems.renderer) {
-                // Wait a bit to ensure reset is complete
-                setTimeout(() => {
-                    const nextPieces = this.systems.pieces.getPreviewPieces();
-                    console.log('🔄 Updating renderer with NEW next pieces for preview:', nextPieces.length, nextPieces.map(p => p.type));
-                    this.systems.renderer.updateNextPieces(nextPieces);
-                    this.systems.renderer.updateCurrentPiece(null); // No current piece yet
-                    this.systems.renderer.updateHoldPiece(null); // No hold piece yet
-                }, 100);
+                this.systems.renderer.updateNextPieces([]);      // Empty next pieces
+                this.systems.renderer.updateCurrentPiece(null);  // No current piece
+                this.systems.renderer.updateHoldPiece(null);     // No hold piece
             }
         }
         
@@ -744,18 +788,20 @@ class TetrisGame {
         this.previousGameState = currentState;
         console.log('🔧 Opening Settings - Previous state:', this.previousGameState);
         
-        // If game is playing, pause it DIRECTLY
+        // If game is playing, pause it DIRECTLY (no events to prevent conflicts)
         if (this.previousGameState === GAME_STATES.PLAYING) {
             console.log('🔧 Pausing game for settings...');
-            gameLoop.pause();  // Direct pause, no events
+            gameLoop.pause();
         }
         
-        const settingsPanel = document.getElementById('settings-panel');
-        if (settingsPanel) {
-            settingsPanel.style.display = 'flex';
-            settingsPanel.style.zIndex = '10000'; // Ensure it appears above canvas
-            setTimeout(() => settingsPanel.classList.add('show'), 10);
+        // FIXED: Open settings panel as modal overlay (don't hide game canvas)
+        // Show settings panel directly through UI instead of emitting event
+        if (window.settingsPanel) {
+            window.settingsPanel.open();
+            console.log('🔧 Settings panel opened as modal overlay');
         }
+        
+        // Set settings state but keep game canvas visible
         gameState.setState({ currentState: GAME_STATES.SETTINGS });
     }
 
@@ -767,15 +813,16 @@ class TetrisGame {
         }
         this.settingsClosing = true;
         
-        console.log('🔧 Closing Settings - Restoring to state:', this.previousGameState);
-        const settingsPanel = document.getElementById('settings-panel');
-        if (settingsPanel) {
-            settingsPanel.classList.remove('show');
-            setTimeout(() => settingsPanel.style.display = 'none', 300);
-        }
+        console.log('🔧 closeSettings() called - Current state:', gameState.getProperty('currentState'));
         
-        // DON'T emit SETTINGS_CLOSE here - it causes the loop!
-        // The event system listener calls this method
+        console.log('🔧 Closing Settings - Restoring to state:', this.previousGameState);
+        
+        // FIXED: Direct settings panel close instead of event emission
+        // Close settings panel directly to prevent infinite loops
+        if (window.settingsPanel) {
+            window.settingsPanel.close(true); // skipEvent = true
+            console.log('🔧 Settings panel closed directly (no event loop)');
+        }
         
         // Restore the previous game state - SINGLE EVENT ONLY
         if (this.previousGameState === GAME_STATES.PLAYING) {

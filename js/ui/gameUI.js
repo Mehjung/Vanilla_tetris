@@ -177,12 +177,8 @@ class GameUI {
     handleRestart() {
         console.log('🔄 Game restart triggered');
         this.hideAllOverlays();
-        // Direct call to avoid event loops
-        if (window.TetrisGame && typeof window.TetrisGame.restartGame === 'function') {
-            window.TetrisGame.restartGame();
-        } else {
-            eventSystem.emit(GAME_EVENTS.GAME_RESTART);
-        }
+        // Emit command event instead of direct call (following Architecture Rules)
+        eventSystem.emit(GAME_EVENTS.GAME_RESTART);
     }
 
     /**

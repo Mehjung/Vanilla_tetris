@@ -227,6 +227,7 @@ class EventSystem {
 export const GAME_EVENTS = {
     // Game State Events
     GAME_START: 'game:start',
+    FIRST_GAME_START: 'game:first_start',  // Initial piece spawn
     GAME_PAUSE: 'game:pause',
     GAME_RESUME: 'game:resume',
     GAME_OVER: 'game:over',
@@ -237,8 +238,8 @@ export const GAME_EVENTS = {
     PIECE_SPAWNED: 'piece:spawned',
     PIECE_MOVE: 'piece:move',
     PIECE_ROTATE: 'piece:rotate',
-    PIECE_ROTATE_FAIL: 'piece:rotate_fail',
-    PIECE_DROP: 'piece:drop',
+    // PIECE_ROTATE_FAIL: 'piece:rotate_fail', // REMOVED - unused
+    // PIECE_DROP: 'piece:drop', // REMOVED - unused
     PIECE_HARD_DROP: 'piece:hard_drop',
     PIECE_LOCK: 'piece:lock',
     PIECE_LOCKED: 'piece:locked',
@@ -257,7 +258,7 @@ export const GAME_EVENTS = {
     // Score Events
     SCORE_UPDATE: 'score:update',
     LEVEL_UP: 'score:level_up',
-    HIGH_SCORE: 'score:high_score',
+    // HIGH_SCORE: 'score:high_score', // REMOVED - unused
     
     // UI Events
     THEME_CHANGE: 'ui:theme_change',
@@ -265,10 +266,10 @@ export const GAME_EVENTS = {
     SETTINGS_CLOSE: 'ui:settings_close',
     NOTIFICATION: 'ui:notification',
     
-    // Audio Events
-    AUDIO_PLAY: 'audio:play',
-    AUDIO_STOP: 'audio:stop',
-    AUDIO_VOLUME_CHANGE: 'audio:volume_change',
+    // Audio Events (currently unused - reserved for future audio system)
+    // AUDIO_PLAY: 'audio:play', // REMOVED - unused  
+    // AUDIO_STOP: 'audio:stop', // REMOVED - unused
+    // AUDIO_VOLUME_CHANGE: 'audio:volume_change', // REMOVED - unused
     
     // Input Events - Game Actions
     INPUT_MOVE_LEFT: 'input:move_left',
@@ -279,8 +280,8 @@ export const GAME_EVENTS = {
     INPUT_ROTATE_CCW: 'input:rotate_ccw',
     INPUT_ROTATE_180: 'input:rotate_180',
     INPUT_HOLD: 'input:hold',
-    INPUT_PAUSE: 'input:pause',
-    INPUT_RESTART: 'input:restart',
+    // INPUT_PAUSE: 'input:pause', // REMOVED - handled directly by TetrisGame
+    // INPUT_RESTART: 'input:restart', // REMOVED - handled directly by TetrisGame
     INPUT_TOGGLE_THEME: 'input:toggle_theme',
     INPUT_TOGGLE_SOUND: 'input:toggle_sound',
     
@@ -292,7 +293,13 @@ export const GAME_EVENTS = {
     
     // Performance Events
     FPS_UPDATE: 'perf:fps_update',
-    PERFORMANCE_WARNING: 'perf:warning'
+    PERFORMANCE_WARNING: 'perf:warning',
+    
+    // System Events (internal)
+    GAME_UPDATE: 'game:update',
+    GAME_RENDER: 'game:render', 
+    STATE_CHANGE: 'game:state_change',
+    THEME_CHANGED: 'ui:theme_changed'
 };;
 
 // Create global event system instance

@@ -333,7 +333,7 @@ export class PieceGenerator {
     initialize() {
         this.fillBag();
         this.generateNextPieces();
-        console.log('🎲 Piece generator initialized');
+        // Piece generator initialized
     }
 
     fillBag() {
@@ -442,7 +442,7 @@ export class HoldSystem {
     }
 
     canHoldPiece() {
-        console.log('🔄 Can hold piece:', this.canHold);
+        // Check hold availability
         return this.canHold;
     }
 
@@ -472,14 +472,14 @@ export class PieceSystem {
         this.spawnPosition = { x: 3, y: 0 };
         this.dropTimer = 0; // Add missing timer
         this.lastSpawnSuccessful = false; // Debug flag
-        this.boardRef = null; // Board reference for direct access
+        // REMOVED: this.boardRef - Using event system for all board interactions
         this.setupEventListeners();
     }
 
     setupEventListeners() {
         // Piece lifecycle events - only listen to PIECE_LOCKED (sent by board)
         eventSystem.on(GAME_EVENTS.PIECE_LOCKED, () => {
-            console.log('📨 Received PIECE_LOCKED event, spawning next piece...');
+            // Spawning next piece after lock
             this.spawnNextPiece();
         });
         eventSystem.on(GAME_EVENTS.HOLD_PIECE, () => this.handleHoldPiece());
@@ -521,7 +521,7 @@ export class PieceSystem {
         });
         
         eventSystem.on(GAME_EVENTS.INPUT_HOLD, () => {
-            console.log('🎯 INPUT_HOLD EVENT RECEIVED!');
+            // Hold input received
             this.handleHoldPiece();
         });
     }
@@ -531,9 +531,14 @@ export class PieceSystem {
         piece.x = this.spawnPosition.x;
         piece.y = this.spawnPosition.y;
         
-        // Check if spawn position is valid (Game Over detection)
-        if (this.boardRef && !this.boardRef.isValidPosition(piece, { x: piece.x, y: piece.y })) {
-            console.log('💀 Game Over: Cannot spawn piece at spawn position');
+        // Check if spawn position is valid (Game Over detection) via Event System
+        const isValidSpawn = eventSystem.emitSync(GAME_EVENTS.CHECK_POSITION, {
+            piece: piece,
+            position: { x: piece.x, y: piece.y }
+        });
+        
+        if (!isValidSpawn) {
+            // Game over: spawn blocked
             eventSystem.emit(GAME_EVENTS.GAME_OVER, {
                 reason: 'spawn_blocked',
                 piece: piece.type
@@ -544,14 +549,14 @@ export class PieceSystem {
         this.currentPiece = piece;
         this.dropTimer = 0; // Reset drop timer for new piece
         
-        console.log(`🎲 Spawned ${piece.type}-piece - currentPiece set:`, !!this.currentPiece);
+        // Piece spawned
         
         eventSystem.emit(GAME_EVENTS.PIECE_SPAWNED, {
             piece: piece,
             nextPieces: this.generator.getPreviewPieces()
         });
         
-        console.log(`✅ After PIECE_SPAWNED event - currentPiece still set:`, !!this.currentPiece);
+        // Spawn event completed
         
         this.lastSpawnSuccessful = Date.now(); // Mark successful spawn
         return piece;
@@ -560,7 +565,7 @@ export class PieceSystem {
     handleHoldPiece() {
         if (!this.currentPiece || !this.holdSystem.canHoldPiece()) return;
         
-        console.log('🔄 Holding piece:', this.currentPiece.type);
+        // Holding piece
         
         const returnPiece = this.holdSystem.holdPiece(this.currentPiece);
         
@@ -582,7 +587,7 @@ export class PieceSystem {
     lockCurrentPiece() {
         if (!this.currentPiece) return;
         
-        console.log('🔒 Locking piece:', this.currentPiece.type, 'at position', this.currentPiece.x, this.currentPiece.y);
+        // Locking piece
         
         // Store the piece for the event
         const pieceToLock = this.currentPiece;
@@ -604,34 +609,19 @@ export class PieceSystem {
     getGhostPiece() {
         if (!this.currentPiece) return null;
         
-        // Use direct board reference
-        const board = this.boardRef;
-        
-        if (!board) {
-            // Fallback to global reference
-            if (window.TetrisGame && window.TetrisGame.systems && window.TetrisGame.systems.board) {
-                console.log('🔄 Using fallback board reference for ghost piece');
-                this.boardRef = window.TetrisGame.systems.board; // Update reference
-                return this.getGhostPiece(); // Retry
-            }
-            console.warn('⚠️ No board reference available for ghost piece');
-            return null;
-        }
-        
-        // Calculate ghost position by finding lowest valid position
+        // Calculate ghost position using Event System for position checks
         let ghostY = this.currentPiece.y;
         
-        // Add safety check for board state
-        if (!board.grid || !Array.isArray(board.grid)) {
-            console.warn('⚠️ Board grid is invalid');
-            return null;
-        }
-        
-        // Find the lowest valid position
-        while (ghostY + 1 < board.height) { // Use board.height instead of hardcoded 20
+        // Find the lowest valid position using event-based validation
+        while (ghostY < 19) { // Board height - 1 (assuming 20 rows)
             const testPosition = { x: this.currentPiece.x, y: ghostY + 1 };
             
-            if (board.isValidPosition(this.currentPiece, testPosition)) {
+            const isValid = eventSystem.emitSync(GAME_EVENTS.CHECK_POSITION, {
+                piece: this.currentPiece,
+                position: testPosition
+            });
+            
+            if (isValid) {
                 ghostY++;
             } else {
                 break; // Found collision, stop
@@ -657,7 +647,7 @@ export class PieceSystem {
 
     getHeldPiece() {
         const held = this.holdSystem.getHeldPiece();
-        console.log('🔄 Getting held piece:', held);
+        // Getting held piece
         return held;
     }
 
@@ -677,19 +667,20 @@ export class PieceSystem {
 
     initialize() {
         this.reset();
-        this.spawnNextPiece();
+        // DON'T auto-spawn piece during initialization
+        // Let startGame() or user input spawn the first piece
     }
 
     update(deltaTime) {
         if (!this.currentPiece) {
             // No current piece - this shouldn't happen if spawning works
-            console.log('⚠️ No current piece in update() - last spawn was successful:', this.lastSpawnSuccessful || 'never');
+            // No current piece in update
             return;
         }
         
         // Check if piece needs immediate locking (after hard drop)
         if (this.currentPiece.needsLocking) {
-            console.log('🔒 Hard drop completed, locking piece immediately...');
+            // Hard drop completed
             this.lockCurrentPiece();
             return;
         }
@@ -699,7 +690,7 @@ export class PieceSystem {
         
         // Debug every 2 seconds
         if (Math.floor(this.dropTimer / 2000) > Math.floor((this.dropTimer - deltaTime) / 2000)) {
-            console.log('⏰ Auto-drop timer:', this.dropTimer.toFixed(0), 'ms, interval:', dropInterval, 'ms, piece:', this.currentPiece?.type, 'at', this.currentPiece?.y);
+            // Auto-drop timer check
         }
         
         if (this.dropTimer >= dropInterval) {
@@ -712,7 +703,7 @@ export class PieceSystem {
                 position: { x: this.currentPiece.x, y: newY }
             });
             
-            console.log('⬇️ Auto-drop attempt:', this.currentPiece.type, 'from Y', this.currentPiece.y, 'to', newY, '- valid:', isValid);
+            // Auto-drop attempt
             
             if (isValid) {
                 this.currentPiece.y = newY;
@@ -720,19 +711,17 @@ export class PieceSystem {
                     piece: this.currentPiece,
                     direction: 'down'
                 });
-                console.log('✅ Piece moved down to Y:', newY);
+                // Piece moved down
             } else {
                 // Piece can't move down - lock it
-                console.log('🔒 Piece hit bottom, locking...');
+                // Piece hit bottom
                 this.lockCurrentPiece();
             }
         }
     }
 
     debug() {
-        console.log('🎮 Piece System Debug:');
-        console.log('Current piece:', this.currentPiece?.type);
-        console.log('Statistics:', this.getStatistics());
+        // Debug info available via browser dev tools
     }
 }
 

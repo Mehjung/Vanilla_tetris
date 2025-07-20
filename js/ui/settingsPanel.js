@@ -26,8 +26,13 @@ class SettingsPanel {
      * Initialize event system listeners
      */
     initializeEventListeners() {
-        eventSystem.on(GAME_EVENTS.SETTINGS_OPEN, () => this.open());
-        eventSystem.on(GAME_EVENTS.SETTINGS_CLOSE, () => this.close());
+        eventSystem.on(GAME_EVENTS.SETTINGS_OPEN, (event) => {
+            console.log('🔧 SettingsPanel: Received SETTINGS_OPEN event');
+            this.open();
+        });
+        // REMOVED: Event listener that caused infinite loop
+        // SETTINGS_CLOSE events should be handled by TetrisGame, not SettingsPanel
+        // eventSystem.on(GAME_EVENTS.SETTINGS_CLOSE, ...)
     }
 
     /**
@@ -96,10 +101,12 @@ class SettingsPanel {
             this.elements.closeBtn.addEventListener('click', () => this.close());
         }
 
-        // Close on overlay click
+        // Close on overlay click (but not on content click)
         if (this.elements.panel) {
             this.elements.panel.addEventListener('click', (event) => {
-                if (event.target === this.elements.panel) {
+                // Only close if clicking directly on the overlay background
+                // Check if the clicked element is the panel itself, not a child
+                if (event.target === this.elements.panel && !event.target.closest('.settings-content')) {
                     this.close();
                 }
             });
@@ -530,7 +537,7 @@ class SettingsPanel {
     /**
      * Close settings panel
      */
-    close() {
+    close(skipEvent = false) {
         this.isOpen = false;
         
         // Cancel any key listening
@@ -543,8 +550,10 @@ class SettingsPanel {
             }, 300);
         }
         
-        // Note: Don't emit SETTINGS_CLOSE here to avoid infinite loop
-        // The event should be emitted by the caller, not by close() itself
+        // Only emit event if called directly (e.g., via X button), not via TetrisGame
+        if (!skipEvent) {
+            eventSystem.emit(GAME_EVENTS.SETTINGS_CLOSE);
+        }
     }
 
     /**
@@ -560,10 +569,10 @@ class SettingsPanel {
 }
 
 // Create global settings panel instance
-const settingsPanel = new SettingsPanel();
+window.settingsPanel = new SettingsPanel();
 
 // Export as default and named export
-export default settingsPanel;
+export default window.settingsPanel;
 export { SettingsPanel };
 
 // Make available globally for debugging

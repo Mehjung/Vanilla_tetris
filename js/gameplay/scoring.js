@@ -304,12 +304,7 @@ export class ScoringSystem {
             const linesSent = this.lines; // Total lines cleared
             this.statistics.attacksPerMinute = (linesSent / gameTime) * 60;
             
-            console.log('📊 APM Calculation (Correct Formula):', {
-                totalLinesCleared: this.lines,
-                gameTimeSeconds: gameTime.toFixed(1),
-                linesSentPerSecond: (linesSent / gameTime).toFixed(2),
-                apm: this.statistics.attacksPerMinute.toFixed(1)
-            });
+            // APM calculation completed
             
             // Calculate efficiency (lines per piece)
             this.statistics.efficiency = this.statistics.totalPieces > 0 ? 

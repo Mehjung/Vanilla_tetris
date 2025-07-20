@@ -9,6 +9,7 @@ import eventSystem, { GAME_EVENTS } from './eventSystem.js';
 export const GAME_STATES = {
     LOADING: 'loading',
     MENU: 'menu',
+    READY_TO_START: 'ready_to_start',  // Waiting for first Space press
     PLAYING: 'playing',
     PAUSED: 'paused',
     GAME_OVER: 'game_over',
@@ -164,7 +165,7 @@ class GameState {
         this.notifySubscribers(oldState, this.state);
         
         // Emit state change event
-        eventSystem.emit('stateChange', {
+        eventSystem.emit(GAME_EVENTS.STATE_CHANGE, {
             oldState,
             newState: this.state,
             updates

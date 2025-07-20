@@ -91,7 +91,7 @@ export class Renderer {
     this.setupCanvas();
     this.setupEventListeners();
 
-    console.log("🎨 Renderer initialized");
+    // Renderer initialized
     return true;
   }
 
@@ -116,11 +116,7 @@ export class Renderer {
     this.context.imageSmoothingEnabled = false;
     this.context.textBaseline = "top";
 
-    console.log("🎨 Canvas setup (forced):", {
-      displaySize: "400x800",
-      actualSize: `${this.canvas.width}x${this.canvas.height}`,
-      dpr: dpr,
-    });
+    // Canvas setup completed
   }
 
   /**
@@ -152,7 +148,7 @@ export class Renderer {
   setTheme(themeName) {
     if (COLOR_THEMES[themeName]) {
       this.theme = themeName;
-      console.log(`🎨 Theme set to: ${themeName}`);
+      // Theme updated
     }
   }
 
@@ -211,7 +207,7 @@ export class Renderer {
    * Reset renderer state and clear all canvases
    */
   reset() {
-    console.log('🎨 Renderer: Resetting all renderer state');
+    // Resetting renderer state
     
     // Clear main game canvas
     this.clear();
@@ -225,7 +221,7 @@ export class Renderer {
     if (holdCanvas) {
       const holdCtx = holdCanvas.getContext('2d');
       holdCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
-      console.log('🎨 Cleared hold canvas');
+      // Hold canvas cleared
     }
     
     // Clear next piece canvases
@@ -234,7 +230,7 @@ export class Renderer {
       if (nextCanvas) {
         const nextCtx = nextCanvas.getContext('2d');
         nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
-        console.log(`🎨 Cleared next canvas ${i}`);
+        // Next canvas cleared
       }
     }
     
@@ -248,7 +244,7 @@ export class Renderer {
     // Force clear next pieces display by updating with empty array
     this.updateNextPieces([]);
     
-    console.log('🎨 Renderer reset complete');
+    // Renderer reset complete
   }
 
   /**
@@ -568,11 +564,11 @@ export class Renderer {
         ctx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
         
         if (!holdPiece) {
-            console.log('🔄 No hold piece to display');
+            // No hold piece
             return;
         }
         
-        console.log('🔄 Rendering hold piece:', holdPiece);
+        // Rendering hold piece
         
         // Get piece shape - handle both piece object and shape data
         let shape, pieceType;
@@ -626,7 +622,7 @@ export class Renderer {
             });
         });
         
-        console.log('✅ Hold piece rendered successfully');
+        // Hold piece rendered
     }
 
     /**
@@ -641,7 +637,7 @@ export class Renderer {
             document.getElementById('next-3')
         ];
         
-        console.log('🔄 Updating next pieces - Available:', nextPieces.length, 'Canvas elements:', nextCanvases.length);
+        // Updating next pieces
         
         nextCanvases.forEach((canvas, index) => {
             if (!canvas) {
@@ -656,12 +652,12 @@ export class Renderer {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             
             if (!nextPieces[index]) {
-                console.log(`🔄 No piece for next-${index + 1}`);
+                // No next piece available
                 return;
             }
             
             const piece = nextPieces[index];
-            console.log(`🔄 Rendering next-${index + 1}:`, piece.type);
+            // Rendering next piece
             
             // Get piece shape - handle both piece object and shape data
             let shape, pieceType;
@@ -714,18 +710,14 @@ export class Renderer {
             });
         });
         
-        console.log('✅ Next pieces update completed');
+        // Next pieces update completed
     }
 
   /**
    * Debug renderer
    */
   debug() {
-    console.log("🎨 Renderer Debug:");
-    console.log(`Theme: ${this.theme}`);
-    console.log(`Canvas size: ${this.canvas.width}x${this.canvas.height}`);
-    console.log(`Animations: ${this.animations.length}`);
-    console.log(`Particles: ${this.particles.length}`);
+    // Debug info available via browser dev tools
   }
 }
 

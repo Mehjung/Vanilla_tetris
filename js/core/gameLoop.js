@@ -35,6 +35,11 @@ class GameLoop {
         this.updateCallbacks = new Map();
         this.renderCallbacks = new Map();
         
+        // State logging
+        this.lastStateLogTime = 0;
+        this.stateLogInterval = 5000; // 5 seconds
+        this.renderingActive = false;
+        
         this.initializeEventListeners();
     }
 
@@ -113,11 +118,16 @@ class GameLoop {
         // Update FPS tracking
         this.updateFPS(currentTime);
         
+        // Log system state every 5 seconds
+        this.logSystemState(currentTime);
+        
         // Process event queue
         eventSystem.processQueue();
         
+        const currentState = gameState.getProperty('currentState');
+        
         // Only update game logic if not paused
-        if (!this.isPaused && gameState.getProperty('currentState') === GAME_STATES.PLAYING) {
+        if (!this.isPaused && currentState === GAME_STATES.PLAYING) {
             this.gameTime += this.deltaTime;
             this.accumulator += this.deltaTime;
             
@@ -128,8 +138,16 @@ class GameLoop {
             }
         }
         
-        // Always render (for animations, UI updates, etc.)
-        this.render(this.deltaTime);
+        // PERFORMANCE FIX: Only render when necessary
+        // Don't render during pause or settings to save CPU/GPU
+        if (currentState === GAME_STATES.PLAYING || 
+            currentState === GAME_STATES.GAME_OVER ||
+            currentState === GAME_STATES.MENU) {
+            this.renderingActive = true;
+            this.render(this.deltaTime);
+        } else {
+            this.renderingActive = false;
+        }
         
         // Continue loop
         this.animationFrameId = requestAnimationFrame(() => this.loop());
@@ -150,7 +168,7 @@ class GameLoop {
         }
         
         // Emit update event
-        eventSystem.emit('game:update', {
+        eventSystem.emit(GAME_EVENTS.GAME_UPDATE, {
             deltaTime,
             gameTime: this.gameTime,
             fps: this.currentFPS
@@ -172,7 +190,7 @@ class GameLoop {
         }
         
         // Emit render event
-        eventSystem.emit('game:render', {
+        eventSystem.emit(GAME_EVENTS.GAME_RENDER, {
             deltaTime,
             gameTime: this.gameTime,
             fps: this.currentFPS
@@ -378,6 +396,45 @@ class GameLoop {
         console.log('Render Callbacks:');
         for (const [id, callback] of this.renderCallbacks) {
             console.log(`  ${id}: priority ${callback.priority}`);
+        }
+    }
+
+    /**
+     * Log system state every 5 seconds for monitoring
+     */
+    /**
+     * Log system state every 5 seconds for monitoring
+     */
+    logSystemState(currentTime) {
+        if (currentTime - this.lastStateLogTime >= this.stateLogInterval) {
+            const currentState = gameState.getProperty('currentState');
+            const stats = this.getPerformanceStats();
+            
+            // Safe access to performance stats with fallbacks
+            const avgFPS = stats?.averageFPS || this.currentFPS || 0;
+            const avgFrameTime = stats?.averageFrameTime || (1000 / this.currentFPS) || 16.7;
+            
+            console.log('🔍 SYSTEM STATE CHECK:', {
+                time: new Date().toLocaleTimeString(),
+                gameState: currentState,
+                gameLoop: {
+                    running: this.isRunning,
+                    paused: this.isPaused,
+                    rendering: this.renderingActive
+                },
+                performance: {
+                    fps: Math.round(this.currentFPS || 0),
+                    avgFPS: Math.round(avgFPS),
+                    frameTime: `${avgFrameTime.toFixed(1)}ms`
+                },
+                game: {
+                    time: `${(this.gameTime / 1000).toFixed(1)}s`,
+                    piece: window.pieceSystem?.currentPiece?.type || 'none',
+                    score: gameState.getProperty('score') || 0
+                }
+            });
+            
+            this.lastStateLogTime = currentTime;
         }
     }
 }
