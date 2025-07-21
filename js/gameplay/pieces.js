@@ -229,15 +229,22 @@ export class TetrisPiece {
     moveDown() { return this.move(0, 1); }
 
     hardDrop() {
+        console.log('💥 TetrisPiece hardDrop() called');
+        const startY = this.y; // Record starting position
         let dropDistance = 0;
         while (this.move(0, 1)) {
             dropDistance++;
         }
+        const endY = this.y; // Record ending position
         
+        console.log('💥 Hard drop completed, distance:', dropDistance);
         eventSystem.emit(GAME_EVENTS.PIECE_HARD_DROP, {
             piece: this,
-            distance: dropDistance
+            distance: dropDistance,
+            startY: startY,
+            endY: endY
         });
+        console.log('💥 PIECE_HARD_DROP event emitted with trail data');
         
         // After hard drop, piece should be locked immediately
         // Signal that this piece needs immediate locking
@@ -514,7 +521,9 @@ export class PieceSystem {
         });
         
         eventSystem.on(GAME_EVENTS.INPUT_HARD_DROP, () => {
+            console.log('⚡ INPUT_HARD_DROP event received by PieceSystem');
             if (this.currentPiece) {
+                console.log('⚡ Current piece exists, calling hardDrop()');
                 this.currentPiece.hardDrop();
                 // Note: Piece will be auto-locked by update() when it can't move further
             }

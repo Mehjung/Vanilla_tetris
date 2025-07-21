@@ -358,7 +358,7 @@ export class InputController {
         }
         
         // Debounce critical actions (pause, restart, etc.) that could cause loops
-        const criticalActions = ['pause', 'restart', 'hardDrop'];
+        const criticalActions = ['pause', 'restart'];
         if (criticalActions.includes(action)) {
             const now = Date.now();
             const lastTime = this.lastActionTime.get(action) || 0;
@@ -371,6 +371,20 @@ export class InputController {
             this.lastActionTime.set(action, now);
         }
         
+        // Special debounce for Hard Drop (prevent multiple pieces dropping)
+        if (action === 'hardDrop') {
+            const now = Date.now();
+            const lastTime = this.lastActionTime.get('hardDrop') || 0;
+            const hardDropDebounce = 150; // 150ms - prevent multiple pieces
+            
+            if (now - lastTime < hardDropDebounce) {
+                console.log('🚫 Hard Drop blocked - too fast');
+                return;
+            }
+            
+            this.lastActionTime.set('hardDrop', now);
+        }
+
         switch (action) {
             case 'moveLeft':
                 eventSystem.emit(GAME_EVENTS.INPUT_MOVE_LEFT);
@@ -382,6 +396,7 @@ export class InputController {
                 eventSystem.emit(GAME_EVENTS.INPUT_SOFT_DROP);
                 break;
             case 'hardDrop':
+                console.log('🎯 EMITTING INPUT_HARD_DROP event');
                 eventSystem.emit(GAME_EVENTS.INPUT_HARD_DROP);
                 break;
             case 'rotateClockwise':

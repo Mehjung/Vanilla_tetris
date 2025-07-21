@@ -73,6 +73,51 @@ export class Renderer {
     // Animation tracking
     this.animations = [];
     this.particles = [];
+    
+    // Setup event listeners for particle effects
+    this.setupEventListeners();
+  }
+  /**
+   * Setup event listeners for particle effects
+   */
+  setupEventListeners() {
+    // Listen for hard drop events
+    console.log('🔥 Setting up Hard Drop event listener...');
+    console.log('🔥 setupEventListeners call #' + (window.rendererSetupCount = (window.rendererSetupCount || 0) + 1));
+    console.log('🔥 GAME_EVENTS.PIECE_HARD_DROP =', GAME_EVENTS.PIECE_HARD_DROP);
+    eventSystem.on(GAME_EVENTS.PIECE_HARD_DROP, (event) => {
+      console.log('🚀 Hard drop event received:', event.data);
+      
+      // Use proper hard drop trail effect instead of test particles
+      if (event.data?.piece && event.data?.startY !== undefined && event.data?.endY !== undefined) {
+        this.addHardDropTrail(event.data.piece, event.data.startY, event.data.endY);
+      }
+    });
+    
+    // Listen for T-Spin events (if they exist)
+    eventSystem.on(GAME_EVENTS.T_SPIN, (event) => {
+      console.log('🌀 T-Spin event received:', event.data);
+      this.addTSpinEffect(event.data.position);
+    });
+    
+    // Listen for Perfect Clear events (if they exist)  
+    eventSystem.on(GAME_EVENTS.PERFECT_CLEAR, () => {
+      console.log('🌈 Perfect Clear event received');
+      this.addPerfectClearEffect();
+    });
+    
+    // Original event listeners
+    eventSystem.on(GAME_EVENTS.THEME_CHANGE, (event) => {
+      this.setTheme(event.data.theme);
+    });
+
+    eventSystem.on(GAME_EVENTS.LINE_CLEAR_START, (event) => {
+      this.addClearAnimation(event.data.lines);
+    });
+
+    eventSystem.on(GAME_EVENTS.PIECE_LOCK, (event) => {
+      this.addLockEffect(event.data.piece, event.data.position);
+    });
   }
 
   /**
@@ -92,7 +137,6 @@ export class Renderer {
 
     this.context = this.canvas.getContext("2d");
     this.setupCanvas();
-    this.setupEventListeners();
 
     // Renderer initialized
     return true;
@@ -122,28 +166,7 @@ export class Renderer {
     // Canvas setup completed
   }
 
-  /**
-   * Setup event listeners
-   */
-  setupEventListeners() {
-    eventSystem.on(GAME_EVENTS.THEME_CHANGE, (event) => {
-      this.setTheme(event.data.theme);
-    });
 
-    eventSystem.on(GAME_EVENTS.LINE_CLEAR_START, (event) => {
-      this.addClearAnimation(event.data.lines);
-    });
-
-    eventSystem.on(GAME_EVENTS.PIECE_LOCK, (event) => {
-      this.addLockEffect(event.data.piece, event.data.position);
-    });
-
-    // REMOVED: TetrisGame now handles restart coordination directly
-
-    window.addEventListener("resize", () => {
-      this.setupCanvas();
-    });
-  }
 
   /**
    * Set rendering theme
@@ -159,6 +182,7 @@ export class Renderer {
    * Main render method
    */
   render(deltaTime) {
+
     this.clear();
     this.updateAnimations(deltaTime);
 
@@ -402,13 +426,19 @@ export class Renderer {
       return animation.progress < 1.0;
     });
 
+
+
     this.particles = this.particles.filter((particle) => {
-      particle.life -= deltaTime;
-      particle.x += particle.vx * deltaTime;
-      particle.y += particle.vy * deltaTime;
-      particle.vy += 0.5 * deltaTime; // Gravity
+      // Convert deltaTime from milliseconds to seconds for particle physics
+      const deltaSeconds = deltaTime / 1000;
+      particle.life -= deltaSeconds;
+      particle.x += particle.vx * deltaSeconds;
+      particle.y += particle.vy * deltaSeconds;
+      particle.vy += 0.5 * deltaSeconds; // Gravity
       return particle.life > 0;
     });
+
+
   }
 
   /**
@@ -429,11 +459,52 @@ export class Renderer {
     this.particles.forEach((particle) => {
       const alpha = particle.life / particle.maxLife;
       this.context.globalAlpha = alpha;
+      
+      // Special rendering for different particle types
+      if (particle.glow) {
+        // Glowing effect for T-Spin center burst
+        this.context.shadowBlur = 20;
+        this.context.shadowColor = particle.color;
+      }
+      
+      if (particle.explosion) {
+        // Flickering effect for Tetris explosion
+        const flicker = Math.sin(Date.now() * 0.01) * 0.3 + 0.7;
+        this.context.globalAlpha = alpha * flicker;
+      }
+      
+      if (particle.sparkle) {
+        // Twinkling effect for sparkles
+        const twinkle = Math.sin(Date.now() * 0.02 + particle.x * 0.1) * 0.5 + 0.5;
+        this.context.globalAlpha = alpha * twinkle;
+      }
+      
+      if (particle.rainbow) {
+        // Shifting rainbow colors
+        const hueShift = (Date.now() * 0.1) % 360;
+        const baseHue = parseFloat(particle.color.match(/\d+/)[0]);
+        particle.color = `hsl(${(baseHue + hueShift) % 360}, 100%, 70%)`;
+      }
+      
+      // Use the particle's actual color
       this.context.fillStyle = particle.color;
-
-      this.context.beginPath();
-      this.context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-      this.context.fill();
+      
+      if (particle.spin) {
+        // Rotating squares for T-Spin
+        this.context.save();
+        this.context.translate(particle.x, particle.y);
+        this.context.rotate(Date.now() * 0.01);
+        this.context.fillRect(-particle.size/2, -particle.size/2, particle.size, particle.size);
+        this.context.restore();
+      } else {
+        // Normal circular particles - use actual size
+        this.context.beginPath();
+        this.context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        this.context.fill();
+      }
+      
+      // Reset shadow
+      this.context.shadowBlur = 0;
     });
 
     this.context.globalAlpha = 1.0;
@@ -462,7 +533,7 @@ export class Renderer {
   /**
    * Add line clear animation
    */
-  addClearAnimation(lines) {
+  addClearAnimation(lines, isSpecial = null) {
     this.animations.push({
       type: "line_clear",
       lines: lines,
@@ -470,7 +541,20 @@ export class Renderer {
       duration: 300,
     });
 
-    // Add particles for each cleared line
+    // Check for special clears
+    if (lines.length === 4) {
+      // Tetris! (4-line clear)
+      this.addTetrisExplosion(lines);
+    } else if (isSpecial === 'tspin') {
+      // T-Spin detected
+      const centerRow = Math.floor(lines.reduce((sum, row) => sum + row, 0) / lines.length);
+      this.addTSpinEffect({ x: 4, y: centerRow }); // Center of board
+    } else if (isSpecial === 'perfect') {
+      // Perfect Clear
+      this.addPerfectClearEffect();
+    }
+
+    // Add regular particles for each cleared line
     lines.forEach((row) => {
       this.addLineClearParticles(row);
     });
@@ -494,6 +578,174 @@ export class Renderer {
         color: `hsl(${Math.random() * 360}, 100%, 50%)`,
         life: 1.0,
         maxLife: 1.0,
+      });
+    }
+  }
+
+  /**
+   * Add T-Spin particle effect
+   */
+  addTSpinEffect(position) {
+    if (!gameState.getProperty('settings.particleEffects')) return;
+    
+    const cellSize = RENDER_CONFIG.CELL_SIZE;
+    const centerX = (position.x + 1) * cellSize + cellSize / 2;
+    const centerY = (position.y + 1) * cellSize + cellSize / 2;
+
+    // Create spinning particles in a circular pattern
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * Math.PI * 2;
+      const speed = 150 + Math.random() * 100;
+      
+      this.particles.push({
+        x: centerX,
+        y: centerY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: Math.random() * 4 + 2,
+        color: `hsl(${300 + Math.random() * 60}, 100%, 70%)`, // Purple/Pink
+        life: 1.5,
+        maxLife: 1.5,
+        spin: true
+      });
+    }
+
+    // Add center burst
+    for (let i = 0; i < 8; i++) {
+      this.particles.push({
+        x: centerX + (Math.random() - 0.5) * 20,
+        y: centerY + (Math.random() - 0.5) * 20,
+        vx: (Math.random() - 0.5) * 300,
+        vy: (Math.random() - 0.5) * 300,
+        size: Math.random() * 6 + 3,
+        color: `hsl(${280 + Math.random() * 40}, 100%, 80%)`,
+        life: 2.0,
+        maxLife: 2.0,
+        glow: true
+      });
+    }
+  }
+
+  /**
+   * Add Tetris (4-line clear) explosion effect
+   */
+  addTetrisExplosion(clearedRows) {
+    if (!gameState.getProperty('settings.particleEffects')) return;
+    
+    const cellSize = RENDER_CONFIG.CELL_SIZE;
+    const width = this.boardData.width * cellSize;
+    
+    // Find center of cleared rows
+    const minRow = Math.min(...clearedRows);
+    const maxRow = Math.max(...clearedRows);
+    const centerY = ((minRow + maxRow) / 2) * cellSize + cellSize / 2;
+    const centerX = width / 2;
+
+    // Main explosion burst
+    for (let i = 0; i < 50; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 200 + Math.random() * 200;
+      
+      this.particles.push({
+        x: centerX + (Math.random() - 0.5) * 40,
+        y: centerY + (Math.random() - 0.5) * 40,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: Math.random() * 8 + 4,
+        color: `hsl(${40 + Math.random() * 40}, 100%, ${60 + Math.random() * 30}%)`, // Gold/Orange
+        life: 2.5,
+        maxLife: 2.5,
+        explosion: true
+      });
+    }
+
+    // Secondary sparkles
+    for (let i = 0; i < 30; i++) {
+      this.particles.push({
+        x: Math.random() * width,
+        y: centerY + (Math.random() - 0.5) * 60,
+        vx: (Math.random() - 0.5) * 150,
+        vy: -Math.random() * 150 - 50,
+        size: Math.random() * 3 + 1,
+        color: `hsl(${50 + Math.random() * 20}, 100%, 80%)`,
+        life: 3.0,
+        maxLife: 3.0,
+        sparkle: true
+      });
+    }
+  }
+
+  /**
+   * Add Perfect Clear rainbow effect
+   */
+  addPerfectClearEffect() {
+    if (!gameState.getProperty('settings.particleEffects')) return;
+    
+    const cellSize = RENDER_CONFIG.CELL_SIZE;
+    const width = this.boardData.width * cellSize;
+    const height = this.boardData.height * cellSize;
+
+    // Rainbow cascade from top to bottom
+    for (let y = 0; y < height; y += cellSize / 2) {
+      for (let i = 0; i < 3; i++) {
+        setTimeout(() => {
+          this.particles.push({
+            x: Math.random() * width,
+            y: y,
+            vx: (Math.random() - 0.5) * 100,
+            vy: Math.random() * 50 + 25,
+            size: Math.random() * 5 + 3,
+            color: `hsl(${(y / height) * 360}, 100%, 70%)`, // Rainbow gradient
+            life: 4.0,
+            maxLife: 4.0,
+            rainbow: true
+          });
+        }, y / cellSize * 50); // Cascade delay
+      }
+    }
+  }
+
+  /**
+   * Add Hard Drop trail effect
+   */
+  addHardDropTrail(piece, startY, endY) {
+    console.log('🎯 addHardDropTrail called with:', { piece: !!piece, startY, endY });
+    if (!gameState.getProperty('settings.particleEffects')) {
+      console.log('🚫 Particle effects disabled in settings');
+      return;
+    }
+    console.log('✅ Particle effects enabled, creating trail...');
+    
+    const cellSize = RENDER_CONFIG.CELL_SIZE;
+    const pieceData = piece.getRenderData();
+    
+    // Create fewer, smaller particles that look like a trail
+    const dropDistance = endY - startY;
+    const particleCount = Math.min(dropDistance * 2, 15); // Max 15 particles
+    
+    for (let i = 0; i < particleCount; i++) {
+      const progress = i / particleCount;
+      const y = startY + (dropDistance * progress);
+      
+      pieceData.shape.forEach((row, rowIndex) => {
+        row.forEach((cell, colIndex) => {
+          if (cell && Math.random() < 0.3) { // Only 30% chance per cell
+            const x = (pieceData.position.x + colIndex) * cellSize + cellSize / 2;
+            const trailY = (y + rowIndex) * cellSize + cellSize / 2;
+            
+            this.particles.push({
+              x: x + (Math.random() - 0.5) * 8,
+              y: trailY + (Math.random() - 0.5) * 4,
+              vx: (Math.random() - 0.5) * 20,
+              vy: Math.random() * 50 + 20, // Downward motion
+              size: Math.random() * 1.5 + 0.5, // Much smaller: 0.5-2px
+              color: `hsla(200, 80%, 70%, ${0.8 - progress * 0.6})`, // Fade as it goes down
+              life: 1.5,
+              maxLife: 1.5,
+              trail: true
+            });
+          }
+        });
       });
     }
   }
