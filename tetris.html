@@ -86,23 +86,27 @@
                     <h3>Controls</h3>
                     <div class="controls-info">
                         <div class="control-group">
-                            <span class="control-key">← →</span>
+                            <span class="control-key" id="control-move">← →</span>
                             <span class="control-desc">Move</span>
                         </div>
                         <div class="control-group">
-                            <span class="control-key">↓</span>
+                            <span class="control-key" id="control-soft-drop">↓</span>
                             <span class="control-desc">Soft Drop</span>
                         </div>
                         <div class="control-group">
-                            <span class="control-key">↑</span>
+                            <span class="control-key" id="control-rotate">↑</span>
                             <span class="control-desc">Rotate</span>
                         </div>
+                        <div class="control-group" id="control-rotate-ccw-group" style="display: none;">
+                            <span class="control-key" id="control-rotate-ccw">S</span>
+                            <span class="control-desc">Rotate CCW</span>
+                        </div>
                         <div class="control-group">
-                            <span class="control-key">W</span>
+                            <span class="control-key" id="control-hard-drop">Space</span>
                             <span class="control-desc">Hard Drop</span>
                         </div>
                         <div class="control-group">
-                            <span class="control-key">C</span>
+                            <span class="control-key" id="control-hold">C</span>
                             <span class="control-desc">Hold</span>
                         </div>
                     </div>
@@ -253,27 +257,27 @@
                     <div class="controls-mapping">
                         <div class="control-map">
                             <label>Move Left</label>
-                            <button class="key-bind" data-action="move-left">A</button>
+                            <button class="key-bind" data-action="moveLeft">←</button>
                         </div>
                         <div class="control-map">
                             <label>Move Right</label>
-                            <button class="key-bind" data-action="move-right">D</button>
+                            <button class="key-bind" data-action="moveRight">→</button>
                         </div>
                         <div class="control-map">
                             <label>Soft Drop</label>
-                            <button class="key-bind" data-action="soft-drop">S</button>
+                            <button class="key-bind" data-action="softDrop">↓</button>
                         </div>
                         <div class="control-map">
                             <label>Hard Drop</label>
-                            <button class="key-bind" data-action="hard-drop">Space</button>
+                            <button class="key-bind" data-action="hardDrop">W</button>
                         </div>
                         <div class="control-map">
                             <label>Rotate CW</label>
-                            <button class="key-bind" data-action="rotate-cw">↑</button>
+                            <button class="key-bind" data-action="rotateClockwise">↑</button>
                         </div>
                         <div class="control-map">
                             <label>Rotate CCW</label>
-                            <button class="key-bind" data-action="rotate-ccw">Z</button>
+                            <button class="key-bind" data-action="rotateCounterClockwise">S</button>
                         </div>
                         <div class="control-map">
                             <label>Hold</label>

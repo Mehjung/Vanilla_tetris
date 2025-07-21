@@ -24,14 +24,14 @@ class Storage {
                 animations: true,
                 showFPS: false,
                 controls: {
-                    moveLeft: 'KeyA',
-                    moveRight: 'KeyD',
-                    softDrop: 'KeyS',
-                    hardDrop: 'Space',
-                    rotateCW: 'ArrowUp',
-                    rotateCCW: 'KeyZ',
+                    moveLeft: 'ArrowLeft',
+                    moveRight: 'ArrowRight',
+                    softDrop: 'ArrowDown',
+                    hardDrop: 'KeyW',
+                    rotateClockwise: 'ArrowUp',
+                    rotateCounterClockwise: 'KeyS',
                     hold: 'KeyC',
-                    pause: 'KeyP'
+                    pause: 'Space'
                 }
             },
             highScores: {
@@ -197,7 +197,15 @@ class Storage {
     loadSettings() {
         try {
             const saved = this.get('settings', {});
-            // SIMPLE: Use Object.assign instead of deepMerge to avoid circular refs
+            
+            // Migration: Check if old hardDrop mapping exists and update it
+            if (saved.controls && saved.controls.hardDrop === 'Space') {
+                console.log('🔄 Migrating old hardDrop mapping from Space to KeyW');
+                saved.controls.hardDrop = 'KeyW';
+                this.saveSettings(saved); // Save the migrated settings
+            }
+            
+// SIMPLE: Use Object.assign instead of deepMerge to avoid circular refs
             return Object.assign({}, this.defaults.settings, saved);
         } catch (error) {
             console.error('Storage loadSettings error:', error);

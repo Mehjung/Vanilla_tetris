@@ -6,6 +6,7 @@
 import eventSystem, { GAME_EVENTS } from './eventSystem.js';
 import gameState, { GAME_STATES } from './gameState.js';
 import gameLoop from './gameLoop.js';
+import storage from '../utils/storage.js';
 
 class TetrisGame {
     constructor() {
@@ -94,6 +95,9 @@ class TetrisGame {
         });
         
         eventSystem.on(GAME_EVENTS.THEME_CHANGE, (event) => this.changeTheme(event.data));
+        
+        // Control binding changes
+        eventSystem.on(GAME_EVENTS.INPUT_BIND_CHANGE, (event) => this.updateControlsDisplay(event.data));
         
         // Performance monitoring
         eventSystem.on(GAME_EVENTS.FPS_UPDATE, (event) => this.updateFPSDisplay(event.data));
@@ -244,47 +248,7 @@ class TetrisGame {
             if (event.defaultPrevented) return;
             
             switch (event.code) {
-                case 'Space':
-                    event.preventDefault();
-                    event.stopPropagation();
-                    console.log('🎮 Space pressed - Current state:', currentState, 'MENU state:', GAME_STATES.MENU);
-                    
-                    if (currentState === GAME_STATES.MENU) {
-                        console.log('🎮 Emitting GAME_START event...');
-                        eventSystem.emit(GAME_EVENTS.GAME_START);
-                    } else if (currentState === GAME_STATES.READY_TO_START) {
-                        console.log('🎮 First game start - spawning piece...');
-                        eventSystem.emit(GAME_EVENTS.FIRST_GAME_START);
-                    } else if (currentState === GAME_STATES.PLAYING) {
-                        this.pauseGame();
-                    } else if (currentState === GAME_STATES.PAUSED) {
-                        this.resumeGame();
-                    } else if (currentState === GAME_STATES.SETTINGS) {
-                        // Close settings and return to previous state
-                        eventSystem.emit(GAME_EVENTS.SETTINGS_CLOSE);
-                    } else if (currentState === GAME_STATES.GAME_OVER) {
-                        // Restart game from game over screen
-                        console.log('🔄 Space pressed in Game Over - hiding modal and restarting');
-                        
-                        // FORCE hide modal first
-                        const gameOverModal = document.getElementById('game-over');
-                        if (gameOverModal) gameOverModal.style.display = 'none';
-                        const backdrop = document.getElementById('game-over-backdrop');
-                        if (backdrop) backdrop.style.display = 'none';
-                        
-                        // Direct call instead of event to prevent circular dependencies
-                        this.restartGame();
-                    }
-                    return false; // Prevent further processing
-                    break;
-                case 'KeyP':
-                    event.preventDefault();
-                    if (currentState === GAME_STATES.PLAYING) {
-                        this.pauseGame();
-                    } else if (currentState === GAME_STATES.PAUSED) {
-                        this.resumeGame();
-                    }
-                    break;
+                // Removed hardcoded Space case - now handled dynamically in default case
                 case 'Escape':
                     event.preventDefault();
                     event.stopPropagation();
@@ -301,6 +265,60 @@ class TetrisGame {
                     return false; // Prevent further processing
                     break;
                 // DON'T handle arrow keys here - let input system handle them
+                default:
+                    // Check for dynamic pause key (for ALL pause keys including Space)
+                    const currentSettings = storage.loadSettings();
+                    const dynamicPauseKey = currentSettings.controls?.pause || 'Space';
+                    
+                    console.log('🎮 Key pressed debug:', { 
+                        keyCode: event.code, 
+                        pauseKey: dynamicPauseKey, 
+                        currentState,
+                        isPlaying: currentState === GAME_STATES.PLAYING, 
+                        isPaused: currentState === GAME_STATES.PAUSED 
+                    });
+                    
+                    if (event.code === dynamicPauseKey && (currentState === GAME_STATES.PLAYING || currentState === GAME_STATES.PAUSED)) {
+                        // Pause/Resume functionality with dynamic key
+                        event.preventDefault();
+                        event.stopPropagation();
+                        
+                        if (currentState === GAME_STATES.PLAYING) {
+                            console.log('🎮 PAUSING game with key:', dynamicPauseKey);
+                            this.pauseGame();
+                        } else if (currentState === GAME_STATES.PAUSED) {
+                            console.log('🎮 RESUMING game with key:', dynamicPauseKey);
+                            this.resumeGame();
+                        }
+                        return false; // Prevent further processing
+                    }
+                    
+                    // Space key ALWAYS handles start/restart (regardless of pause key setting)
+                    if (event.code === 'Space') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        
+                        if (currentState === GAME_STATES.MENU) {
+                            console.log('🎮 Emitting GAME_START event...');
+                            eventSystem.emit(GAME_EVENTS.GAME_START);
+                        } else if (currentState === GAME_STATES.READY_TO_START) {
+                            console.log('🎮 First game start - spawning piece...');
+                            eventSystem.emit(GAME_EVENTS.FIRST_GAME_START);
+                        } else if (currentState === GAME_STATES.GAME_OVER) {
+                            console.log('🔄 Space pressed in Game Over - hiding modal and restarting');
+                            
+                            // FORCE hide modal first
+                            const gameOverModal = document.getElementById('game-over');
+                            if (gameOverModal) gameOverModal.style.display = 'none';
+                            const backdrop = document.getElementById('game-over-backdrop');
+                            if (backdrop) backdrop.style.display = 'none';
+                            
+                            // Direct call instead of event to prevent circular dependencies
+                            this.restartGame();
+                        }
+                        return false; // Prevent further processing
+                    }
+                    break;
             }
         });
     }
@@ -436,6 +454,9 @@ class TetrisGame {
             }, 500);
         }
         
+        // Load initial controls display
+        this.loadInitialControls();
+        
         // Start the game loop
         gameLoop.start();
         
@@ -552,7 +573,10 @@ class TetrisGame {
         if (this.systems.input && typeof this.systems.input.setEnabled === 'function') {
             this.systems.input.setEnabled(false);
         }
-        this.showNotification('Game Paused', 'Press Space or P to resume');
+        const currentSettings = storage.loadSettings();
+        const pauseKey = currentSettings.controls?.pause || 'Space';
+        const pauseKeyName = this.formatKeyName(pauseKey);
+        this.showNotification('Game Paused', `Press ${pauseKeyName} to resume`);
     }
 
     resumeGame() {
@@ -885,6 +909,98 @@ class TetrisGame {
         gameState.updateSettings({ theme });
         
         this.showNotification('Theme Changed!', `Switched to ${theme} theme`);
+    }
+
+    /**
+     * Update controls display in UI when controls change
+     */
+    updateControlsDisplay(data) {
+        console.log('🎮 Updating controls display:', data);
+        
+        if (!data?.settings) return;
+        
+        const controls = data.settings;
+        
+        // Update control display elements
+        this.updateControlElement('control-move', `${this.formatKeyName(controls.moveLeft)} ${this.formatKeyName(controls.moveRight)}`);
+        this.updateControlElement('control-soft-drop', this.formatKeyName(controls.softDrop));
+        this.updateControlElement('control-rotate', this.formatKeyName(controls.rotateClockwise));
+        this.updateControlElement('control-hard-drop', this.formatKeyName(controls.hardDrop));
+        this.updateControlElement('control-hold', this.formatKeyName(controls.hold));
+        
+        // Show/hide and update CCW rotate if it exists
+        const ccwGroup = document.getElementById('control-rotate-ccw-group');
+        if (controls.rotateCounterClockwise && controls.rotateCounterClockwise !== 'undefined') {
+            this.updateControlElement('control-rotate-ccw', this.formatKeyName(controls.rotateCounterClockwise));
+            if (ccwGroup) ccwGroup.style.display = 'flex'; // Use flex to match other control-groups
+        } else {
+            if (ccwGroup) ccwGroup.style.display = 'none';
+        }
+    }
+    
+    /**
+     * Update individual control element
+     */
+    updateControlElement(elementId, keyText) {
+        const element = document.getElementById(elementId);
+        if (element) {
+            element.textContent = keyText;
+        }
+    }
+    
+    /**
+     * Format key name for display (same as SettingsPanel)
+     */
+    formatKeyName(keyCode) {
+        if (!keyCode) return 'N/A';
+        
+        const keyNames = {
+            'ArrowUp': '↑',
+            'ArrowDown': '↓',
+            'ArrowLeft': '←',
+            'ArrowRight': '→',
+            'Space': 'Space',
+            'KeyA': 'A',
+            'KeyD': 'D',
+            'KeyS': 'S',
+            'KeyW': 'W',
+            'KeyZ': 'Z',
+            'KeyC': 'C',
+            'KeyP': 'P',
+            'Enter': 'Enter',
+            'Escape': 'Esc',
+            'ShiftLeft': 'L Shift',
+            'ShiftRight': 'R Shift',
+            'ControlLeft': 'L Ctrl',
+            'ControlRight': 'R Ctrl'
+        };
+        
+        return keyNames[keyCode] || keyCode.replace(/^Key/, '').replace(/^Digit/, '');
+    }
+
+    /**
+     * Load and display initial controls
+     */
+    loadInitialControls() {
+        console.log('🎮 Loading initial controls display');
+        
+        // Get controls from storage or use defaults
+        const settings = storage.loadSettings();
+        const controls = settings.controls || {
+            moveLeft: 'ArrowLeft',
+            moveRight: 'ArrowRight',
+            softDrop: 'ArrowDown',
+            hardDrop: 'KeyW',
+            rotateClockwise: 'ArrowUp',
+            rotateCounterClockwise: 'KeyS',
+            hold: 'KeyC',
+            pause: 'Space'
+        };
+        
+        console.log('🎮 Loaded controls:', controls);
+        
+        // Update display
+        this.updateControlsDisplay({ settings: controls });
     }
 
     toggleGhostPiece(data) {

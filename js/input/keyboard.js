@@ -19,12 +19,12 @@ export const DEFAULT_CONTROLS = {
     
     // Rotation
     rotateClockwise: 'ArrowUp',
-    rotateCounterClockwise: 'KeyZ',
+    rotateCounterClockwise: 'KeyS',
     // rotate180: 'KeyA', // Disabled - causes unwanted events
     
     // Actions
     hold: 'KeyC',
-    pause: 'KeyP',
+    pause: 'Space',
     // restart: 'KeyR', // Disabled - too easy to trigger accidentally
     
     // UI  
@@ -102,9 +102,11 @@ export class InputController {
      * Setup event system listeners
      */
     setupEventListeners() {
-        // REMOVED: TetrisGame now handles this directly
-        
-        // REMOVED: TetrisGame now handles this directly
+        // Listen for control binding changes
+        eventSystem.on(GAME_EVENTS.INPUT_BIND_CHANGE, (event) => {
+            console.log('🎮 InputController: Control bindings changed', event.data);
+            this.updateKeyMappings(event.data.settings);
+        });
         
         eventSystem.on(GAME_EVENTS.SETTINGS_OPEN, () => {
             this.setEnabled(false);
@@ -131,7 +133,7 @@ export class InputController {
         
         // Prevent default behavior for game keys (except Escape)
         document.addEventListener('keydown', (event) => {
-            if (this.isGameKey(event.code) && event.code !== 'Escape') {
+            if (this.isGameKey(event.code) && event.code !== 'Escape' && event.code !== 'Space') {
                 event.preventDefault();
             }
         });
@@ -152,10 +154,7 @@ export class InputController {
         const action = this.getActionForKey(keyCode);
         console.log('🔑 Key pressed:', keyCode, 'Action:', action);
         
-        // Ignore Space key - it's handled by tetris.js for start/pause
-        if (keyCode === 'Space') {
-            return;
-        }
+        // Space key is now handled dynamically like other keys
         
         // Prevent repeat events for non-movement keys
         if (this.pressedKeys.has(keyCode) && !this.isMovementKey(keyCode)) {
@@ -184,10 +183,7 @@ export class InputController {
     handleKeyUp(event) {
         const keyCode = event.code;
         
-        // Ignore Space key - it's handled by tetris.js for start/pause
-        if (keyCode === 'Space') {
-            return;
-        }
+        // Space key is now handled dynamically like other keys
         
         this.pressedKeys.delete(keyCode);
         this.bufferInput(keyCode, 'up');
@@ -482,6 +478,24 @@ export class InputController {
         
         console.log(`🎮 Remapped ${action} to ${newKeyCode}`);
         return true;
+    }
+
+    /**
+     * Update key mappings from settings
+     */
+    updateKeyMappings(newControls) {
+        console.log('🎮 Updating key mappings:', newControls);
+        this.keyMappings = { ...newControls };
+        
+        // Clear any pressed keys to avoid stuck keys with new mappings
+        this.pressedKeys.clear();
+        this.keyStates.clear();
+        this.dasTimers.clear();
+        this.arrTimers.clear();
+        this.lastRotationTime.clear();
+        this.lastActionTime.clear();
+        
+        console.log('🎮 Key mappings updated successfully');
     }
 
     /**

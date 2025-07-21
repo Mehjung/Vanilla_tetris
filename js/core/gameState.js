@@ -98,11 +98,11 @@ class GameState {
                     moveLeft: 'ArrowLeft',
                     moveRight: 'ArrowRight',
                     softDrop: 'ArrowDown',
-                    hardDrop: 'Space',
-                    rotateCW: 'ArrowUp',
-                    rotateCCW: 'KeyZ',
+                    hardDrop: 'KeyW',
+                    rotateClockwise: 'ArrowUp',
+                    rotateCounterClockwise: 'KeyS',
                     hold: 'KeyC',
-                    pause: 'KeyP'
+                    pause: 'Space'
                 }
             },
             

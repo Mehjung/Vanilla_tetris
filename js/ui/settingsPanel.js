@@ -264,14 +264,14 @@ class SettingsPanel {
             musicVolume: 50,
             sfxVolume: 80,
             controls: {
-                moveLeft: 'KeyA',
-                moveRight: 'KeyD',
-                softDrop: 'KeyS',
-                hardDrop: 'Space',
+                moveLeft: 'ArrowLeft',
+                moveRight: 'ArrowRight',
+                softDrop: 'ArrowDown',
+                hardDrop: 'KeyW',
                 rotateCW: 'ArrowUp',
-                rotateCCW: 'KeyZ',
+                rotateCCW: 'KeyS',
                 hold: 'KeyC',
-                pause: 'KeyP'
+                pause: 'Space'
             }
         };
         
@@ -422,10 +422,23 @@ class SettingsPanel {
     loadControlBindings(controls = null) {
         const settings = controls || storage.loadSettings().controls;
         
+        // Map HTML data-action to actual control names
+        const actionMapping = {
+            'moveLeft': 'moveLeft',
+            'moveRight': 'moveRight', 
+            'softDrop': 'softDrop',
+            'hardDrop': 'hardDrop',
+            'rotateClockwise': 'rotateClockwise',
+            'rotateCounterClockwise': 'rotateCounterClockwise',
+            'hold': 'hold',
+            'pause': 'pause'
+        };
+        
         this.elements.keyBinds.forEach(button => {
-            const action = button.dataset.action;
-            if (settings[action]) {
-                button.textContent = this.formatKeyName(settings[action]);
+            const dataAction = button.dataset.action;
+            const realAction = actionMapping[dataAction] || dataAction;
+            if (settings[realAction]) {
+                button.textContent = this.formatKeyName(settings[realAction]);
             }
         });
     }
@@ -456,8 +469,28 @@ class SettingsPanel {
     setKeyBinding(keyCode) {
         if (!this.keyListening || !this.listeningForKey) return;
 
+        // Block Escape key from being bound - it's reserved for closing settings
+        if (keyCode === 'Escape') {
+            this.cancelKeyListening();
+            return;
+        }
+
         const button = this.listeningForKey;
-        const action = button.dataset.action;
+        const dataAction = button.dataset.action;
+        
+        // Map HTML data-action to actual control names
+        const actionMapping = {
+            'moveLeft': 'moveLeft',
+            'moveRight': 'moveRight', 
+            'softDrop': 'softDrop',
+            'hardDrop': 'hardDrop',
+            'rotateClockwise': 'rotateClockwise',
+            'rotateCounterClockwise': 'rotateCounterClockwise',
+            'hold': 'hold',
+            'pause': 'pause'
+        };
+        
+        const realAction = actionMapping[dataAction] || dataAction;
         
         // Update button display
         button.textContent = this.formatKeyName(keyCode);
@@ -465,7 +498,7 @@ class SettingsPanel {
         
         // Update settings
         const settings = storage.loadSettings();
-        settings.controls[action] = keyCode;
+        settings.controls[realAction] = keyCode;
         storage.saveSettings(settings);
         
         // Update game state
@@ -473,7 +506,7 @@ class SettingsPanel {
         
         // Emit control change event
         eventSystem.emit(GAME_EVENTS.INPUT_BIND_CHANGE, {
-            action,
+            action: realAction,
             keyCode,
             settings: settings.controls
         });
@@ -490,9 +523,20 @@ class SettingsPanel {
             this.listeningForKey.classList.remove('listening');
             
             // Restore original text
-            const action = this.listeningForKey.dataset.action;
+            const dataAction = this.listeningForKey.dataset.action;
+            const actionMapping = {
+                'moveLeft': 'moveLeft',
+                'moveRight': 'moveRight', 
+                'softDrop': 'softDrop',
+                'hardDrop': 'hardDrop',
+                'rotateClockwise': 'rotateClockwise',
+                'rotateCounterClockwise': 'rotateCounterClockwise',
+                'hold': 'hold',
+                'pause': 'pause'
+            };
+            const realAction = actionMapping[dataAction] || dataAction;
             const settings = storage.loadSettings();
-            this.listeningForKey.textContent = this.formatKeyName(settings.controls[action]);
+            this.listeningForKey.textContent = this.formatKeyName(settings.controls[realAction]);
         }
         
         this.keyListening = false;
@@ -532,14 +576,14 @@ class SettingsPanel {
      */
     resetControls() {
         const defaultControls = {
-            moveLeft: 'KeyA',
-            moveRight: 'KeyD',
-            softDrop: 'KeyS',
-            hardDrop: 'Space',
-            rotateCW: 'ArrowUp',
-            rotateCCW: 'KeyZ',
+            moveLeft: 'ArrowLeft',
+            moveRight: 'ArrowRight',
+            softDrop: 'ArrowDown',
+            hardDrop: 'KeyW',
+            rotateClockwise: 'ArrowUp',
+            rotateCounterClockwise: 'KeyS',
             hold: 'KeyC',
-            pause: 'KeyP'
+            pause: 'Space'
         };
         
         // Update storage
@@ -552,6 +596,12 @@ class SettingsPanel {
         
         // Update UI
         this.loadControlBindings(defaultControls);
+        
+        // Emit control change event to update game display
+        eventSystem.emit(GAME_EVENTS.INPUT_BIND_CHANGE, {
+            action: 'reset',
+            settings: defaultControls
+        });
         
         // Show notification
         eventSystem.emit(GAME_EVENTS.NOTIFICATION, {
