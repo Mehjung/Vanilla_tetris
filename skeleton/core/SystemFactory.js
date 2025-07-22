@@ -48,7 +48,7 @@ class SystemFactory {
         // Build dependency graph for circular dependency detection
         this.updateDependencyGraph(name, dependencies);
 
-        console.log(`SystemFactory: Registered system '${name}' with dependencies:`, dependencies);
+        // SystemFactory log removed
     }
 
     /**
@@ -128,7 +128,7 @@ class SystemFactory {
             this.systemInstances.set(name, systemInstance);
             state.status = 'ready';
 
-            console.log(`SystemFactory: Created and initialized system '${name}'`);
+            // SystemFactory log removed
             return systemInstance;
 
         } catch (error) {
@@ -143,13 +143,13 @@ class SystemFactory {
      */
     async initializeAllSystems() {
         const initOrder = this.getInitializationOrder();
-        console.log('SystemFactory: Initializing systems in order:', initOrder);
+        // SystemFactory log removed
 
         for (const systemName of initOrder) {
             await this.getSystem(systemName);
         }
 
-        console.log('SystemFactory: All systems initialized');
+        // SystemFactory log removed
     }
 
     /**
@@ -166,7 +166,7 @@ class SystemFactory {
                 try {
                     await system.start();
                     state.started = true;
-                    console.log(`SystemFactory: Started system '${systemName}'`);
+                    // SystemFactory log removed
                 } catch (error) {
                     console.error(`SystemFactory: Failed to start system '${systemName}':`, error);
                     throw error;
@@ -174,7 +174,7 @@ class SystemFactory {
             }
         }
 
-        console.log('SystemFactory: All systems started');
+        // SystemFactory log removed
     }
 
     /**
@@ -191,14 +191,14 @@ class SystemFactory {
                 try {
                     await system.stop();
                     state.started = false;
-                    console.log(`SystemFactory: Stopped system '${systemName}'`);
+                    // SystemFactory log removed
                 } catch (error) {
                     console.error(`SystemFactory: Failed to stop system '${systemName}':`, error);
                 }
             }
         }
 
-        console.log('SystemFactory: All systems stopped');
+        // SystemFactory log removed
     }
 
     /**
@@ -219,7 +219,7 @@ class SystemFactory {
             if (system && typeof system.destroy === 'function') {
                 try {
                     await system.destroy();
-                    console.log(`SystemFactory: Destroyed system '${systemName}'`);
+                    // SystemFactory log removed
                 } catch (error) {
                     console.error(`SystemFactory: Failed to destroy system '${systemName}':`, error);
                 }
@@ -234,7 +234,7 @@ class SystemFactory {
             state.status = 'registered';
         });
 
-        console.log('SystemFactory: Shutdown complete');
+        // SystemFactory log removed
     }
 
     /**

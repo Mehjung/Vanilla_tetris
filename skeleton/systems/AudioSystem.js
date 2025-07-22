@@ -106,10 +106,12 @@ class AudioSystem extends IGameSystem {
             return null;
         }
 
+        console.log(`🔊 [NEW AUDIO SYSTEM] Playing sound: ${soundName} (volume: ${(options.volume || 1.0) * this.volumes.sfx * this.volumes.master})`);
+
         try {
             const sound = await this.getSound(soundName);
             if (!sound) {
-                this.log(`Sound not found: ${soundName}`);
+                console.warn(`🔊 [NEW AUDIO SYSTEM] Sound not found: ${soundName}`);
                 return null;
             }
 
@@ -151,11 +153,11 @@ class AudioSystem extends IGameSystem {
                 startTime
             };
             
-            this.log(`Playing sound: ${soundName}`);
+            console.log(`🔊 [NEW AUDIO SYSTEM] Sound playing successfully: ${soundName}`);
             return playingSound;
             
         } catch (error) {
-            console.error(`AudioSystem: Failed to play sound ${soundName}:`, error);
+            console.error(`❌ [NEW AUDIO SYSTEM] Failed to play sound ${soundName}:`, error);
             return null;
         }
     }
@@ -308,7 +310,7 @@ class AudioSystem extends IGameSystem {
     setMasterVolume(volume) {
         this.volumes.master = Math.max(0, Math.min(1, volume));
         this.updateAllVolumes();
-        this.log(`Master volume set to: ${this.volumes.master}`);
+        console.log(`🔊 [NEW AUDIO SYSTEM] Master volume set to: ${Math.round(this.volumes.master * 100)}%`);
     }
 
     /**

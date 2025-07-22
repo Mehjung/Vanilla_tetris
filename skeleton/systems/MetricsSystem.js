@@ -1,0 +1,497 @@
+import IGameSystem from '../interfaces/IGameSystem.js';
+
+/**
+ * MetricsSystem - Centralized Game Metrics & Analytics
+ * 
+ * Extracted from GameManager and GameBoard to eliminate mixed concerns.
+ * Provides centralized tracking of all game metrics and statistics.
+ * 
+ * Responsibilities:
+ * - Performance metrics (PPS, APM, efficiency)
+ * - Line clear statistics (singles, doubles, T-spins, combos)
+ * - Board analysis (holes, roughness, height)
+ * - Play session tracking (time, pieces placed, etc.)
+ * - High score management
+ * - Statistical analysis and reporting
+ */
+export default class MetricsSystem extends IGameSystem {
+    constructor() {
+        super('MetricsSystem', ['StorageSystem']);
+    }
+
+    async onInitialize() {
+        this.storageSystem = this.dependentSystems.StorageSystem;
+        this.eventSystem = this.systemFactory.eventSystem;
+        
+        this.config = this.config.metrics || {
+            trackPerformance: true,
+            trackBoardAnalysis: true,
+            persistStatistics: true,
+            sessionTimeouts: {
+                inactivityThreshold: 30000, // 30 seconds
+                sessionEndThreshold: 300000 // 5 minutes
+            }
+        };
+
+        // Initialize metrics state
+        this.resetAllMetrics();
+        await this.loadPersistedMetrics();
+        
+        this.setupEventListeners();
+        this.log('MetricsSystem initialized');
+    }
+
+    async onStart() {
+        this.startNewSession();
+        this.log('MetricsSystem started - new session');
+    }
+
+    async onStop() {
+        this.endCurrentSession();
+        await this.persistCurrentMetrics();
+        this.log('MetricsSystem stopped');
+    }
+
+    resetAllMetrics() {
+        // Current game session metrics
+        this.currentGame = {
+            score: 0,
+            lines: 0,
+            level: 1,
+            pieces: 0,
+            startTime: null,
+            endTime: null,
+            gameTime: 0,
+            activePlayTime: 0
+        };
+
+        // Line clearing statistics
+        this.lineClearStats = {
+            singles: 0,
+            doubles: 0,
+            triples: 0,
+            tetrises: 0,
+            tSpins: {
+                mini: 0,
+                single: 0,
+                double: 0,
+                triple: 0
+            },
+            perfectClears: 0,
+            combos: {
+                current: 0,
+                max: 0,
+                total: 0
+            }
+        };
+
+        // Performance metrics
+        this.performance = {
+            pps: 0, // Pieces Per Second
+            apm: 0, // Actions Per Minute  
+            efficiency: 0, // Lines per piece ratio
+            lastActionTime: 0,
+            actionCount: 0,
+            measurements: []
+        };
+
+        // Board analysis metrics
+        this.boardAnalysis = {
+            averageHeight: 0,
+            maxHeight: 0,
+            roughness: 0,
+            holes: 0,
+            wells: 0,
+            dependencies: 0
+        };
+
+        // All-time statistics
+        if (!this.allTimeStats) {
+            this.allTimeStats = {
+                totalGames: 0,
+                totalScore: 0,
+                totalLines: 0,
+                totalPieces: 0,
+                totalPlayTime: 0,
+                highScores: [],
+                bestPPS: 0,
+                bestAPM: 0,
+                longestCombo: 0,
+                mostLines: 0
+            };
+        }
+
+        // Current session tracking
+        this.sessionStats = {
+            sessionStart: Date.now(),
+            gamesPlayed: 0,
+            totalSessionTime: 0,
+            averageGameTime: 0,
+            bestGameScore: 0
+        };
+    }
+
+    setupEventListeners() {
+        if (!this.eventSystem) return;
+
+        // Game state events
+        this.eventSystem.on('GAME_START', () => this.onGameStart());
+        this.eventSystem.on('GAME_END', (data) => this.onGameEnd(data));
+        this.eventSystem.on('GAME_PAUSE', () => this.onGamePause());
+        this.eventSystem.on('GAME_RESUME', () => this.onGameResume());
+
+        // Gameplay events
+        this.eventSystem.on('PIECE_PLACED', (data) => this.onPiecePlaced(data));
+        this.eventSystem.on('LINE_CLEAR_COMPLETE', (data) => this.onLineClear(data));
+        this.eventSystem.on('LEVEL_UP', (data) => this.onLevelUp(data));
+        this.eventSystem.on('SCORE_UPDATE', (data) => this.onScoreUpdate(data));
+
+        // Board analysis events
+        this.eventSystem.on('BOARD_ANALYSIS_REQUEST', () => this.analyzeCurrentBoard());
+        this.eventSystem.on('BOARD_STATE_CHANGED', (data) => this.updateBoardAnalysis(data));
+
+        // Input events for performance tracking
+        this.eventSystem.on('PLAYER_ACTION', (data) => this.trackPlayerAction(data));
+    }
+
+    // === Game Session Management ===
+
+    startNewSession() {
+        this.sessionStats.sessionStart = Date.now();
+        this.sessionStats.gamesPlayed = 0;
+    }
+
+    endCurrentSession() {
+        const sessionDuration = Date.now() - this.sessionStats.sessionStart;
+        this.sessionStats.totalSessionTime = sessionDuration;
+        
+        if (this.sessionStats.gamesPlayed > 0) {
+            this.sessionStats.averageGameTime = sessionDuration / this.sessionStats.gamesPlayed;
+        }
+    }
+
+    onGameStart() {
+        this.currentGame.startTime = Date.now();
+        this.currentGame.gameTime = 0;
+        this.currentGame.activePlayTime = 0;
+        this.performance.lastActionTime = Date.now();
+        this.performance.actionCount = 0;
+        this.performance.measurements = [];
+        
+        this.sessionStats.gamesPlayed++;
+    }
+
+    onGameEnd(data) {
+        this.currentGame.endTime = Date.now();
+        this.currentGame.gameTime = this.currentGame.endTime - this.currentGame.startTime;
+        
+        this.updateAllTimeStatistics();
+        this.updateSessionStatistics();
+        
+        if (this.config.persistStatistics) {
+            this.persistCurrentMetrics();
+        }
+
+        this.eventSystem.emit('METRICS_GAME_COMPLETE', {
+            gameStats: { ...this.currentGame },
+            performance: { ...this.performance },
+            lineClearStats: { ...this.lineClearStats },
+            boardAnalysis: { ...this.boardAnalysis }
+        });
+    }
+
+    onGamePause() {
+        // Performance tracking stops during pause
+        this.performance.pauseTime = Date.now();
+    }
+
+    onGameResume() {
+        if (this.performance.pauseTime) {
+            // Resume performance tracking
+            this.performance.lastActionTime = Date.now();
+            delete this.performance.pauseTime;
+        }
+    }
+
+    // === Gameplay Event Handlers ===
+
+    onPiecePlaced(data) {
+        console.log(`📊 [NEW METRICS SYSTEM] Piece placed: ${data.piece || 'unknown'} (Total pieces: ${this.currentGame.pieces + 1})`);
+        this.currentGame.pieces++;
+        this.trackPlayerAction({ type: 'piece_placement', timestamp: Date.now() });
+        this.updatePerformanceMetrics();
+    }
+
+    onLineClear(data) {
+        const { lines, isTSpin, isMini, isPerfectClear } = data;
+        
+        console.log(`📊 [NEW METRICS SYSTEM] Line clear: ${lines} lines cleared (T-Spin: ${isTSpin}, Perfect: ${isPerfectClear})`);
+        
+        this.currentGame.lines += lines;
+        
+        // Track line clear types
+        switch(lines) {
+            case 1: 
+                if (isTSpin) {
+                    this.lineClearStats.tSpins.single++;
+                    console.log(`📊 [NEW METRICS SYSTEM] T-Spin Single recorded`);
+                } else {
+                    this.lineClearStats.singles++;
+                }
+                break;
+            case 2:
+                if (isTSpin) {
+                    this.lineClearStats.tSpins.double++;
+                    console.log(`📊 [NEW METRICS SYSTEM] T-Spin Double recorded`);
+                } else {
+                    this.lineClearStats.doubles++;
+                }
+                break;
+            case 3:
+                if (isTSpin) {
+                    this.lineClearStats.tSpins.triple++;
+                    console.log(`📊 [NEW METRICS SYSTEM] T-Spin Triple recorded`);
+                } else {
+                    this.lineClearStats.triples++;
+                }
+                break;
+            case 4:
+                this.lineClearStats.tetrises++;
+                console.log(`📊 [NEW METRICS SYSTEM] TETRIS! recorded`);
+                break;
+        }
+
+        // Track T-spin mini
+        if (isTSpin && isMini) {
+            this.lineClearStats.tSpins.mini++;
+        }
+
+        // Track perfect clear
+        if (isPerfectClear) {
+            this.lineClearStats.perfectClears++;
+            console.log(`📊 [NEW METRICS SYSTEM] PERFECT CLEAR! recorded`);
+        }
+
+        // Update combo tracking
+        this.updateComboStats(lines > 0);
+        this.updatePerformanceMetrics();
+    }
+
+    onScoreUpdate(data) {
+        this.currentGame.score = data.score;
+        this.currentGame.level = data.level || this.currentGame.level;
+    }
+
+    onLevelUp(data) {
+        this.currentGame.level = data.level;
+    }
+
+    // === Performance Tracking ===
+
+    trackPlayerAction(data) {
+        const now = Date.now();
+        this.performance.actionCount++;
+        
+        // Store measurement for sliding window calculation
+        this.performance.measurements.push({
+            timestamp: now,
+            type: data.type
+        });
+
+        // Keep only last 60 seconds of measurements
+        const cutoff = now - 60000;
+        this.performance.measurements = this.performance.measurements.filter(m => m.timestamp > cutoff);
+        
+        this.performance.lastActionTime = now;
+    }
+
+    updatePerformanceMetrics() {
+        const now = Date.now();
+        const gameTime = (now - this.currentGame.startTime) / 1000; // seconds
+        
+        if (gameTime > 0) {
+            // Calculate PPS (Pieces Per Second)
+            this.performance.pps = this.currentGame.pieces / gameTime;
+            
+            // Calculate APM (Actions Per Minute) from recent measurements
+            const recentActions = this.performance.measurements.filter(m => 
+                now - m.timestamp <= 60000
+            );
+            this.performance.apm = recentActions.length;
+            
+            // Calculate efficiency (lines per piece)
+            this.performance.efficiency = this.currentGame.pieces > 0 
+                ? this.currentGame.lines / this.currentGame.pieces 
+                : 0;
+        }
+    }
+
+    updateComboStats(lineCleared) {
+        if (lineCleared) {
+            this.lineClearStats.combos.current++;
+            this.lineClearStats.combos.total++;
+            
+            if (this.lineClearStats.combos.current > this.lineClearStats.combos.max) {
+                this.lineClearStats.combos.max = this.lineClearStats.combos.current;
+            }
+        } else {
+            this.lineClearStats.combos.current = 0;
+        }
+    }
+
+    // === Board Analysis ===
+
+    updateBoardAnalysis(boardData) {
+        if (!this.config.trackBoardAnalysis || !boardData.grid) return;
+
+        const grid = boardData.grid;
+        const width = boardData.width || 10;
+        const height = boardData.height || 20;
+
+        // Calculate heights for each column
+        const columnHeights = [];
+        for (let col = 0; col < width; col++) {
+            let height = 0;
+            for (let row = 0; row < height; row++) {
+                if (grid[row][col].type !== 'EMPTY') {
+                    height = height - row;
+                    break;
+                }
+            }
+            columnHeights.push(height);
+        }
+
+        // Calculate metrics
+        this.boardAnalysis.maxHeight = Math.max(...columnHeights);
+        this.boardAnalysis.averageHeight = columnHeights.reduce((a, b) => a + b, 0) / width;
+        
+        // Calculate roughness (sum of height differences between adjacent columns)
+        this.boardAnalysis.roughness = 0;
+        for (let i = 0; i < width - 1; i++) {
+            this.boardAnalysis.roughness += Math.abs(columnHeights[i] - columnHeights[i + 1]);
+        }
+
+        // Count holes
+        this.boardAnalysis.holes = this.countBoardHoles(grid, width, height);
+    }
+
+    countBoardHoles(grid, width, height) {
+        let holes = 0;
+        for (let col = 0; col < width; col++) {
+            let foundBlock = false;
+            for (let row = 0; row < height; row++) {
+                if (grid[row][col].type !== 'EMPTY') {
+                    foundBlock = true;
+                } else if (foundBlock) {
+                    holes++;
+                }
+            }
+        }
+        return holes;
+    }
+
+    // === Statistics Management ===
+
+    updateAllTimeStatistics() {
+        this.allTimeStats.totalGames++;
+        this.allTimeStats.totalScore += this.currentGame.score;
+        this.allTimeStats.totalLines += this.currentGame.lines;
+        this.allTimeStats.totalPieces += this.currentGame.pieces;
+        this.allTimeStats.totalPlayTime += this.currentGame.gameTime;
+
+        // Update bests
+        this.allTimeStats.bestPPS = Math.max(this.allTimeStats.bestPPS, this.performance.pps);
+        this.allTimeStats.bestAPM = Math.max(this.allTimeStats.bestAPM, this.performance.apm);
+        this.allTimeStats.longestCombo = Math.max(this.allTimeStats.longestCombo, this.lineClearStats.combos.max);
+        this.allTimeStats.mostLines = Math.max(this.allTimeStats.mostLines, this.currentGame.lines);
+
+        // Update high scores (keep top 10)
+        this.updateHighScores(this.currentGame.score);
+    }
+
+    updateHighScores(score) {
+        const entry = {
+            score: score,
+            lines: this.currentGame.lines,
+            level: this.currentGame.level,
+            date: new Date().toISOString(),
+            pps: this.performance.pps,
+            efficiency: this.performance.efficiency
+        };
+
+        this.allTimeStats.highScores.push(entry);
+        this.allTimeStats.highScores.sort((a, b) => b.score - a.score);
+        this.allTimeStats.highScores = this.allTimeStats.highScores.slice(0, 10);
+    }
+
+    updateSessionStatistics() {
+        if (this.currentGame.score > this.sessionStats.bestGameScore) {
+            this.sessionStats.bestGameScore = this.currentGame.score;
+        }
+    }
+
+    // === Data Access Methods ===
+
+    getCurrentGameMetrics() {
+        return {
+            ...this.currentGame,
+            performance: { ...this.performance },
+            lineClearStats: { ...this.lineClearStats },
+            boardAnalysis: { ...this.boardAnalysis }
+        };
+    }
+
+    getAllTimeStatistics() {
+        return { ...this.allTimeStats };
+    }
+
+    getSessionStatistics() {
+        return { ...this.sessionStats };
+    }
+
+    getHighScores() {
+        return [...this.allTimeStats.highScores];
+    }
+
+    // === Persistence ===
+
+    async persistCurrentMetrics() {
+        if (!this.storageSystem) return;
+
+        try {
+            await this.storageSystem.save('metrics.allTime', this.allTimeStats);
+            await this.storageSystem.save('metrics.session', this.sessionStats);
+            this.log('Metrics persisted successfully');
+        } catch (error) {
+            this.log('Failed to persist metrics:', error);
+        }
+    }
+
+    async loadPersistedMetrics() {
+        if (!this.storageSystem) return;
+
+        try {
+            const allTime = await this.storageSystem.load('metrics.allTime');
+            if (allTime) {
+                this.allTimeStats = { ...this.allTimeStats, ...allTime };
+            }
+
+            const session = await this.storageSystem.load('metrics.session');
+            if (session) {
+                this.sessionStats = { ...this.sessionStats, ...session };
+            }
+
+            this.log('Metrics loaded from persistence');
+        } catch (error) {
+            this.log('Failed to load persisted metrics:', error);
+        }
+    }
+
+    log(message, data = null) {
+        if (data) {
+            console.log(`[MetricsSystem] ${message}`, data);
+        } else {
+            console.log(`[MetricsSystem] ${message}`);
+        }
+    }
+}

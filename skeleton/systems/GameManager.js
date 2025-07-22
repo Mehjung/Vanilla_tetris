@@ -89,6 +89,8 @@ class GameManager extends IGameSystem {
      * Start a new game
      */
     async startNewGame() {
+        console.log(`🎮 [NEW GAME MANAGER] Starting new game...`);
+        
         this.validateStateTransition('playing');
         
         // Reset game state
@@ -109,7 +111,7 @@ class GameManager extends IGameSystem {
         this.resetStatistics();
         
         this.notifyStateChange('gameStarted', this.gameState);
-        this.log('New game started');
+        console.log(`🎮 [NEW GAME MANAGER] New game started successfully - Level: ${this.gameState.level}, Score: ${this.gameState.score}`);
         
         return this.gameState;
     }
@@ -216,6 +218,7 @@ class GameManager extends IGameSystem {
         }
 
         this.gameState.score += points;
+        console.log(`🎮 [NEW GAME MANAGER] Score added: +${points} points (${reason}) - New total: ${this.gameState.score}`);
         
         // Check for level up
         this.checkLevelUp();
@@ -226,7 +229,6 @@ class GameManager extends IGameSystem {
             reason: reason
         });
         
-        this.log(`Added ${points} points (${reason}) - Total: ${this.gameState.score}`);
         return true;
     }
 
@@ -239,6 +241,7 @@ class GameManager extends IGameSystem {
         }
 
         this.gameState.lines += linesCleared;
+        console.log(`🎮 [NEW GAME MANAGER] Lines cleared: ${linesCleared} - New total: ${this.gameState.lines} - Combo: ${this.gameState.combo + 1}`);
         
         // Calculate score based on line clear type
         const baseScore = this.calculateLineScore(linesCleared, lineTypes);
@@ -256,6 +259,7 @@ class GameManager extends IGameSystem {
         this.gameState.combo += 1;
         if (this.gameState.combo > this.statistics.maxCombo) {
             this.statistics.maxCombo = this.gameState.combo;
+            console.log(`🎮 [NEW GAME MANAGER] New max combo record: ${this.statistics.maxCombo}`);
         }
         
         this.notifyStateChange('linesCleared', {

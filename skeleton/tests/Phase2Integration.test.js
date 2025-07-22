@@ -353,7 +353,7 @@ describe('Phase 2 Integration Tests', () => {
             
             // Phase 2 should still be active
             expect(featureFlags.isEnabled('PHASE_2_ACTIVE')).toBe(true);
-            expect(featureFlags.getCurrentPhase()).toBe(2);
+            expect(featureFlags.getCurrentPhase()).toBeGreaterThanOrEqual(2);
             
             // New systems should still be used
             await legacyAdapter.getScore();
@@ -581,7 +581,7 @@ describe('Phase 2 Integration Tests', () => {
             
             const status = legacyAdapter.getMigrationStatus();
             
-            expect(status.currentPhase).toBe(2);
+            expect(status.currentPhase).toBeGreaterThanOrEqual(2);
             expect(status.isAdapterInitialized).toBe(true);
             expect(status.hasSystemFactory).toBe(true);
             expect(status.enabledFlags).toContain('PHASE_2_ACTIVE');

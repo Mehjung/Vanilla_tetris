@@ -85,6 +85,11 @@ class TetrisGameLegacyAdapter {
                 await this.registerPhase2Systems();
             }
 
+            // Register Phase 3 systems if Phase 3 is active
+            if (featureFlags.isEnabled('PHASE_3_ACTIVE')) {
+                await this.registerPhase3Systems();
+            }
+
             this.log('New systems initialized');
             
         } catch (error) {
@@ -113,6 +118,27 @@ class TetrisGameLegacyAdapter {
         } catch (error) {
             console.error('TetrisGameLegacyAdapter: Failed to register Phase 2 systems:', error);
             featureFlags.disable('PHASE_2_ACTIVE');
+            throw error;
+        }
+    }
+
+    async registerPhase3Systems() {
+        try {
+            const { default: AnimationSystem } = await import('../systems/AnimationSystem.js');
+            const { default: MetricsSystem } = await import('../systems/MetricsSystem.js');
+            const { default: GameBoardCore } = await import('../systems/GameBoardCore.js');
+
+            // Register Phase 3 systems with dependencies
+            this.systemFactory.registerSystem('AnimationSystem', AnimationSystem, []);
+            this.systemFactory.registerSystem('MetricsSystem', MetricsSystem, ['StorageSystem']);
+            this.systemFactory.registerSystem('GameBoardCore', GameBoardCore, ['AnimationSystem', 'MetricsSystem']);
+
+            console.log('🚀 [LEGACY ADAPTER] Phase 3 systems registered successfully: AnimationSystem, MetricsSystem, GameBoardCore');
+            this.log('Phase 3 systems registered successfully');
+            
+        } catch (error) {
+            console.error('TetrisGameLegacyAdapter: Failed to register Phase 3 systems:', error);
+            featureFlags.disable('PHASE_3_ACTIVE');
             throw error;
         }
     }

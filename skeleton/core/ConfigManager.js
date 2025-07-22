@@ -119,7 +119,19 @@ class ConfigManager {
             throw new Error('ConfigManager not initialized. Call loadConfig() first.');
         }
 
-        const systemConfig = this.config[systemName.toLowerCase()];
+        // Map system names to config keys
+        const systemConfigMap = {
+            'AnimationSystem': 'animation',
+            'MetricsSystem': 'metrics', 
+            'GameBoardCore': 'board',
+            'AudioSystem': 'audio',
+            'GameManager': 'game',
+            'StorageSystem': 'storage'
+        };
+
+        const configKey = systemConfigMap[systemName] || systemName.toLowerCase();
+        const systemConfig = this.config[configKey];
+        
         if (!systemConfig) {
             console.warn(`ConfigManager: No configuration found for system: ${systemName}`);
             return {};
@@ -211,6 +223,25 @@ class ConfigManager {
                 persistHighScores: true,
                 persistSettings: true,
                 maxHighScores: 10
+            },
+            animation: {
+                lineClearDuration: 200,
+                flashDuration: 100,
+                particleEffects: true
+            },
+            metrics: {
+                trackPerformance: true,
+                trackBoardAnalysis: true,
+                persistStatistics: true,
+                sessionTimeouts: {
+                    inactivityThreshold: 30000,
+                    sessionEndThreshold: 300000
+                }
+            },
+            board: {
+                width: 10,
+                height: 20,
+                bufferZone: 4
             },
             development: {
                 debugMode: false,

@@ -82,6 +82,8 @@ class StorageSystem extends IGameSystem {
      * Save game state
      */
     async saveGameState(gameStateData) {
+        console.log(`💾 [NEW STORAGE SYSTEM] Saving game state: Score=${gameStateData.score || 0}, Level=${gameStateData.level || 1}, Lines=${gameStateData.lines || 0}`);
+        
         try {
             this.validateData('gameState', gameStateData);
             
@@ -95,11 +97,11 @@ class StorageSystem extends IGameSystem {
             await this.storageBackend.setItem(key, JSON.stringify(dataWithVersion));
             this.updateCache('gameState', dataWithVersion);
             
-            this.log('Game state saved successfully');
+            console.log(`💾 [NEW STORAGE SYSTEM] Game state saved successfully to key: ${key}`);
             return true;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to save game state:', error);
+            console.error('❌ [NEW STORAGE SYSTEM] Failed to save game state:', error);
             return false;
         }
     }
@@ -108,10 +110,13 @@ class StorageSystem extends IGameSystem {
      * Load game state
      */
     async loadGameState() {
+        console.log(`💾 [NEW STORAGE SYSTEM] Loading game state...`);
+        
         try {
             // Check cache first
             const cached = this.getFromCache('gameState');
             if (cached) {
+                console.log(`💾 [NEW STORAGE SYSTEM] Game state loaded from cache: Score=${cached.score || 0}, Level=${cached.level || 1}`);
                 return cached;
             }
 
@@ -119,6 +124,7 @@ class StorageSystem extends IGameSystem {
             const data = await this.storageBackend.getItem(key);
             
             if (!data) {
+                console.log(`💾 [NEW STORAGE SYSTEM] No saved game state found`);
                 return null;
             }
 
@@ -126,12 +132,12 @@ class StorageSystem extends IGameSystem {
             this.validateData('gameState', parsedData);
             
             this.updateCache('gameState', parsedData);
-            this.log('Game state loaded successfully');
+            console.log(`💾 [NEW STORAGE SYSTEM] Game state loaded from storage: Score=${parsedData.score || 0}, Level=${parsedData.level || 1}`);
             
             return parsedData;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to load game state:', error);
+            console.error('❌ [NEW STORAGE SYSTEM] Failed to load game state:', error);
             return null;
         }
     }
@@ -244,6 +250,8 @@ class StorageSystem extends IGameSystem {
      * Save user settings
      */
     async saveSettings(settingsData) {
+        console.log(`💾 [NEW STORAGE SYSTEM] Saving settings:`, Object.keys(settingsData));
+        
         try {
             const dataWithVersion = {
                 version: this.version,
@@ -257,12 +265,12 @@ class StorageSystem extends IGameSystem {
             await this.storageBackend.setItem(key, JSON.stringify(dataWithVersion));
             
             this.updateCache('settings', dataWithVersion);
-            this.log('Settings saved successfully');
+            console.log(`💾 [NEW STORAGE SYSTEM] Settings saved successfully to key: ${key}`);
             
             return true;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to save settings:', error);
+            console.error('❌ [NEW STORAGE SYSTEM] Failed to save settings:', error);
             return false;
         }
     }
