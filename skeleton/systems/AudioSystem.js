@@ -52,34 +52,52 @@ class AudioSystem extends IGameSystem {
         // Load settings from storage
         await this.loadAudioSettings();
         
-        // Initialize Web Audio API
-        await this.initializeAudioContext();
+        // BEST PRACTICE: Don't initialize AudioContext until first user gesture
+        // Modern browsers require user interaction before allowing audio
+        this.audioContextReady = false;
         
-        // Detect supported formats
+        // Detect supported formats (can be done without AudioContext)
         this.detectSupportedFormats();
         
-        // Preload essential sounds
-        await this.preloadEssentialSounds();
-        
+        // Mark as initialized (AudioContext will be lazy-loaded)
         this.isInitialized = true;
-        this.log('AudioSystem initialized with theme:', this.currentTheme);
+        this.log('AudioSystem initialized (AudioContext will initialize on first user gesture)');
     }
 
     /**
      * Start lifecycle
      */
     async onStart() {
-        // Resume audio context if needed (Chrome autoplay policy)
-        if (this.audioContext && this.audioContext.state === 'suspended') {
-            try {
-                await this.audioContext.resume();
-                this.log('Audio context resumed');
-            } catch (error) {
-                console.warn('AudioSystem: Failed to resume audio context:', error);
-            }
+        this.log('AudioSystem started (AudioContext will initialize on first sound)');
+    }
+
+    /**
+     * BEST PRACTICE: Lazy initialize AudioContext on first user gesture
+     */
+    async ensureAudioContextReady() {
+        if (this.audioContextReady && this.audioContext) {
+            return true;
         }
-        
-        this.log('AudioSystem started');
+
+        try {
+            await this.initializeAudioContext();
+            
+            // Resume context if suspended (browser autoplay policy)
+            if (this.audioContext && this.audioContext.state === 'suspended') {
+                await this.audioContext.resume();
+            }
+            
+            // Preload essential sounds now that context is ready
+            await this.preloadEssentialSounds();
+            
+            this.audioContextReady = true;
+            this.log('AudioContext initialized after user gesture');
+            return true;
+            
+        } catch (error) {
+            console.warn('AudioSystem: Failed to initialize AudioContext:', error);
+            return false;
+        }
     }
 
     /**
@@ -96,6 +114,14 @@ class AudioSystem extends IGameSystem {
         this.log('AudioSystem stopped');
     }
 
+    /**
+     * Initialize audio on first user gesture (called by GameOrchestrator)
+     * BEST PRACTICE: Only initialize AudioContext after user interaction
+     */
+    async initializeOnUserGesture() {
+        return await this.ensureAudioContextReady();
+    }
+
     // === Sound Effects Management ===
 
     /**
@@ -103,6 +129,13 @@ class AudioSystem extends IGameSystem {
      */
     async playSound(soundName, options = {}) {
         if (!this.isInitialized || this.isMuted) {
+            return null;
+        }
+
+        // BEST PRACTICE: Ensure AudioContext is ready before playing
+        const contextReady = await this.ensureAudioContextReady();
+        if (!contextReady) {
+            console.warn(`AudioSystem: AudioContext not ready, cannot play ${soundName}`);
             return null;
         }
 

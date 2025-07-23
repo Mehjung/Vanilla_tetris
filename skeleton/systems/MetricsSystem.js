@@ -487,6 +487,11 @@ export default class MetricsSystem extends IGameSystem {
         }
     }
 
+    // Alias method for GameOrchestrator compatibility
+    getCurrentMetrics() {
+        return this.getCurrentGameMetrics();
+    }
+
     log(message, data = null) {
         if (data) {
             console.log(`[MetricsSystem] ${message}`, data);

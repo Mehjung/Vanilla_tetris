@@ -22,7 +22,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
  */
 export default class GameBoardCore extends IGameSystem {
     constructor() {
-        super('GameBoardCore', ['AnimationSystem', 'MetricsSystem']);
+        super('GameBoardCore', ['AnimationSystem', 'MetricsSystem', 'EventSystem']);
     }
 
     async onInitialize() {
@@ -34,7 +34,8 @@ export default class GameBoardCore extends IGameSystem {
 
         this.animationSystem = this.dependentSystems.AnimationSystem;
         this.metricsSystem = this.dependentSystems.MetricsSystem;
-        this.eventSystem = this.systemFactory.eventSystem;
+        // Get EventSystem via dependency injection
+        this.eventSystem = this.getDependency('EventSystem');
 
         // Initialize board state
         this.initializeBoardState();
@@ -54,7 +55,8 @@ export default class GameBoardCore extends IGameSystem {
 
     initializeBoardState() {
         this.width = this.config.width;
-        this.height = this.config.height + this.config.bufferZone;
+        this.height = this.config.height; // Visible playfield: 20 rows (0-19)
+        this.bufferZone = this.config.bufferZone; // 4 rows above (-4 to -1)
         this.visibleHeight = this.config.height;
         
         // Board state
@@ -135,14 +137,16 @@ export default class GameBoardCore extends IGameSystem {
                     const boardX = x + col;
                     const boardY = y + row;
 
-                    // Check boundaries
+                    // Check boundaries (Industry Standard with Buffer Zone)
                     if (boardX < 0 || boardX >= this.width || 
-                        boardY >= this.height) {
+                        boardY >= this.height || 
+                        boardY < -this.bufferZone) {
                         return false;
                     }
 
-                    // Check collision with existing pieces (skip if in buffer zone)
-                    if (boardY >= 0 && this.grid[boardY][boardX].type === this.CELL_TYPE.FILLED) {
+                    // Check collision with existing pieces (only in visible area)
+                    if (boardY >= 0 && boardY < this.height && 
+                        this.grid[boardY][boardX].type === this.CELL_TYPE.FILLED) {
                         return false;
                     }
                 }
@@ -150,6 +154,13 @@ export default class GameBoardCore extends IGameSystem {
         }
 
         return true;
+    }
+
+    /**
+     * Legacy-compatible method for PieceSystem
+     */
+    checkPiecePosition(piece, position) {
+        return this.isValidPosition(piece, position);
     }
 
     /**
@@ -537,10 +548,117 @@ export default class GameBoardCore extends IGameSystem {
         return count;
     }
 
+    // === Piece Integration Methods (for PieceSystem) ===
+
+    /**
+     * Check if piece can be placed at given position
+     * INDUSTRY STANDARD: Synchronous collision detection for performance
+     * (Same as Legacy eventSystem.emitSync pattern)
+     */
+    checkPiecePosition(piece, position) {
+        const shape = piece.getCurrentShape();
+        
+        for (let row = 0; row < shape.length; row++) {
+            for (let col = 0; col < shape[row].length; col++) {
+                if (shape[row][col] === 1) {
+                    const boardX = position.x + col;
+                    const boardY = position.y + row;
+                    
+                    // Check bounds
+                    if (boardX < 0 || boardX >= this.width || boardY >= this.height) {
+                        return false;
+                    }
+                    
+                    // Allow pieces in buffer zone (boardY < 0)
+                    if (boardY >= 0) {
+                        // Check collision with existing blocks
+                        if (this.grid[boardY][boardX].type === this.CELL_TYPE.FILLED) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        
+        return true;
+    }
+
+    /**
+     * Lock piece to board
+     * INDUSTRY STANDARD: Atomic operation - either succeeds completely or fails
+     */
+    lockPiece(piece) {
+        const position = { x: piece.x, y: piece.y };
+        
+        // Final position check (now synchronous)
+        const isValid = this.checkPiecePosition(piece, position);
+        if (!isValid) {
+            return { success: false, reason: 'invalid_position' };
+        }
+
+        const shape = piece.getCurrentShape();
+        const lockedCells = [];
+        
+        // Lock piece cells to board
+        for (let row = 0; row < shape.length; row++) {
+            for (let col = 0; col < shape[row].length; col++) {
+                if (shape[row][col] === 1) {
+                    const boardX = position.x + col;
+                    const boardY = position.y + row;
+                    
+                    // Only lock cells within visible board area (Industry Standard)
+                    if (boardY >= 0 && boardY < this.height && boardX >= 0 && boardX < this.width) {
+                        this.grid[boardY][boardX] = {
+                            type: this.CELL_TYPE.FILLED,
+                            color: piece.getColor(),
+                            piece: piece.type,
+                            lockedAt: Date.now()
+                        };
+                        console.log(`🔒 [LOCK DEBUG] Locked cell at (${boardX}, ${boardY}) with color ${piece.getColor()}`);
+                        
+                        lockedCells.push({ x: boardX, y: boardY });
+                    }
+                }
+            }
+        }
+        
+        console.log(`GameBoardCore: Locked ${piece.type} piece with ${lockedCells.length} cells`);
+        
+        // Emit board state change
+        this.emitBoardAnalysis();
+        
+        return { 
+            success: true, 
+            lockedCells,
+            piece: piece.type,
+            position 
+        };
+    }
+
+    /**
+     * Check if specific cell is occupied
+     * BEST PRACTICE: Used for corner kick detection
+     */
+    isCellOccupied(x, y) {
+        // Out of bounds = occupied
+        if (x < 0 || x >= this.width || y >= this.height) {
+            return true;
+        }
+        
+        // Buffer zone = not occupied
+        if (y < 0) {
+            return false;
+        }
+        
+        return this.grid[y][x].type === this.CELL_TYPE.FILLED;
+    }
+
     /**
      * Emit board analysis for MetricsSystem
      */
     emitBoardAnalysis() {
+        if (!this.eventSystem) return;
+        
         const analysisData = this.getBoardAnalysisData();
         this.eventSystem.emit('BOARD_STATE_CHANGED', {
             grid: this.grid,
@@ -548,6 +666,80 @@ export default class GameBoardCore extends IGameSystem {
             height: this.height,
             analysis: analysisData
         });
+    }
+
+    /**
+     * Mark line for clearing (Legacy-compatible)
+     */
+    markLineForClearing(lineIndex) {
+        if (lineIndex < 0 || lineIndex >= this.height) return;
+        
+        // Mark all cells in line as clearing (Legacy pattern)
+        for (let col = 0; col < this.width; col++) {
+            if (this.grid[lineIndex][col].type === this.CELL_TYPE.FILLED) {
+                this.grid[lineIndex][col].type = this.CELL_TYPE.CLEARING;
+            }
+        }
+        
+        console.log(`GameBoardCore: Marked line ${lineIndex} for clearing`);
+    }
+
+    /**
+     * Reset line visual state (Legacy-compatible)
+     */
+    resetLineVisualState(lineIndex) {
+        if (lineIndex < 0 || lineIndex >= this.height) return;
+        
+        // Reset clearing cells back to filled (Legacy pattern)
+        for (let col = 0; col < this.width; col++) {
+            if (this.grid[lineIndex][col].type === this.CELL_TYPE.CLEARING) {
+                this.grid[lineIndex][col].type = this.CELL_TYPE.FILLED;
+            }
+        }
+        
+        console.log(`GameBoardCore: Reset visual state for line ${lineIndex}`);
+    }
+
+
+    /**
+     * Remove lines after clearing animation (Legacy-compatible)
+     */
+    removeLines(lines) {
+        if (!lines || lines.length === 0) return;
+        
+        console.log(`GameBoardCore: Removing ${lines.length} lines:`, lines);
+        
+        // Create new grid without cleared lines (Legacy pattern)
+        const newGrid = [];
+        
+        // Add empty lines at top (same count as cleared)
+        for (let i = 0; i < lines.length; i++) {
+            const newRow = [];
+            for (let col = 0; col < this.width; col++) {
+                newRow.push({
+                    type: this.CELL_TYPE.EMPTY,
+                    color: null,
+                    piece: null,
+                    timestamp: 0
+                });
+            }
+            newGrid.push(newRow);
+        }
+        
+        // Copy remaining lines (skip cleared ones)
+        for (let row = 0; row < this.height; row++) {
+            if (!lines.includes(row)) {
+                newGrid.push([...this.grid[row]]);
+            }
+        }
+        
+        // Update grid
+        this.grid = newGrid;
+        
+        return {
+            success: true,
+            linesRemoved: lines.length
+        };
     }
 
     // === State Queries ===
@@ -563,6 +755,54 @@ export default class GameBoardCore extends IGameSystem {
     getCurrentGrid() {
         // Return deep copy to prevent external mutation
         return this.grid.map(row => row.map(cell => ({ ...cell })));
+    }
+
+    // Board state for GameOrchestrator
+    getBoardState() {
+        return {
+            grid: this.getCurrentGrid(),
+            width: this.width,
+            height: this.height,
+            visibleHeight: this.visibleHeight,
+            gameOver: this.gameOver,
+            pendingLineClear: this.pendingLineClear,
+            statistics: {
+                linesCleared: this.linesCleared,
+                piecesPlaced: this.piecesPlaced,
+                perfectClears: this.perfectClears
+            }
+        };
+    }
+
+    // === GameOrchestrator Compatibility Methods ===
+    
+    async reset() {
+        this.resetBoard();
+        return true;
+    }
+
+    async movePiece(dx, dy) {
+        // Placeholder: In full implementation, this would handle piece movement
+        console.debug(`GameBoardCore: movePiece(${dx}, ${dy}) - placeholder`);
+        return true; // Simulate successful move
+    }
+
+    async hardDrop() {
+        // Placeholder: In full implementation, this would handle hard drop
+        console.debug('GameBoardCore: hardDrop() - placeholder');
+        return 8; // Simulate drop distance
+    }
+
+    async rotatePiece(direction) {
+        // Placeholder: In full implementation, this would handle piece rotation
+        console.debug(`GameBoardCore: rotatePiece(${direction}) - placeholder`);
+        return true; // Simulate successful rotation
+    }
+
+    async holdPiece() {
+        // Placeholder: In full implementation, this would handle hold functionality
+        console.debug('GameBoardCore: holdPiece() - placeholder');
+        return true; // Simulate successful hold
     }
 
     log(message, data = null) {

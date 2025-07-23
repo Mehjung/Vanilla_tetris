@@ -290,11 +290,55 @@ class StorageSystem extends IGameSystem {
             const data = await this.storageBackend.getItem(key);
             
             if (!data) {
-                return this.getDefaultSettings();
+                const defaultSettings = this.getDefaultSettings();
+                console.log('StorageSystem: No saved settings found, using defaults');
+                return defaultSettings;
             }
 
-            const parsedData = JSON.parse(data);
-            this.validateData('settings', parsedData);
+            let parsedData;
+            try {
+                parsedData = JSON.parse(data);
+            } catch (parseError) {
+                console.warn('StorageSystem: Failed to parse saved settings, using defaults:', parseError);
+                return this.getDefaultSettings();
+            }
+            
+            // BEST PRACTICE: Robust validation with graceful fallback
+            if (parsedData && typeof parsedData === 'object') {
+                // Check if it's the new format (with version and data)
+                if ('data' in parsedData && 'version' in parsedData) {
+                    try {
+                        this.validateData('settings', parsedData);
+                    } catch (validationError) {
+                        console.warn('StorageSystem: Settings validation failed, using defaults:', validationError);
+                        return this.getDefaultSettings();
+                    }
+                } else if ('data' in parsedData) {
+                    // Legacy format without version - accept it
+                    console.log('StorageSystem: Loading legacy settings format');
+                    try {
+                        this.validateData('settings', parsedData);
+                    } catch (validationError) {
+                        console.warn('StorageSystem: Legacy settings validation failed, using defaults:', validationError);
+                        return this.getDefaultSettings();
+                    }
+                } else {
+                    // Very old format or corrupted data - try direct validation
+                    console.log('StorageSystem: Attempting to migrate old settings format');
+                    try {
+                        // Wrap in expected format and validate
+                        const wrappedData = { data: parsedData, version: 1, timestamp: Date.now() };
+                        this.validateData('settings', wrappedData);
+                        parsedData = wrappedData;
+                    } catch (migrationError) {
+                        console.warn('StorageSystem: Settings migration failed, using defaults:', migrationError);
+                        return this.getDefaultSettings();
+                    }
+                }
+            } else {
+                console.warn('StorageSystem: Invalid saved settings format, using defaults');
+                return this.getDefaultSettings();
+            }
             
             this.updateCache('settings', parsedData);
             this.log('Settings loaded successfully');
@@ -303,7 +347,9 @@ class StorageSystem extends IGameSystem {
             
         } catch (error) {
             console.error('StorageSystem: Failed to load settings:', error);
-            return this.getDefaultSettings();
+            const defaultSettings = this.getDefaultSettings();
+            console.log('StorageSystem: Using default settings due to error');
+            return defaultSettings;
         }
     }
 

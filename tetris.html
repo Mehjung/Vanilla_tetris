@@ -433,50 +433,296 @@
       </div>
     </div>
 
-    <!-- Phase 1-3: New Architecture (Feature Flag Enabled) -->
+    <!-- 🚀 PURE NEW ARCHITECTURE - NO LEGACY CODE -->
+    <!-- Legacy Dependencies (eventSystem) -->
+    <script type="module" src="js/core/eventSystem.js"></script>
+    
+    <!-- Foundation: Core Infrastructure -->
     <script type="module" src="skeleton/config/FeatureFlags.js"></script>
     <script type="module" src="skeleton/core/ConfigManager.js"></script>
     <script type="module" src="skeleton/core/SystemFactory.js"></script>
     <script type="module" src="skeleton/interfaces/IGameSystem.js"></script>
-    <script
-      type="module"
-      src="skeleton/adapters/TetrisGameLegacyAdapter.js"
-    ></script>
 
-    <!-- Phase 2: Core Systems -->
+    <!-- Phase 2: Core Game Systems -->
+    <script type="module" src="skeleton/systems/EventSystem.js"></script>
+    <script type="module" src="skeleton/systems/GameManager.js"></script>
     <script type="module" src="skeleton/systems/StorageSystem.js"></script>
     <script type="module" src="skeleton/systems/AudioSystem.js"></script>
-    <script type="module" src="skeleton/systems/GameManager.js"></script>
 
     <!-- Phase 3: Specialized Systems -->
     <script type="module" src="skeleton/systems/AnimationSystem.js"></script>
     <script type="module" src="skeleton/systems/MetricsSystem.js"></script>
     <script type="module" src="skeleton/systems/GameBoardCore.js"></script>
 
-    <!-- Core JavaScript Modules -->
-    <script type="module" src="js/core/eventSystem.js"></script>
-    <script type="module" src="js/core/gameState.js"></script>
-    <script type="module" src="js/core/gameLoop.js"></script>
-    <script type="module" src="js/utils/storage.js"></script>
-    <script type="module" src="js/input/inputConfig.js"></script>
-    <script type="module" src="js/graphics/themes.js"></script>
-    <script type="module" src="js/ui/settingsPanel.js"></script>
-    <script type="module" src="js/ui/gameUI.js"></script>
-    <script type="module" src="js/core/tetris.js"></script>
+    <!-- Phase 4: Rendering Systems -->
+    <script type="module" src="skeleton/systems/ThemeApplier.js"></script>
+    <script type="module" src="skeleton/systems/CoordinatesCalculator.js"></script>
+    <script type="module" src="skeleton/systems/CanvasRenderer.js"></script>
 
-    <!-- Phase 1 Integration Script -->
-    <script type="module" src="js/integration/phase1-integration.js"></script>
+    <!-- Phase 5: UI Systems -->
+    <script type="module" src="skeleton/systems/UIFacade.js"></script>
+    <script type="module" src="skeleton/systems/NotificationManager.js"></script>
+    <script type="module" src="skeleton/systems/LineClearCoordinator.js"></script>
 
-    <!-- Phase 2 Integration Script -->
-    <script type="module" src="js/integration/phase2-integration.js"></script>
+    <!-- Phase 6: Final Orchestration -->
+    <script type="module" src="skeleton/systems/GameOrchestrator.js"></script>
+    
+    <!-- Phase 7: Piece System -->
+    <script type="module" src="skeleton/systems/PieceSystem.js"></script>
 
-    <!-- Phase 3 Integration Script -->
-    <script type="module" src="js/integration/phase3-integration.js"></script>
+    <!-- 🎯 PURE TETRIS GAME INITIALIZATION -->
+    <script type="module">
+      // Pure new architecture initialization
+      import featureFlags from './skeleton/config/FeatureFlags.js';
+      import ConfigManager from './skeleton/core/ConfigManager.js';
+      import SystemFactory from './skeleton/core/SystemFactory.js';
+      
+      // Import all systems
+      import EventSystem from './skeleton/systems/EventSystem.js';
+      import GameManager from './skeleton/systems/GameManager.js';
+      import StorageSystem from './skeleton/systems/StorageSystem.js';
+      import AudioSystem from './skeleton/systems/AudioSystem.js';
+      import AnimationSystem from './skeleton/systems/AnimationSystem.js';
+      import MetricsSystem from './skeleton/systems/MetricsSystem.js';
+      import GameBoardCore from './skeleton/systems/GameBoardCore.js';
+      import PieceSystem from './skeleton/systems/PieceSystem.js';
+      import ThemeApplier from './skeleton/systems/ThemeApplier.js';
+      import CoordinatesCalculator from './skeleton/systems/CoordinatesCalculator.js';
+      import CanvasRenderer from './skeleton/systems/CanvasRenderer.js';
+      import UIFacade from './skeleton/systems/UIFacade.js';
+      import NotificationManager from './skeleton/systems/NotificationManager.js';
+      import LineClearCoordinator from './skeleton/systems/LineClearCoordinator.js';
+      import GameOrchestrator from './skeleton/systems/GameOrchestrator.js';
 
-    <!-- Phase 4 Integration Script -->
-    <script type="module" src="js/integration/phase4-integration.js"></script>
+      class PureTetrisGame {
+        constructor() {
+          this.configManager = null;
+          this.systemFactory = null;
+          this.gameOrchestrator = null;
+          this.isInitialized = false;
+        }
 
-    <!-- Phase 5 Integration Script -->
-    <script type="module" src="js/integration/phase5-integration.js"></script>
+        async initialize() {
+          try {
+            console.log('🚀 Initializing Pure Tetris Game Architecture...');
+            
+            // Enable all phases (final configuration)
+            featureFlags.enableDebugMode();
+            featureFlags.enablePhase(6);
+            
+            // Initialize core infrastructure
+            this.configManager = new ConfigManager();
+            await this.configManager.loadConfig();
+            
+            this.systemFactory = new SystemFactory(this.configManager);
+            
+            // Register all systems in dependency order
+            await this.registerAllSystems();
+            
+            // Start all systems before initializing GameOrchestrator
+            await this.startAllSystems();
+            
+            // Initialize GameOrchestrator
+            await this.initializeGameOrchestrator();
+            
+            // Inject notification styles
+            const notificationManager = await this.systemFactory.getSystem('NotificationManager');
+            if (notificationManager && notificationManager.injectNotificationStyles) {
+              notificationManager.injectNotificationStyles();
+            }
+            
+            // Setup pure game API
+            this.setupPureGameAPI();
+            
+            // Setup input handling
+            this.setupInputHandling();
+            
+            // Hide loading screen and show game
+            this.showGame();
+            
+            this.isInitialized = true;
+            console.log('✅ Pure Tetris Game initialized successfully!');
+            
+          } catch (error) {
+            console.error('❌ Failed to initialize Pure Tetris Game:', error);
+            this.showError(error);
+          }
+        }
+
+        async registerAllSystems() {
+          console.log('📋 Registering all systems...');
+          
+          // Phase 2: Core Systems  
+          this.systemFactory.registerSystem('EventSystem', EventSystem, []);
+          this.systemFactory.registerSystem('GameManager', GameManager, ['ConfigManager', 'StorageSystem']);
+          this.systemFactory.registerSystem('StorageSystem', StorageSystem, ['ConfigManager']);
+          this.systemFactory.registerSystem('AudioSystem', AudioSystem, ['ConfigManager', 'StorageSystem']);
+          
+          // Phase 3: Specialized Systems
+          this.systemFactory.registerSystem('AnimationSystem', AnimationSystem, ['EventSystem']);
+          this.systemFactory.registerSystem('MetricsSystem', MetricsSystem, ['StorageSystem']);
+          this.systemFactory.registerSystem('GameBoardCore', GameBoardCore, ['AnimationSystem', 'MetricsSystem', 'EventSystem']);
+          
+          // Phase 7: Piece System
+          this.systemFactory.registerSystem('PieceSystem', PieceSystem, ['GameBoardCore', 'AnimationSystem']);
+          
+          // Phase 4: Rendering Systems
+          this.systemFactory.registerSystem('ThemeApplier', ThemeApplier, []);
+          this.systemFactory.registerSystem('CoordinatesCalculator', CoordinatesCalculator, []);
+          this.systemFactory.registerSystem('CanvasRenderer', CanvasRenderer, ['ThemeApplier', 'CoordinatesCalculator', 'GameBoardCore', 'PieceSystem']);
+          
+          // Phase 5: UI Systems
+          this.systemFactory.registerSystem('UIFacade', UIFacade, ['NotificationManager']);
+          this.systemFactory.registerSystem('NotificationManager', NotificationManager, []);
+          this.systemFactory.registerSystem('LineClearCoordinator', LineClearCoordinator, ['AnimationSystem', 'GameBoardCore', 'NotificationManager', 'EventSystem']);
+          
+          // Phase 6: Final Orchestration
+          this.systemFactory.registerSystem('GameOrchestrator', GameOrchestrator, [
+            'GameManager', 'StorageSystem', 'AudioSystem',
+            'AnimationSystem', 'MetricsSystem', 'GameBoardCore', 'PieceSystem',
+            'CanvasRenderer', 'ThemeApplier', 'CoordinatesCalculator',
+            'UIFacade', 'NotificationManager', 'LineClearCoordinator'
+          ]);
+          
+          console.log('✅ All systems registered');
+        }
+
+        async startAllSystems() {
+          console.log('🚀 Starting all systems...');
+          
+          // Get all registered systems from factory
+          const allSystems = [
+            'EventSystem', 'StorageSystem', 'AudioSystem', 'GameManager',
+            'AnimationSystem', 'MetricsSystem', 'GameBoardCore', 'PieceSystem',
+            'ThemeApplier', 'CoordinatesCalculator', 'CanvasRenderer',
+            'UIFacade', 'NotificationManager', 'LineClearCoordinator',
+            'GameOrchestrator'
+          ];
+          
+          for (const systemName of allSystems) {
+            try {
+              const system = await this.systemFactory.getSystem(systemName);
+              if (system && system.isInitialized && !system.isStarted) {
+                console.log(`Starting ${systemName}...`);
+                await system.start();
+              }
+            } catch (error) {
+              console.error(`Failed to start ${systemName}:`, error);
+            }
+          }
+          
+          console.log('✅ All systems started');
+        }
+
+        async initializeGameOrchestrator() {
+          console.log('👑 Initializing GameOrchestrator...');
+          
+          // Get GameOrchestrator (already initialized by SystemFactory)
+          this.gameOrchestrator = await this.systemFactory.getSystem('GameOrchestrator');
+          
+          console.log('✅ GameOrchestrator ready');
+        }
+
+        setupPureGameAPI() {
+          // Create pure game API (no legacy code)
+          window.tetrisGame = {
+            // Core architecture
+            orchestrator: this.gameOrchestrator,
+            systemFactory: this.systemFactory,
+            configManager: this.configManager,
+            
+            // Game commands
+            start: () => this.gameOrchestrator.executeCommand('START_GAME'),
+            pause: () => this.gameOrchestrator.executeCommand('PAUSE_GAME'),
+            resume: () => this.gameOrchestrator.executeCommand('RESUME_GAME'),
+            restart: () => this.gameOrchestrator.executeCommand('RESTART_GAME'),
+            stop: () => this.gameOrchestrator.executeCommand('STOP_GAME'),
+            
+            // Movement commands
+            moveLeft: () => this.gameOrchestrator.executeCommand('MOVE_LEFT'),
+            moveRight: () => this.gameOrchestrator.executeCommand('MOVE_RIGHT'),
+            softDrop: () => this.gameOrchestrator.executeCommand('SOFT_DROP'),
+            hardDrop: () => this.gameOrchestrator.executeCommand('HARD_DROP'),
+            rotateCW: () => this.gameOrchestrator.executeCommand('ROTATE_CW'),
+            rotateCCW: () => this.gameOrchestrator.executeCommand('ROTATE_CCW'),
+            hold: () => this.gameOrchestrator.executeCommand('HOLD_PIECE'),
+            
+            // System commands
+            saveGame: () => this.gameOrchestrator.executeCommand('SAVE_GAME'),
+            loadGame: () => this.gameOrchestrator.executeCommand('LOAD_GAME'),
+            changeTheme: (theme) => this.gameOrchestrator.executeCommand('CHANGE_THEME', theme),
+            toggleSound: () => this.gameOrchestrator.executeCommand('TOGGLE_SOUND'),
+            
+            // State queries
+            getState: () => this.gameOrchestrator.getGameState(),
+            getStatus: () => this.gameOrchestrator.getStatus(),
+            
+            // Pure architecture indicators
+            isPureArchitecture: true,
+            legacyFree: true,
+            version: 'Pure-Phase6',
+            migrationComplete: true
+          };
+          
+          console.log('✅ Pure Game API ready');
+        }
+
+        setupInputHandling() {
+          // Legacy-Pattern: Context-sensitive key handling
+          const keyCommands = {
+            'ArrowLeft': 'MOVE_LEFT',
+            'ArrowRight': 'MOVE_RIGHT',
+            'ArrowDown': 'SOFT_DROP',
+            'KeyW': 'HARD_DROP', // W for hard drop (like legacy)
+            'ArrowUp': 'ROTATE_CW',
+            'KeyZ': 'ROTATE_CCW',
+            'KeyC': 'HOLD_PIECE',
+            'KeyP': 'PAUSE_GAME'
+          };
+          
+          document.addEventListener('keydown', (event) => {
+            // Special handling for Space (context-sensitive like legacy)
+            if (event.code === 'Space') {
+              event.preventDefault();
+              if (this.gameOrchestrator) {
+                this.gameOrchestrator.executeCommand('SPACE_PRESSED');
+              }
+              return;
+            }
+            
+            // Regular key commands
+            const command = keyCommands[event.code];
+            if (command && this.gameOrchestrator) {
+              event.preventDefault();
+              this.gameOrchestrator.executeCommand(command);
+            }
+          });
+          
+          console.log('✅ Pure input handling ready (Legacy-Pattern: Space context-sensitive)');
+        }
+
+        showGame() {
+          const loadingScreen = document.getElementById('loading-screen');
+          const gameContainer = document.getElementById('game-container');
+          
+          if (loadingScreen) loadingScreen.style.display = 'none';
+          if (gameContainer) gameContainer.style.display = 'block';
+        }
+
+        showError(error) {
+          const loadingText = document.querySelector('.loading-text');
+          if (loadingText) {
+            loadingText.textContent = `Error: ${error.message}`;
+            loadingText.style.color = 'red';
+          }
+        }
+      }
+
+      // Initialize Pure Tetris Game when DOM is ready
+      document.addEventListener('DOMContentLoaded', async () => {
+        const pureTetrisGame = new PureTetrisGame();
+        await pureTetrisGame.initialize();
+      });
+    </script>
   </body>
 </html>

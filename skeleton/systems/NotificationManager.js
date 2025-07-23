@@ -281,6 +281,36 @@ export default class NotificationManager extends IGameSystem {
         return this.show(type, 'System', message, 3000);
     }
 
+    /**
+     * Shows welcome message for game start
+     */
+    showWelcomeMessage() {
+        // Show welcome notification
+        const welcomeId = this.show('info', 'Welcome to Tetris Deluxe!', 'Press SPACE to start playing', 0, {
+            customIcon: '🎮',
+            special: 'welcome',
+            persistent: true // Don't auto-remove
+        });
+        
+        console.log('NotificationManager: Welcome message displayed');
+        return welcomeId;
+    }
+
+    /**
+     * Hides welcome message when game starts
+     */
+    hideWelcomeMessage() {
+        // Find and remove welcome notification
+        const welcomeNotification = this.notifications.find(n => 
+            n.options && n.options.special === 'welcome'
+        );
+        
+        if (welcomeNotification) {
+            this.remove(welcomeNotification.id);
+            console.log('NotificationManager: Welcome message hidden');
+        }
+    }
+
     // === Private Helper Methods ===
 
     createNotificationContainer() {

@@ -134,7 +134,11 @@ class ConfigManager {
             // Phase 5: UI Systems  
             'UIFacade': 'rendering',
             'NotificationManager': 'rendering',
-            'LineClearCoordinator': 'animation'
+            'LineClearCoordinator': 'animation',
+            // Phase 6: Final Orchestration
+            'GameOrchestrator': 'game',
+            // Phase 7: Piece System
+            'PieceSystem': 'game'
         };
 
         const configKey = systemConfigMap[systemName] || systemName.toLowerCase();

@@ -16,7 +16,9 @@ class SystemFactory {
         this.systemStates = new Map();      // name -> { status, initialized, started }
         this.dependencyGraph = new Map();   // name -> [dependents]
         this.isShuttingDown = false;
+        
     }
+    
 
     /**
      * Registriert ein System im Container
@@ -59,6 +61,7 @@ class SystemFactory {
         if (this.isShuttingDown) {
             throw new Error('SystemFactory is shutting down, cannot create systems');
         }
+
 
         // Return existing instance if available
         if (this.systemInstances.has(name)) {
@@ -113,6 +116,13 @@ class SystemFactory {
                     resolvedDependencies[depName] = this.configManager;
                 } else {
                     resolvedDependencies[depName] = await this.getSystem(depName);
+                }
+            }
+            
+            // Check if all dependencies are present
+            for (const depName of systemInfo.dependencies) {
+                if (!resolvedDependencies[depName]) {
+                    throw new Error(`Required dependency '${depName}' not provided to ${name}`);
                 }
             }
 

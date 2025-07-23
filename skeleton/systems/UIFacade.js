@@ -77,7 +77,7 @@ export default class UIFacade extends IGameSystem {
      */
     updateGameStats(gameData) {
         if (!this.isReady()) {
-            console.warn('UIFacade: Not ready, skipping stats update');
+            console.debug('UIFacade: Not ready, skipping stats update');
             return;
         }
 
@@ -231,11 +231,11 @@ export default class UIFacade extends IGameSystem {
             score: document.getElementById('score'),
             level: document.getElementById('level'),  
             lines: document.getElementById('lines'),
-            gameState: document.getElementById('game-state'),
-            nextPiece: document.getElementById('next-piece'),
-            holdPiece: document.getElementById('hold-piece'),
+            gameState: document.getElementById('game-container'), // Game container instead of game-state
+            nextPiece: document.getElementById('next-1'), // First next piece canvas
+            holdPiece: document.getElementById('hold-canvas'), // Hold canvas
             settingsPanel: document.getElementById('settings-panel'),
-            gameBoard: document.getElementById('game-board')
+            gameBoard: document.getElementById('game-canvas') // Main game canvas
         };
 
         // Log missing elements for debugging

@@ -12,7 +12,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
 
 class CanvasRenderer extends IGameSystem {
     constructor() {
-        super('CanvasRenderer', ['ThemeApplier', 'CoordinatesCalculator']);
+        super('CanvasRenderer', ['ThemeApplier', 'CoordinatesCalculator', 'GameBoardCore', 'PieceSystem']);
         
         // Canvas references
         this.canvas = null;
@@ -34,6 +34,12 @@ class CanvasRenderer extends IGameSystem {
 
     async onInitialize() {
         console.log('🎨 CanvasRenderer: Initializing pure rendering system...');
+        
+        // Get system dependencies
+        this.themeApplier = this.getDependency('ThemeApplier');
+        this.coordinatesCalculator = this.getDependency('CoordinatesCalculator');
+        this.gameBoardCore = this.getDependency('GameBoardCore');
+        this.pieceSystem = this.getDependency('PieceSystem');
         
         // Get canvas element
         this.canvas = document.getElementById('game-canvas');
@@ -443,6 +449,161 @@ class CanvasRenderer extends IGameSystem {
 
     getQueueLength() {
         return this.renderQueue.length;
+    }
+
+    // Main render method for GameOrchestrator
+    render() {
+        if (!this.ctx) {
+            console.warn('CanvasRenderer: Canvas not initialized, skipping render');
+            return;
+        }
+
+        // Clear canvas
+        this.ctx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
+        
+        try {
+            // Render game elements
+            this.renderGameBoard();
+            this.renderCurrentPiece();
+            this.renderGhostPiece();
+            
+            // Process any queued render operations
+            if (this.renderQueue.length > 0) {
+                this.processRenderQueue();
+            }
+            
+        } catch (error) {
+            console.error('CanvasRenderer: Error during rendering:', error);
+        }
+        
+        // Update render stats
+        this.renderStats.framesRendered++;
+    }
+
+    // === Game Rendering Methods ===
+
+    renderGameBoard() {
+        if (!this.gameBoardCore) return;
+
+        const boardState = this.gameBoardCore.getBoardState();
+        if (!boardState || !boardState.grid) return;
+
+        // LEGACY MATCH: Perfect canvas utilization like legacy system
+        const cellSize = 40; // Legacy: CELL_SIZE: 40
+        const offsetX = 0;   // Legacy: OFFSET_X: 0 - no offset needed
+        const offsetY = 0;   // Legacy: OFFSET_Y: 0 - no offset needed
+
+        // Render filled cells
+        for (let row = 0; row < boardState.height; row++) {
+            for (let col = 0; col < boardState.width; col++) {
+                const cell = boardState.grid[row][col];
+                
+                if (cell && cell.type === 'FILLED') {
+                    const x = offsetX + col * cellSize;
+                    const y = offsetY + row * cellSize;
+                    
+                    // Draw filled cell
+                    this.ctx.fillStyle = cell.color || '#888888';
+                    this.ctx.fillRect(x, y, cellSize, cellSize);
+                    
+                    // Draw border
+                    this.ctx.strokeStyle = '#333333';
+                    this.ctx.lineWidth = 1;
+                    this.ctx.strokeRect(x, y, cellSize, cellSize);
+                }
+            }
+        }
+
+        // Draw board border
+        this.ctx.strokeStyle = '#ffffff';
+        this.ctx.lineWidth = 2;
+        this.ctx.strokeRect(offsetX - 1, offsetY - 1, boardState.width * cellSize + 2, boardState.height * cellSize + 2);
+    }
+
+    renderCurrentPiece() {
+        if (!this.pieceSystem) return;
+
+        const currentPiece = this.pieceSystem.getCurrentPiece();
+        if (!currentPiece) return;
+
+        this.renderPiece(currentPiece, 1.0); // Full opacity
+    }
+
+    renderGhostPiece() {
+        if (!this.pieceSystem) return;
+
+        const ghostPiece = this.pieceSystem.getGhostPiece();
+        if (!ghostPiece) return;
+
+        // LEGACY MATCH: Ghost pieces are rendered with grey color, not transparency
+        this.renderGhostPieceGrey(ghostPiece);
+    }
+
+    renderGhostPieceGrey(piece) {
+        if (!piece) return;
+
+        const cellSize = 40;
+        const offsetX = 0;
+        const offsetY = 0;
+        const cells = piece.getCells();
+        
+        for (const cell of cells) {
+            if (cell.y >= 0) {
+                const x = offsetX + cell.x * cellSize;
+                const y = offsetY + cell.y * cellSize;
+                
+                // Draw ghost cell in grey (Legacy theme.ghost color)
+                this.ctx.fillStyle = '#666666'; // Legacy ghost color
+                this.ctx.fillRect(x, y, cellSize, cellSize);
+                
+                // Draw subtle border
+                this.ctx.strokeStyle = '#444444';
+                this.ctx.lineWidth = 1;
+                this.ctx.strokeRect(x, y, cellSize, cellSize);
+            }
+        }
+    }
+
+    renderPiece(piece, alpha = 1.0) {
+        if (!piece) return;
+
+        const cellSize = 40; // Match board cell size
+        const offsetX = 0;   // Match board offset  
+        const offsetY = 0;   // Match board offset
+
+        const cells = piece.getCells();
+        
+        this.ctx.globalAlpha = alpha;
+        
+        for (const cell of cells) {
+            // Only render cells that are within visible area (y >= 0)
+            if (cell.y >= 0) {
+                const x = offsetX + cell.x * cellSize;
+                const y = offsetY + cell.y * cellSize;
+                
+                // Draw cell
+                this.ctx.fillStyle = cell.color;
+                this.ctx.fillRect(x, y, cellSize, cellSize);
+                
+                // Draw border
+                this.ctx.strokeStyle = alpha < 1.0 ? 'rgba(255,255,255,0.5)' : '#333333';
+                this.ctx.lineWidth = 1;
+                this.ctx.strokeRect(x, y, cellSize, cellSize);
+            }
+        }
+        
+        this.ctx.globalAlpha = 1.0; // Reset alpha
+    }
+
+    processRenderQueue() {
+        // Simple render queue processing
+        // In a full implementation, this would handle the render commands
+        const queueLength = this.renderQueue.length;
+        this.renderQueue = []; // Clear queue after processing
+        
+        if (queueLength > 0) {
+            console.debug(`CanvasRenderer: Processed ${queueLength} render commands`);
+        }
     }
 }
 

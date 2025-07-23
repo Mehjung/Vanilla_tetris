@@ -52,9 +52,9 @@ class FeatureFlags {
         this.flags.set('USE_NEW_NOTIFICATION_MANAGER', true);
         this.flags.set('USE_NEW_LINE_CLEAR_COORDINATOR', true);
 
-        // Phase 6: Orchestration
-        this.flags.set('PHASE_6_ACTIVE', false);
-        this.flags.set('USE_NEW_GAME_ORCHESTRATOR', false);
+        // Phase 6: Orchestration ✅ ACTIVATED (Final Migration)
+        this.flags.set('PHASE_6_ACTIVE', true);
+        this.flags.set('USE_NEW_GAME_ORCHESTRATOR', true);
 
         // Debug/Development Flags
         this.flags.set('DEBUG_MIGRATION', false);

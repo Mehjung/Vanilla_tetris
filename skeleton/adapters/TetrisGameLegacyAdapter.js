@@ -100,6 +100,11 @@ class TetrisGameLegacyAdapter {
                 await this.registerPhase5Systems();
             }
 
+            // Register Phase 6 systems if Phase 6 is active
+            if (featureFlags.isEnabled('PHASE_6_ACTIVE')) {
+                await this.registerPhase6Systems();
+            }
+
             this.log('New systems initialized');
             
         } catch (error) {
@@ -203,6 +208,26 @@ class TetrisGameLegacyAdapter {
             
         } catch (error) {
             console.error('❌ Failed to register Phase 5 systems:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Register Phase 6 Systems: Final Orchestration
+     */
+    async registerPhase6Systems() {
+        console.log('👑 Registering Phase 6 systems (FINAL)...');
+        
+        try {
+            // Register GameOrchestrator - The Final System
+            await this.systemFactory.registerSystem('GameOrchestrator', () =>
+                import('../systems/GameOrchestrator.js').then(module => module.default)
+            );
+            
+            console.log('🎉 Phase 6 GameOrchestrator registered successfully - FINAL MIGRATION READY!');
+            
+        } catch (error) {
+            console.error('❌ Failed to register Phase 6 systems:', error);
             throw error;
         }
     }

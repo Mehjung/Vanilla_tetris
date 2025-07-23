@@ -15,7 +15,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
  */
 export default class AnimationSystem extends IGameSystem {
     constructor() {
-        super('AnimationSystem', []);
+        super('AnimationSystem', ['EventSystem']);
     }
 
     async onInitialize() {
@@ -34,7 +34,8 @@ export default class AnimationSystem extends IGameSystem {
             timers: new Map()
         };
 
-        this.eventSystem = this.systemFactory.eventSystem;
+        // Get EventSystem via dependency injection
+        this.eventSystem = this.getDependency('EventSystem');
         this.setupEventListeners();
         
         this.log('AnimationSystem initialized');
