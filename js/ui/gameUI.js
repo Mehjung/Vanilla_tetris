@@ -40,8 +40,6 @@ class GameUI {
         eventSystem.on(GAME_EVENTS.PIECE_HOLD, () => {
             this.updateUI();
         });
-        
-        // REMOVED: TetrisGame now handles restart coordination directly
     }
 
     /**

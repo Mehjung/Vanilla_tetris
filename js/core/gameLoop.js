@@ -64,7 +64,7 @@ class GameLoop {
         this.gameTime = 0;
         this.frameCount = 0;
         
-        console.log('🎮 Game loop started at:', now);
+        // Game loop log removed
         this.loop();
     }
 
@@ -73,7 +73,7 @@ class GameLoop {
      */
     pause() {
         this.isPaused = true;
-        console.log('⏸️ Game loop paused - isPaused:', this.isPaused);
+        // Log removed
     }
 
     /**
@@ -87,7 +87,7 @@ class GameLoop {
         this.lastFrameTime = now;
         this.lastFPSTime = now; // Reset FPS timing after pause
         this.frameCount = 0; // Reset frame count
-        console.log('🔄 Game loop resumed - isPaused:', this.isPaused);
+        // Log removed
     }
 
     /**
@@ -102,7 +102,7 @@ class GameLoop {
             this.animationFrameId = null;
         }
         
-        console.log('Game loop stopped');
+        // Log removed
     }
 
     /**
@@ -261,10 +261,10 @@ class GameLoop {
             const measuredFPS = Math.round((this.frameCount * 1000) / (currentTime - this.lastFPSTime));
             if (measuredFPS > 90) {
                 this.detectedRefreshRate = 120;
-                console.log('🖥️ High refresh rate detected:', measuredFPS, 'FPS - adjusting for 120Hz');
+                // High refresh rate log removed
             } else {
                 this.detectedRefreshRate = 60;
-                console.log('🖥️ Standard refresh rate detected:', measuredFPS, 'FPS - using 60Hz');
+                // High refresh rate log removed
             }
             this.refreshRateDetected = true;
         }
@@ -275,7 +275,7 @@ class GameLoop {
             this.currentFPS = Math.round((this.frameCount * 1000) / timeDiff);
             // FPS logging reduced for performance - only log when low FPS or occasionally
             if (this.currentFPS < 30 || this.frameCount % 120 === 0) {
-                console.log('📊 FPS:', this.currentFPS, 'avg:', this.getAverageFPS());
+                // Log removed
             }
             this.fpsHistory.push(this.currentFPS);
             
@@ -386,16 +386,16 @@ class GameLoop {
      */
     debug() {
         const stats = this.getPerformanceStats();
-        console.log('Game Loop Debug:', stats);
+        // Log removed
         
-        console.log('Update Callbacks:');
+        // Log removed
         for (const [id, callback] of this.updateCallbacks) {
-            console.log(`  ${id}: priority ${callback.priority}`);
+            // Log removed
         }
         
-        console.log('Render Callbacks:');
+        // Log removed
         for (const [id, callback] of this.renderCallbacks) {
-            console.log(`  ${id}: priority ${callback.priority}`);
+            // Log removed
         }
     }
 
@@ -414,25 +414,7 @@ class GameLoop {
             const avgFPS = stats?.averageFPS || this.currentFPS || 0;
             const avgFrameTime = stats?.averageFrameTime || (1000 / this.currentFPS) || 16.7;
             
-            console.log('🔍 SYSTEM STATE CHECK:', {
-                time: new Date().toLocaleTimeString(),
-                gameState: currentState,
-                gameLoop: {
-                    running: this.isRunning,
-                    paused: this.isPaused,
-                    rendering: this.renderingActive
-                },
-                performance: {
-                    fps: Math.round(this.currentFPS || 0),
-                    avgFPS: Math.round(avgFPS),
-                    frameTime: `${avgFrameTime.toFixed(1)}ms`
-                },
-                game: {
-                    time: `${(this.gameTime / 1000).toFixed(1)}s`,
-                    piece: window.pieceSystem?.currentPiece?.type || 'none',
-                    score: gameState.getProperty('score') || 0
-                }
-            });
+            // Log removed
             
             this.lastStateLogTime = currentTime;
         }

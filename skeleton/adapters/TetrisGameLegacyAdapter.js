@@ -90,6 +90,16 @@ class TetrisGameLegacyAdapter {
                 await this.registerPhase3Systems();
             }
 
+            // Register Phase 4 systems if Phase 4 is active
+            if (featureFlags.isEnabled('PHASE_4_ACTIVE')) {
+                await this.registerPhase4Systems();
+            }
+
+            // Register Phase 5 systems if Phase 5 is active
+            if (featureFlags.isEnabled('PHASE_5_ACTIVE')) {
+                await this.registerPhase5Systems();
+            }
+
             this.log('New systems initialized');
             
         } catch (error) {
@@ -139,6 +149,60 @@ class TetrisGameLegacyAdapter {
         } catch (error) {
             console.error('TetrisGameLegacyAdapter: Failed to register Phase 3 systems:', error);
             featureFlags.disable('PHASE_3_ACTIVE');
+            throw error;
+        }
+    }
+
+    /**
+     * Register Phase 4 Systems (Rendering)
+     */
+    async registerPhase4Systems() {
+        try {
+            const { default: CanvasRenderer } = await import('../systems/CanvasRenderer.js');
+            const { default: ThemeApplier } = await import('../systems/ThemeApplier.js');
+            const { default: CoordinatesCalculator } = await import('../systems/CoordinatesCalculator.js');
+
+            // Register Phase 4 systems with dependencies
+            this.systemFactory.registerSystem('ThemeApplier', ThemeApplier, []);
+            this.systemFactory.registerSystem('CoordinatesCalculator', CoordinatesCalculator, []);
+            this.systemFactory.registerSystem('CanvasRenderer', CanvasRenderer, ['ThemeApplier', 'CoordinatesCalculator']);
+
+            console.log('🎨 [LEGACY ADAPTER] Phase 4 systems registered successfully: CanvasRenderer, ThemeApplier, CoordinatesCalculator');
+            this.log('Phase 4 systems registered successfully');
+            
+        } catch (error) {
+            console.error('TetrisGameLegacyAdapter: Failed to register Phase 4 systems:', error);
+            featureFlags.disable('PHASE_4_ACTIVE');
+            throw error;
+        }
+    }
+
+    /**
+     * Register Phase 5 Systems: UI Systems
+     */
+    async registerPhase5Systems() {
+        console.log('🏗️ Registering Phase 5 systems...');
+        
+        try {
+            // Register UIFacade
+            await this.systemFactory.registerSystem('UIFacade', () =>
+                import('../systems/UIFacade.js').then(module => module.default)
+            );
+            
+            // Register NotificationManager
+            await this.systemFactory.registerSystem('NotificationManager', () =>
+                import('../systems/NotificationManager.js').then(module => module.default)
+            );
+            
+            // Register LineClearCoordinator
+            await this.systemFactory.registerSystem('LineClearCoordinator', () =>
+                import('../systems/LineClearCoordinator.js').then(module => module.default)
+            );
+            
+            console.log('✅ Phase 5 systems registered successfully');
+            
+        } catch (error) {
+            console.error('❌ Failed to register Phase 5 systems:', error);
             throw error;
         }
     }
@@ -370,6 +434,199 @@ class TetrisGameLegacyAdapter {
         });
     }
 
+    // === Phase 5: UI Systems Methods ===
+
+    /**
+     * Update game UI statistics 
+     */
+    updateGameUI(gameData) {
+        if (featureFlags.useNewSystem('UIFacade')) {
+            return this.routeCall('UIFacade', 'updateGameStats', [gameData]);
+        } else {
+            return this.legacyTetrisGame?.gameUI?.updateGameStats(gameData);
+        }
+    }
+
+    /**
+     * Update game state display
+     */
+    updateGameState(state) {
+        if (featureFlags.useNewSystem('UIFacade')) {
+            return this.routeCall('UIFacade', 'updateGameState', [state]);
+        } else {
+            return this.legacyTetrisGame?.gameUI?.updateStateDisplays();
+        }
+    }
+
+    /**
+     * Show notification
+     */
+    showNotification(type, title, message = '', duration = null) {
+        if (featureFlags.useNewSystem('NotificationManager')) {
+            return this.routeCall('NotificationManager', 'show', [type, title, message, duration]);
+        } else {
+            return this.legacyTetrisGame?.gameUI?.showNotification({
+                title,
+                message,
+                type,
+                duration
+            });
+        }
+    }
+
+    /**
+     * Show score notification
+     */
+    showScoreNotification(points, multiplier = 1) {
+        if (featureFlags.useNewSystem('NotificationManager')) {
+            return this.routeCall('NotificationManager', 'showScore', [points, multiplier]);
+        } else {
+            return this.showNotification('score', `+${points.toLocaleString()}`, '', 1500);
+        }
+    }
+
+    /**
+     * Show level up notification
+     */
+    showLevelUpNotification(level) {
+        if (featureFlags.useNewSystem('NotificationManager')) {
+            return this.routeCall('NotificationManager', 'showLevelUp', [level]);
+        } else {
+            return this.legacyTetrisGame?.gameUI?.showLevelUpEffect();
+        }
+    }
+
+    /**
+     * Show lines cleared notification
+     */
+    showLinesClearedNotification(count) {
+        if (featureFlags.useNewSystem('NotificationManager')) {
+            return this.routeCall('NotificationManager', 'showLinesClear', [count]);
+        } else {
+            const messages = { 1: 'Single!', 2: 'Double!', 3: 'Triple!', 4: 'Tetris!' };
+            const title = messages[count] || `${count} lines!`;
+            return this.showNotification('success', title, '', 2000);
+        }
+    }
+
+    /**
+     * Initiate line clear sequence
+     */
+    startLineClear(lines, options = {}) {
+        if (featureFlags.useNewSystem('LineClearCoordinator')) {
+            return this.routeCall('LineClearCoordinator', 'startLineClear', [lines, options]);
+        } else {
+            return this.legacyTetrisGame?.gameBoard?.startLineClearAnimation(lines);
+        }
+    }
+
+    /**
+     * Check and clear completed lines
+     */
+    checkAndClearLines() {
+        if (featureFlags.useNewSystem('LineClearCoordinator')) {
+            return this.routeCall('LineClearCoordinator', 'checkAndClearLines', []);
+        } else {
+            // Legacy line clearing logic would be handled by GameBoard
+            const completedLines = this.legacyTetrisGame?.gameBoard?.checkForCompletedLines();
+            if (completedLines && completedLines.length > 0) {
+                return this.legacyTetrisGame?.gameBoard?.startLineClearAnimation(completedLines);
+            }
+            return false;
+        }
+    }
+
+    /**
+     * Update next piece display
+     */
+    updateNextPiece(pieceData) {
+        if (featureFlags.useNewSystem('UIFacade')) {
+            return this.routeCall('UIFacade', 'updateNextPiece', [pieceData]);
+        } else {
+            // Legacy update handled by GameUI
+            return this.legacyTetrisGame?.gameUI?.updateUI();
+        }
+    }
+
+    /**
+     * Update hold piece display
+     */
+    updateHoldPiece(pieceData) {
+        if (featureFlags.useNewSystem('UIFacade')) {
+            return this.routeCall('UIFacade', 'updateHoldPiece', [pieceData]);
+        } else {
+            // Legacy update handled by GameUI
+            return this.legacyTetrisGame?.gameUI?.updateUI();
+        }
+    }
+
+    /**
+     * Toggle settings panel
+     */
+    toggleSettingsPanel(show = null) {
+        if (featureFlags.useNewSystem('UIFacade')) {
+            return this.routeCall('UIFacade', 'toggleSettingsPanel', [show]);
+        } else {
+            // Legacy settings panel handling
+            const settingsPanel = document.getElementById('settings-panel');
+            if (settingsPanel) {
+                const shouldShow = show !== null ? show : 
+                    !settingsPanel.classList.contains('visible');
+                settingsPanel.classList.toggle('visible', shouldShow);
+            }
+        }
+    }
+
+    /**
+     * Apply settings to UI
+     */
+    applyUISettings(settings) {
+        if (featureFlags.useNewSystem('UIFacade')) {
+            return this.routeCall('UIFacade', 'applySettings', [settings]);
+        } else {
+            // Legacy settings application
+            if (settings.theme) {
+                document.body.className = `theme-${settings.theme}`;
+            }
+        }
+    }
+
+    /**
+     * Show game over screen
+     */
+    showGameOver() {
+        if (featureFlags.useNewSystem('UIFacade')) {
+            // In new system, this might be handled differently
+            // For now, delegate to legacy for game over modal
+            return this.legacyTetrisGame?.gameUI?.showGameOver();
+        } else {
+            return this.legacyTetrisGame?.gameUI?.showGameOver();
+        }
+    }
+
+    /**
+     * Hide all UI overlays
+     */
+    hideAllOverlays() {
+        if (featureFlags.useNewSystem('UIFacade')) {
+            // For now, delegate to legacy for overlay management
+            return this.legacyTetrisGame?.gameUI?.hideAllOverlays();
+        } else {
+            return this.legacyTetrisGame?.gameUI?.hideAllOverlays();
+        }
+    }
+
+    /**
+     * Reset UI to initial state
+     */
+    resetUI() {
+        if (featureFlags.useNewSystem('UIFacade')) {
+            return this.routeCall('UIFacade', 'refreshAllUI', []);
+        } else {
+            return this.legacyTetrisGame?.gameUI?.resetUI();
+        }
+    }
+
     // === Storage System Methods (Phase 2) ===
 
     /**
@@ -596,6 +853,101 @@ class TetrisGameLegacyAdapter {
         });
     }
 
+    // === Rendering System Methods (Phase 4) ===
+
+    /**
+     * Set visual theme
+     */
+    async setTheme(themeName) {
+        return this.routeCall('setTheme', async () => {
+            if (featureFlags.useNewSystem('USE_NEW_THEME_APPLIER')) {
+                const themeApplier = await this.systemFactory.getSystem('ThemeApplier');
+                return themeApplier.setTheme(themeName);
+            } else {
+                // Legacy theme switching via renderer
+                return this.legacyTetrisGame.setTheme ? this.legacyTetrisGame.setTheme(themeName) : false;
+            }
+        });
+    }
+
+    /**
+     * Get available themes
+     */
+    async getAvailableThemes() {
+        return this.routeCall('getAvailableThemes', async () => {
+            if (featureFlags.useNewSystem('USE_NEW_THEME_APPLIER')) {
+                const themeApplier = await this.systemFactory.getSystem('ThemeApplier');
+                return themeApplier.getAvailableThemes();
+            } else {
+                // Legacy theme list
+                return this.legacyTetrisGame.getAvailableThemes ? this.legacyTetrisGame.getAvailableThemes() : [];
+            }
+        });
+    }
+
+    /**
+     * Get current theme
+     */
+    async getCurrentTheme() {
+        return this.routeCall('getCurrentTheme', async () => {
+            if (featureFlags.useNewSystem('USE_NEW_THEME_APPLIER')) {
+                const themeApplier = await this.systemFactory.getSystem('ThemeApplier');
+                return themeApplier.getCurrentTheme();
+            } else {
+                // Legacy current theme
+                return this.legacyTetrisGame.getCurrentTheme ? this.legacyTetrisGame.getCurrentTheme() : 'classic';
+            }
+        });
+    }
+
+    /**
+     * Update canvas size/viewport
+     */
+    async updateViewport(width, height) {
+        return this.routeCall('updateViewport', async () => {
+            if (featureFlags.useNewSystem('USE_NEW_COORDINATES_CALCULATOR')) {
+                const coordsCalc = await this.systemFactory.getSystem('CoordinatesCalculator');
+                coordsCalc.updateCanvasConfig({ width, height });
+                coordsCalc.recalculate();
+                return { width, height, success: true };
+            } else {
+                // Legacy viewport update
+                return this.legacyTetrisGame.updateViewport ? this.legacyTetrisGame.updateViewport(width, height) : { success: false };
+            }
+        });
+    }
+
+    /**
+     * Get render performance stats
+     */
+    async getRenderStats() {
+        return this.routeCall('getRenderStats', async () => {
+            if (featureFlags.useNewSystem('USE_NEW_CANVAS_RENDERER')) {
+                const canvasRenderer = await this.systemFactory.getSystem('CanvasRenderer');
+                return canvasRenderer.getRenderStats();
+            } else {
+                // Legacy render stats (if available)
+                return this.legacyTetrisGame.getRenderStats ? this.legacyTetrisGame.getRenderStats() : { framesRendered: 0, averageFrameTime: 0 };
+            }
+        });
+    }
+
+    /**
+     * Force render refresh
+     */
+    async refreshRender() {
+        return this.routeCall('refreshRender', async () => {
+            if (featureFlags.useNewSystem('USE_NEW_CANVAS_RENDERER')) {
+                const canvasRenderer = await this.systemFactory.getSystem('CanvasRenderer');
+                canvasRenderer.clearRenderQueue();
+                return true;
+            } else {
+                // Legacy render refresh
+                return this.legacyTetrisGame.refreshRender ? this.legacyTetrisGame.refreshRender() : false;
+            }
+        });
+    }
+
     // === Development & Debug Methods ===
 
     /**
@@ -742,4 +1094,28 @@ class TetrisGameLegacyAdapter {
     }
 }
 
-export default TetrisGameLegacyAdapter;
+// Singleton instance to prevent multiple adapter initializations
+let singletonInstance = null;
+
+export default class TetrisGameLegacyAdapterSingleton {
+    static getInstance() {
+        if (!singletonInstance) {
+            singletonInstance = new TetrisGameLegacyAdapter();
+        }
+        return singletonInstance;
+    }
+    
+    static resetInstance() {
+        if (singletonInstance) {
+            singletonInstance = null;
+        }
+    }
+    
+    // For backward compatibility, also export the class directly
+    static create() {
+        return new TetrisGameLegacyAdapter();
+    }
+}
+
+// Export both singleton and direct class for compatibility
+export { TetrisGameLegacyAdapter };

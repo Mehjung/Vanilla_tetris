@@ -1,10 +1,10 @@
 /**
  * TETRIS DELUXE - Theme Management System
- * Handles dynamic theme switching and customization
+ * Phase 4: Bridges Legacy to New ThemeApplier System
  */
 
 import eventSystem, { GAME_EVENTS } from '../core/eventSystem.js';
-import storage from '../utils/storage.js';
+import featureFlags from '../../skeleton/config/FeatureFlags.js';
 
 class ThemeManager {
     constructor() {
@@ -149,6 +149,13 @@ class ThemeManager {
      * Set active theme
      */
     async setTheme(themeId) {
+        // Phase 4: Route to new ThemeApplier if active
+        if (featureFlags.isEnabled('PHASE_4_ACTIVE') && window.phase4Integration) {
+            console.log('🔄 [LEGACY BRIDGE] Routing theme change to Phase 4:', themeId);
+            return await window.phase4Integration.setTheme(themeId);
+        }
+        
+        // Legacy fallback
         if (!this.themes.has(themeId)) {
             console.warn(`Theme '${themeId}' not found`);
             return false;
@@ -168,10 +175,10 @@ class ThemeManager {
             // Update current theme
             this.currentTheme = themeId;
             
-            // Save to storage
-            const settings = storage.loadSettings();
+            // Save to storage (legacy)
+            const settings = storage?.loadSettings() || {};
             settings.theme = themeId;
-            storage.saveSettings(settings);
+            if (storage?.saveSettings) storage.saveSettings(settings);
             
             // Update UI elements
             this.updateThemeUI();

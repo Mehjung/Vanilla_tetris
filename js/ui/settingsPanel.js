@@ -7,6 +7,7 @@ import eventSystem, { GAME_EVENTS } from '../core/eventSystem.js';
 import gameState from '../core/gameState.js';
 import storage from '../utils/storage.js';
 import themeManager from '../graphics/themes.js';
+import inputConfig from '../input/inputConfig.js';
 
 class SettingsPanel {
     constructor() {
@@ -250,6 +251,8 @@ class SettingsPanel {
     loadSettings() {
         // BYPASS STORAGE - Load from GameState instead
         console.log('👻 Settings Panel: Loading from GameState instead of storage');
+        console.trace('🔍 STACK TRACE: Who called loadSettings()?');
+        
         const settings = gameState.getProperty('settings') || {
             ghostPiece: true,
             holdEnabled: true,
@@ -420,7 +423,15 @@ class SettingsPanel {
      * Load control bindings into UI
      */
     loadControlBindings(controls = null) {
-        const settings = controls || storage.loadSettings().controls;
+        let settings;
+        
+        if (controls) {
+            settings = controls;
+        } else {
+            // GAME BEST PRACTICE: Load from InputConfig (Single Source of Truth)
+            settings = inputConfig.getMappings();
+            console.log('🎮 Settings: Loaded from InputConfig (Single Source of Truth):', settings);
+        }
         
         // Map HTML data-action to actual control names
         const actionMapping = {
@@ -434,11 +445,22 @@ class SettingsPanel {
             'pause': 'pause'
         };
         
+        console.log('🔧 UI Update: keyBinds elements found:', this.elements.keyBinds.length);
+        console.log('🔧 UI Update: settings to apply:', settings);
+        
         this.elements.keyBinds.forEach(button => {
             const dataAction = button.dataset.action;
             const realAction = actionMapping[dataAction] || dataAction;
-            if (settings[realAction]) {
-                button.textContent = this.formatKeyName(settings[realAction]);
+            const keyCode = settings[realAction];
+            const formattedKey = this.formatKeyName(keyCode);
+            
+            console.log(`🔧 UI Update: ${dataAction} -> ${realAction} -> ${keyCode} -> ${formattedKey}`);
+            
+            if (keyCode) {
+                button.textContent = formattedKey;
+                console.log(`🔧 UI Updated: Button "${dataAction}" set to "${formattedKey}"`);
+            } else {
+                console.log(`🔧 UI Skipped: No keyCode for ${realAction}`);
             }
         });
     }
@@ -496,21 +518,32 @@ class SettingsPanel {
         button.textContent = this.formatKeyName(keyCode);
         button.classList.remove('listening');
         
-        // Update settings
-        const settings = storage.loadSettings();
-        settings.controls[realAction] = keyCode;
-        storage.saveSettings(settings);
-        
-        // Update game state
-        gameState.updateSettings({ controls: settings.controls });
-        
-        // Emit control change event
-        eventSystem.emit(GAME_EVENTS.INPUT_BIND_CHANGE, {
-            action: realAction,
-            keyCode,
-            settings: settings.controls
+        // GAME BEST PRACTICE: Update InputConfig (Single Source of Truth)
+        inputConfig.updateMapping(realAction, keyCode).then(() => {
+            console.log('🎮 Settings: Successfully updated InputConfig mapping');
+        }).catch(error => {
+            console.error('🎮 Settings: Failed to update InputConfig:', error);
         });
         
+        // Note: InputConfig.updateMapping() automatically handles:
+        // 1. Updating the mapping
+        // 2. Saving to storage  
+        // 3. Emitting INPUT_BIND_CHANGE event
+        // This follows game development best practices for centralized config management
+    }
+    
+    /**
+     * Get current control mappings (GAME BEST PRACTICE: Single Source of Truth)
+     */
+    getCurrentControls() {
+        // Always load from InputConfig (Single Source of Truth)
+        return inputConfig.getMappings();
+    }
+    
+    /**
+     * Cancel control mapping (this belongs to cancelControlMapping method)
+     */
+    finishControlMapping() {
         this.keyListening = false;
         this.listeningForKey = null;
     }
@@ -535,8 +568,8 @@ class SettingsPanel {
                 'pause': 'pause'
             };
             const realAction = actionMapping[dataAction] || dataAction;
-            const settings = storage.loadSettings();
-            this.listeningForKey.textContent = this.formatKeyName(settings.controls[realAction]);
+            const controls = this.getCurrentControls();
+            this.listeningForKey.textContent = this.formatKeyName(controls[realAction]);
         }
         
         this.keyListening = false;
@@ -586,22 +619,20 @@ class SettingsPanel {
             pause: 'Space'
         };
         
-        // Update storage
-        const settings = storage.loadSettings();
-        settings.controls = defaultControls;
-        storage.saveSettings(settings);
-        
-        // Update game state
-        gameState.updateSettings({ controls: defaultControls });
-        
-        // Update UI
-        this.loadControlBindings(defaultControls);
-        
-        // Emit control change event to update game display
-        eventSystem.emit(GAME_EVENTS.INPUT_BIND_CHANGE, {
-            action: 'reset',
-            settings: defaultControls
+        // GAME BEST PRACTICE: Reset InputConfig to defaults
+        inputConfig.resetToDefaults().then(() => {
+            console.log('🎮 Settings: Successfully reset InputConfig to defaults');
+            
+            // Update UI with new defaults
+            this.loadControlBindings();
+        }).catch(error => {
+            console.error('🎮 Settings: Failed to reset InputConfig:', error);
         });
+        
+        // Note: InputConfig.resetToDefaults() automatically handles:
+        // 1. Resetting mappings to defaults
+        // 2. Saving to storage
+        // 3. Emitting INPUT_BIND_CHANGE event
         
         // Show notification
         eventSystem.emit(GAME_EVENTS.NOTIFICATION, {
@@ -635,6 +666,10 @@ class SettingsPanel {
         
         // CRITICAL: Load current settings BEFORE opening panel
         this.loadSettings();
+        
+        // CRITICAL: Also reload control bindings to show current key mappings
+        console.log('🔧 Reloading control bindings before opening settings panel');
+        this.loadControlBindings();
         
         this.isOpen = true;
         

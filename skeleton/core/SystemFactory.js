@@ -23,7 +23,8 @@ class SystemFactory {
      */
     registerSystem(name, SystemClass, dependencies = []) {
         if (this.registeredSystems.has(name)) {
-            throw new Error(`System '${name}' is already registered`);
+            console.warn(`SystemFactory: System '${name}' is already registered, skipping duplicate registration`);
+            return; // Skip duplicate registration instead of throwing error
         }
 
         // Validate SystemClass

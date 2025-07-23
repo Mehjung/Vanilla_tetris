@@ -6,6 +6,7 @@
 import eventSystem, { GAME_EVENTS } from '../core/eventSystem.js';
 import gameState from '../core/gameState.js';
 import gameLoop from '../core/gameLoop.js';
+import inputConfig from './inputConfig.js';
 
 /**
  * Default key mappings
@@ -63,7 +64,8 @@ export const DAS_CONFIG = {
  */
 export class InputController {
     constructor() {
-        this.keyMappings = { ...DEFAULT_CONTROLS };
+        // Initialize from InputConfig (Single Source of Truth)
+        this.keyMappings = {};
         this.pressedKeys = new Set();
         this.keyStates = new Map();
         this.inputBuffer = [];
@@ -95,7 +97,27 @@ export class InputController {
         this.setupEventListeners();
         this.bindKeyboardEvents();
         
-        console.log('🎮 Input controller initialized');
+        // Initialize input config (async but don't await in constructor)
+        this.initializeInputConfig();
+        
+        // Input log removed
+    }
+
+    /**
+     * Initialize input configuration (Game Best Practice)
+     */
+    async initializeInputConfig() {
+        try {
+            await inputConfig.initialize();
+            
+            // Load current mappings from InputConfig (Single Source of Truth)
+            this.keyMappings = inputConfig.getMappings();
+            // Input log removed
+        } catch (error) {
+            console.error('🎮 Input controller: Failed to initialize InputConfig:', error);
+            // Fallback to defaults
+            this.keyMappings = { ...DEFAULT_CONTROLS };
+        }
     }
 
     /**
@@ -104,7 +126,7 @@ export class InputController {
     setupEventListeners() {
         // Listen for control binding changes
         eventSystem.on(GAME_EVENTS.INPUT_BIND_CHANGE, (event) => {
-            console.log('🎮 InputController: Control bindings changed', event.data);
+            // Input log removed
             this.updateKeyMappings(event.data.settings);
         });
         
@@ -152,7 +174,7 @@ export class InputController {
         
         const keyCode = event.code;
         const action = this.getActionForKey(keyCode);
-        console.log('🔑 Key pressed:', keyCode, 'Action:', action);
+        // Log removed
         
         // Space key is now handled dynamically like other keys
         
@@ -262,7 +284,7 @@ export class InputController {
         // Execute immediate action
         const action = this.getActionForKey(keyCode);
         if (action) {
-            console.log('🎯 DAS immediate action:', action);
+            // Log removed
             this.executeAction(action);
         }
         
@@ -329,7 +351,7 @@ export class InputController {
      * Execute game action
      */
     executeAction(action) {
-        console.log('🎯 Executing action:', action);
+        // Log removed
         if (!this.enabled) return;
         
         // Check if game is in playing state for movement actions
@@ -337,7 +359,7 @@ export class InputController {
         const movementActions = ['moveLeft', 'moveRight', 'softDrop', 'hardDrop', 'rotateClockwise', 'rotateCounterClockwise', 'rotate180', 'hold'];
         
         if (movementActions.includes(action) && currentState !== GAME_STATES.PLAYING) {
-            console.log('🚫 Movement blocked - game not playing:', action, 'state:', currentState);
+            // Log removed
             return;
         }
         
@@ -350,7 +372,7 @@ export class InputController {
             const lastTime = this.lastRotationTime.get(action) || 0;
             
             if (now - lastTime < this.rotationDebounceTime) {
-                console.log('🚫 Rotation blocked - too fast:', action);
+                // Log removed
                 return;
             }
             
@@ -364,7 +386,7 @@ export class InputController {
             const lastTime = this.lastActionTime.get(action) || 0;
             
             if (now - lastTime < this.globalDebounceTime) {
-                console.log('🚫 Critical action blocked - too fast:', action);
+                // Log removed
                 return;
             }
             
@@ -378,7 +400,7 @@ export class InputController {
             const hardDropDebounce = 150; // 150ms - prevent multiple pieces
             
             if (now - lastTime < hardDropDebounce) {
-                console.log('🚫 Hard Drop blocked - too fast');
+                // Log removed
                 return;
             }
             
@@ -396,7 +418,7 @@ export class InputController {
                 eventSystem.emit(GAME_EVENTS.INPUT_SOFT_DROP);
                 break;
             case 'hardDrop':
-                console.log('🎯 EMITTING INPUT_HARD_DROP event');
+                // Log removed
                 eventSystem.emit(GAME_EVENTS.INPUT_HARD_DROP);
                 break;
             case 'rotateClockwise':
@@ -410,10 +432,10 @@ export class InputController {
                 break;
             case 'hold':
                 if (!this.holdEnabled) {
-                    console.log('🚫 Hold action blocked - hold disabled');
+                    // Log removed
                     return;
                 }
-                console.log('🎯 EMITTING INPUT_HOLD EVENT');
+                // Log removed
                 eventSystem.emit(GAME_EVENTS.INPUT_HOLD);
                 break;
             // case 'pause': // REMOVED - TetrisGame handles KeyP directly
@@ -491,7 +513,7 @@ export class InputController {
             mappings: { ...this.keyMappings }
         });
         
-        console.log(`🎮 Remapped ${action} to ${newKeyCode}`);
+        // Log removed
         return true;
     }
 
@@ -499,7 +521,7 @@ export class InputController {
      * Update key mappings from settings
      */
     updateKeyMappings(newControls) {
-        console.log('🎮 Updating key mappings:', newControls);
+        // Input log removed
         this.keyMappings = { ...newControls };
         
         // Clear any pressed keys to avoid stuck keys with new mappings
@@ -510,7 +532,7 @@ export class InputController {
         this.lastRotationTime.clear();
         this.lastActionTime.clear();
         
-        console.log('🎮 Key mappings updated successfully');
+        // Input log removed
     }
 
     /**
@@ -524,7 +546,7 @@ export class InputController {
         });
         
         eventSystem.emit(GAME_EVENTS.CONTROLS_RESET);
-        console.log('🎮 Controls reset to default');
+        // Input log removed
     }
 
     /**
@@ -551,14 +573,14 @@ export class InputController {
             sdfDelay: sdfDelay
         });
         
-        console.log(`🎮 Updated DAS/ARR: ${dasDelay}ms/${arrDelay}ms`);
+        // Log removed
     }
 
     /**
      * Enable/disable input processing
      */
     setEnabled(enabled) {
-        console.log('🎮 Input Controller setEnabled:', enabled, 'was:', this.enabled);
+        // Input log removed
         this.enabled = enabled;
         
         if (!enabled) {
@@ -570,7 +592,7 @@ export class InputController {
      * Enable/disable hold functionality
      */
     setHoldEnabled(enabled) {
-        console.log('🤲 Input Controller setHoldEnabled:', enabled, 'was:', this.holdEnabled);
+        // Log removed
         this.holdEnabled = enabled;
     }
 
@@ -693,7 +715,7 @@ export class InputController {
             this.lastRefreshRateCheck = now;
             const currentFPS = gameLoop?.currentFPS || 60;
             const arrDelay = DAS_CONFIG.ARR_DELAY;
-            console.log('🎮 Input timing - FPS:', currentFPS, 'ARR delay:', arrDelay + 'ms');
+            // Input log removed
         }
         
         this.processInputBuffer();
@@ -703,16 +725,13 @@ export class InputController {
      * Debug input controller
      */
     debug() {
-        console.log('🎮 Input Controller Debug:');
-        console.log('Enabled:', this.enabled);
-        console.log('Pressed keys:', Array.from(this.pressedKeys));
-        console.log('Key mappings:', this.keyMappings);
-        console.log('DAS/ARR:', DAS_CONFIG);
-        console.log('Statistics:', this.statistics);
-        console.log('Active timers:', {
-            das: this.dasTimers.size,
-            arr: this.arrTimers.size
-        });
+        // Input log removed
+        // Log removed
+        // Log removed
+        // Log removed
+        // Log removed
+        // Log removed
+        // Log removed
     }
 }
 

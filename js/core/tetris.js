@@ -9,7 +9,11 @@ import gameLoop from './gameLoop.js';
 import storage from '../utils/storage.js';
 
 class TetrisGame {
-    constructor() {
+    constructor(dependencies = {}) {
+        // Clean dependency injection
+        this.settingsPanel = dependencies.settingsPanel || null;
+        this.inputSystem = dependencies.inputSystem || null;
+        
         this.isInitialized = false;
         this.loadingProgress = 0;
         this.loadingSteps = [
@@ -74,23 +78,16 @@ class TetrisGame {
         eventSystem.on(GAME_EVENTS.SETTINGS_OPEN, () => this.openSettings());
         eventSystem.on(GAME_EVENTS.SETTINGS_CLOSE, () => this.closeSettings());
         eventSystem.on(GAME_EVENTS.GHOST_PIECE_TOGGLE, (event) => {
-            console.log('🔥 Event received in TetrisGame:', event);
-            console.log('🔥 About to call toggleGhostPiece with data:', event.data);
             this.toggleGhostPiece(event.data?.enabled);
         });
-        
         eventSystem.on(GAME_EVENTS.HOLD_PIECE_TOGGLE, (event) => {
-            console.log('🤲 Hold piece toggle event received:', event);
             this.toggleHoldPiece(event.data);
         });
-        
         eventSystem.on(GAME_EVENTS.LOCK_DELAY_CHANGE, (event) => {
-            console.log('⏱️ Lock delay change event received:', event);
             this.changeLockDelay(event.data);
         });
         
         eventSystem.on(GAME_EVENTS.NEXT_PIECES_CHANGE, (event) => {
-            console.log('🎯 Next pieces change event received:', event);
             this.changeNextPiecesCount(event.data);
         });
         
@@ -102,6 +99,29 @@ class TetrisGame {
         // Performance monitoring
         eventSystem.on(GAME_EVENTS.FPS_UPDATE, (event) => this.updateFPSDisplay(event.data));
         eventSystem.on(GAME_EVENTS.PERFORMANCE_WARNING, (event) => this.handlePerformanceWarning(event.data));
+        
+    }
+
+    /**
+     * Handle Space key pressed from UnifiedInputSystem
+     */
+    handleSpaceKeyPressed() {
+        const currentState = gameState.getProperty('currentState');
+        
+        if (currentState === GAME_STATES.MENU) {
+            eventSystem.emit(GAME_EVENTS.GAME_START);
+        } else if (currentState === GAME_STATES.READY_TO_START) {
+            eventSystem.emit(GAME_EVENTS.FIRST_GAME_START);
+        } else if (currentState === GAME_STATES.GAME_OVER) {
+            // FORCE hide modal first
+            const gameOverModal = document.getElementById('game-over');
+            if (gameOverModal) gameOverModal.style.display = 'none';
+            const backdrop = document.getElementById('game-over-backdrop');
+            if (backdrop) backdrop.style.display = 'none';
+            
+            // Direct call instead of event to prevent circular dependencies
+            this.restartGame();
+        }
     }
 
     /**
@@ -114,8 +134,6 @@ class TetrisGame {
         }
 
         try {
-            console.log('🎮 Starting Tetris Deluxe initialization...');
-            
             // Step 1: Initialize DOM elements
             await this.initializeDOMElements();
             this.updateLoadingProgress(0, this.loadingSteps[0]);
@@ -140,8 +158,6 @@ class TetrisGame {
             this.isInitialized = true;
             await this.completeInitialization();
             
-            console.log('✅ Tetris Deluxe initialized successfully!');
-            
         } catch (error) {
             console.error('❌ Failed to initialize Tetris Deluxe:', error);
             this.showError('Failed to initialize game. Please refresh and try again.');
@@ -162,7 +178,6 @@ class TetrisGame {
             this.elements.gameContainer.style.display = 'flex';
             this.elements.gameContainer.style.visibility = 'visible';
             this.elements.gameContainer.style.opacity = '1';
-            console.log('🎯 Game container made visible');
         }
         
         // Verify essential elements exist
@@ -185,8 +200,7 @@ class TetrisGame {
         
         // Setup canvas dimensions
         this.elements.gameCanvas.setAttribute('width', '400');
-        this.elements.gameCanvas.setAttribute('height', '800');console.log('🎯 Canvas element found and test content drawn');
-        console.log('🎯 Canvas final size:', this.elements.gameCanvas.width, 'x', this.elements.gameCanvas.height);
+        this.elements.gameCanvas.setAttribute('height', '800');
         
         // Get UI elements (with validation)
         this.elements.scoreElement = this.findElement('score', true);
@@ -204,8 +218,6 @@ class TetrisGame {
         
         // Setup basic event listeners
         this.setupBasicEventListeners();
-        
-        console.log('DOM elements initialized');
     }
 
     /**
@@ -252,16 +264,12 @@ class TetrisGame {
                 case 'Escape':
                     event.preventDefault();
                     event.stopPropagation();
-                    console.log('🔑 Escape pressed - Current state:', currentState);
-                    console.log('🔧 GAME_STATES.SETTINGS =', GAME_STATES.SETTINGS);
-                    console.log('🔧 State comparison:', currentState === GAME_STATES.SETTINGS);
                     
                     if (currentState === GAME_STATES.SETTINGS) {
                         eventSystem.emit(GAME_EVENTS.SETTINGS_CLOSE);
                     } else if (currentState === GAME_STATES.PLAYING || currentState === GAME_STATES.MENU || currentState === GAME_STATES.PAUSED || currentState === GAME_STATES.READY_TO_START) {
                         eventSystem.emit(GAME_EVENTS.SETTINGS_OPEN);
-                    } else {
-                        }
+                    }
                     return false; // Prevent further processing
                     break;
                 // DON'T handle arrow keys here - let input system handle them
@@ -270,24 +278,14 @@ class TetrisGame {
                     const currentSettings = storage.loadSettings();
                     const dynamicPauseKey = currentSettings.controls?.pause || 'Space';
                     
-                    console.log('🎮 Key pressed debug:', { 
-                        keyCode: event.code, 
-                        pauseKey: dynamicPauseKey, 
-                        currentState,
-                        isPlaying: currentState === GAME_STATES.PLAYING, 
-                        isPaused: currentState === GAME_STATES.PAUSED 
-                    });
-                    
                     if (event.code === dynamicPauseKey && (currentState === GAME_STATES.PLAYING || currentState === GAME_STATES.PAUSED)) {
                         // Pause/Resume functionality with dynamic key
                         event.preventDefault();
                         event.stopPropagation();
                         
                         if (currentState === GAME_STATES.PLAYING) {
-                            console.log('🎮 PAUSING game with key:', dynamicPauseKey);
                             this.pauseGame();
                         } else if (currentState === GAME_STATES.PAUSED) {
-                            console.log('🎮 RESUMING game with key:', dynamicPauseKey);
                             this.resumeGame();
                         }
                         return false; // Prevent further processing
@@ -299,14 +297,10 @@ class TetrisGame {
                         event.stopPropagation();
                         
                         if (currentState === GAME_STATES.MENU) {
-                            console.log('🎮 Emitting GAME_START event...');
                             eventSystem.emit(GAME_EVENTS.GAME_START);
                         } else if (currentState === GAME_STATES.READY_TO_START) {
-                            console.log('🎮 First game start - spawning piece...');
                             eventSystem.emit(GAME_EVENTS.FIRST_GAME_START);
                         } else if (currentState === GAME_STATES.GAME_OVER) {
-                            console.log('🔄 Space pressed in Game Over - hiding modal and restarting');
-                            
                             // FORCE hide modal first
                             const gameOverModal = document.getElementById('game-over');
                             if (gameOverModal) gameOverModal.style.display = 'none';
@@ -328,13 +322,14 @@ class TetrisGame {
      */
     async initializeSystems() {
         try {
-            console.log('🔧 Loading core game systems...');
+            // Log removed
             
             // Import all core modules
             const boardModule = await import('../gameplay/board.js');
             const piecesModule = await import('../gameplay/pieces.js');
             const scoringModule = await import('../gameplay/scoring.js');
             const inputModule = await import('../input/keyboard.js');
+            
             const rendererModule = await import('../graphics/renderer.js');
             const gameUIModule = await import('../ui/gameUI.js');
             
@@ -347,34 +342,34 @@ class TetrisGame {
             this.systems.gameUI = gameUIModule.gameUI;
             
             // Initialize all systems
-            console.log('🎲 Initializing piece system...');
+            // Piece system log removed
             await this.systems.pieces.initialize();
             
             // Connect systems together
             if (this.systems.pieces && this.systems.board) {
                 this.systems.pieces.boardRef = this.systems.board;
-                console.log('🔗 Connected piece system to board');
+                // Connection log removed
             }
             
-            console.log('🎨 Initializing renderer...');
+            // Renderer log removed
             this.systems.renderer.initialize();
             
-            console.log('🎮 Initializing input controller...');
+            // Input system log removed
             // Input system auto-initializes in constructor, just verify it exists
             if (!this.systems.input) {
                 throw new Error('Input controller not loaded');
             }
             
-            console.log('🖼️ Initializing game UI...');
+            // UI initialization log removed
             if (this.systems.gameUI) {
                 this.systems.gameUI.initialize();
             }
             
             // Force canvas size again after renderer init
             // Canvas size already set in initializeDOMElements - no need to repeat
-            console.log('🎯 Canvas size forced after renderer init:', this.elements.gameCanvas.width, 'x', this.elements.gameCanvas.height);
+            // Debug log removed
             
-            console.log('✅ All core systems loaded and initialized');
+            // Systems initialization complete log removed
             
         } catch (error) {
             console.error('❌ Failed to initialize core systems:', error);
@@ -403,7 +398,7 @@ class TetrisGame {
         ctx.imageSmoothingEnabled = false;
         ctx.textBaseline = 'top';
         
-        console.log('Graphics system initialized - FORCED canvas size:', canvas.width, 'x', canvas.height);
+        // Log removed
     }
 
     /**
@@ -411,7 +406,7 @@ class TetrisGame {
      */
     async initializeAudio() {
         // Audio system will be implemented later
-        console.log('Audio system initialized');
+        // Log removed
     }
 
     /**
@@ -432,7 +427,7 @@ class TetrisGame {
             this.render(deltaTime);
         }, 100);
         
-        console.log('Finalization complete');
+        // Log removed
     }
 
     /**
@@ -476,20 +471,20 @@ class TetrisGame {
             loadingText.textContent = message;
         }
         
-        console.log(`Loading: ${this.loadingProgress.toFixed(0)}% - ${message}`);
+        // Loading progress log removed
     }
 
     /**
      * Game control methods
      */
     startGame() {
-        console.log('🎮 Starting Tetris Deluxe game...');
+        // Game start log removed
         
         // Coordinate all systems for game start
-        console.log('🎮 TetrisGame: Coordinating GAME_START for all systems');
+        // System coordination log removed
         
         // DIRECT coordination - no events to prevent loops
-        console.log('🎮 Direct coordination: Starting game systems');
+        // Direct coordination log removed
         
         // Use GameState's startGame method to ensure consistency
         gameState.startGame();
@@ -528,7 +523,7 @@ class TetrisGame {
 
     
     firstGameStart() {
-        console.log('🎮 First Game Start - spawning initial piece and showing next pieces');
+        // Input system log removed
         
         // Change state to PLAYING
         gameState.setState({ currentState: GAME_STATES.PLAYING });
@@ -556,14 +551,14 @@ class TetrisGame {
             const nextPieces = this.systems.pieces.getPreviewPieces();
             this.systems.renderer.updateNextPieces(nextPieces);
             
-            console.log('🎮 First piece spawned and next pieces displayed');
+            // Input system log removed
         }
         
         this.showNotification('Game Started!', 'Good luck!');
     }
 
     pauseGame() {
-        console.log('⏸️ TetrisGame: Coordinating GAME_PAUSE for all systems');
+        // Log removed
         
         // DIRECT coordination - no events to prevent loops
         gameState.pauseGame();
@@ -580,7 +575,7 @@ class TetrisGame {
     }
 
     resumeGame() {
-        console.log('▶️ TetrisGame: Coordinating GAME_RESUME for all systems');
+        // Log removed
         
         // DIRECT coordination - no events to prevent loops
         gameState.resumeGame();
@@ -593,7 +588,7 @@ class TetrisGame {
         
         // If no current piece exists (e.g., after restart), spawn the first piece
         if (this.systems.pieces && !this.systems.pieces.getCurrentPiece()) {
-            console.log('🔄 No current piece - spawning first piece on resume');
+            // Log removed
             const firstPiece = this.systems.pieces.spawnNextPiece();
             if (firstPiece && this.systems.renderer) {
                 this.systems.renderer.updateCurrentPiece(firstPiece.getRenderData());
@@ -603,7 +598,7 @@ class TetrisGame {
     }
 
     gameOver() {
-        console.log('💀 TetrisGame: Coordinating GAME_OVER for all systems');
+        // Log removed
         
         // DIRECT coordination - no events to prevent loops
         // Pause the game loop first
@@ -628,7 +623,7 @@ class TetrisGame {
         
         // Show game over popup via GameUI - Force direct call
         if (this.systems.gameUI) {
-            console.log('💀 Calling gameUI.showGameOver() directly');
+            // Log removed
             this.systems.gameUI.showGameOver();
         } else {
             console.error('💀 GameUI system not available!');
@@ -638,7 +633,7 @@ class TetrisGame {
         setTimeout(() => {
             const gameOverModal = document.getElementById('game-over');
             if (gameOverModal && (gameOverModal.style.display === 'none' || gameOverModal.style.display === '')) {
-                console.log('💀 BACKUP: Forcing modal display');
+                // Log removed
                 gameOverModal.style.display = 'flex';
                 gameOverModal.style.position = 'fixed';
                 gameOverModal.style.top = '50%';
@@ -649,7 +644,7 @@ class TetrisGame {
                 // Ensure modal is moved to body to escape canvas stacking context
                 if (gameOverModal.parentElement !== document.body) {
                     document.body.appendChild(gameOverModal);
-                    console.log('💀 BACKUP: Moved modal to document.body for correct stacking');
+                    // Log removed
                 }
                 gameOverModal.style.width = '480px';
                 gameOverModal.style.maxWidth = '90vw';
@@ -667,7 +662,7 @@ class TetrisGame {
                 const restartBtn = gameOverModal.querySelector('#restart-btn');
                 if (restartBtn) {
                     restartBtn.onclick = () => {
-                        console.log('🔄 Restart button clicked (backup handler)');
+                        // Log removed
                         
                         // PROPERLY close modal (not just hide)
                         gameOverModal.style.display = 'none';
@@ -702,12 +697,12 @@ class TetrisGame {
     async restartGame() {
         // PREVENT MULTIPLE RESTARTS
         if (this.isRestarting) {
-            console.log('🔄 Already restarting - ignoring duplicate restart request');
+            // Log removed
             return;
         }
         this.isRestarting = true;
         
-        console.log('🔄 Restarting game...');
+        // Log removed
         
         // Hide all overlays first
         if (this.systems.gameUI) {
@@ -721,50 +716,50 @@ class TetrisGame {
         }
         
         // Reset all systems in correct order BEFORE setting game state
-        console.log('🔄 Resetting all game systems in sequence...');
+        // Log removed
         
         // Reset in specific order to avoid conflicts
         if (this.systems.scoring) {
-            console.log('🔄 Resetting scoring system');
+            // Log removed
             this.systems.scoring.reset();
         }
         
         if (this.systems.board) {
-            console.log('🔄 Resetting board');
+            // Log removed
             this.systems.board.reset();
         }
         
         if (this.systems.pieces) {
-            console.log('🔄 Resetting pieces system');
+            // Log removed
             this.systems.pieces.reset();
         }
         
         if (this.systems.renderer && typeof this.systems.renderer.reset === 'function') {
-            console.log('🔄 Resetting renderer');
+            // Log removed
             this.systems.renderer.reset();
         } else {
-            console.log('🔄 Renderer reset method not available');
+            // Log removed
         }
         
         if (this.systems.gameUI && typeof this.systems.gameUI.resetUI === 'function') {
-            console.log('🔄 Resetting game UI');
+            // Log removed
             this.systems.gameUI.resetUI();
         } else {
-            console.log('🔄 GameUI resetUI method not available - calling updateUI instead');
+            // Log removed
             if (this.systems.gameUI && typeof this.systems.gameUI.updateUI === 'function') {
                 this.systems.gameUI.updateUI();
             }
         }
         
         // Reset game loop stats
-        console.log('🔄 Resetting game loop stats');
+        // Log removed
         gameLoop.resetStats();
         
         // Wait a frame to ensure all resets are complete
         await new Promise(resolve => requestAnimationFrame(resolve));
         
         // Set game state to PAUSED first, so user can start with Space
-        console.log('🔄 Setting game state to PAUSED - user can start with Space');
+        // Log removed
         gameState.setState({
             currentState: GAME_STATES.PAUSED,
             score: 0,
@@ -792,13 +787,13 @@ class TetrisGame {
         
         // Initialize scoring system for new game
         if (this.systems.scoring) {
-            console.log('🔄 Starting scoring system for new game');
+            // Log removed
             this.systems.scoring.startGame();
         }
         
         // Initialize piece system for new game (but don't show pieces yet)
         if (this.systems.pieces) {
-            console.log('🔄 Initializing piece system for new game');
+            // Log removed
             
             // Generate next pieces but don't show them until first spawn
             this.systems.pieces.generator.generateNextPieces();
@@ -814,7 +809,7 @@ class TetrisGame {
         // Event emission removed to prevent circular dependency
         
         // DON'T auto-start - let user start manually with Space
-        console.log('🔄 Game reset complete - ready for new game');
+        // Log removed
         
         this.showNotification('New Game Ready!', 'Press SPACE to start playing');
         
@@ -826,9 +821,12 @@ class TetrisGame {
      * UI control methods
      */
     openSettings() {
+        // Log removed
+        
         // PREVENT SETTINGS LOOP - Don't open if already in settings
         const currentState = gameState.getProperty('currentState');
         if (currentState === GAME_STATES.SETTINGS) {
+            // Log removed
             return;
         }
         
@@ -839,11 +837,18 @@ class TetrisGame {
             gameLoop.pause();
         }
         
-        // FIXED: Open settings panel as modal overlay (don't hide game canvas)
-        // Show settings panel directly through UI instead of emitting event
-        if (window.settingsPanel) {
-            window.settingsPanel.open();
+        // Clean dependency injection - use injected settings panel
+        if (this.settingsPanel && typeof this.settingsPanel.open === 'function') {
+            // Debug log removed
+            this.settingsPanel.open();
+        } else {
+            console.error('🚨 Settings panel dependency not properly injected');
+            // Fallback to global (but this shouldn't happen with proper DI)
+            if (window.settingsPanel) {
+                // Log removed
+                window.settingsPanel.open();
             }
+        }
         
         // Set settings state but keep game canvas visible
         gameState.setState({ currentState: GAME_STATES.SETTINGS });
@@ -856,11 +861,18 @@ class TetrisGame {
         }
         this.settingsClosing = true;
         
-        // FIXED: Direct settings panel close instead of event emission
-        // Close settings panel directly to prevent infinite loops
-        if (window.settingsPanel) {
-            window.settingsPanel.close(true); // skipEvent = true
+        // Clean dependency injection - use injected settings panel
+        if (this.settingsPanel && typeof this.settingsPanel.close === 'function') {
+            // Debug log removed
+            this.settingsPanel.close(true); // skipEvent = true
+        } else {
+            console.error('🚨 Settings panel dependency not properly injected for closing');
+            // Fallback to global
+            if (window.settingsPanel) {
+                // Log removed
+                window.settingsPanel.close(true);
             }
+        }
         
         // Restore the previous game state - SINGLE EVENT ONLY
         if (this.previousGameState === GAME_STATES.PLAYING) {
@@ -915,7 +927,7 @@ class TetrisGame {
      * Update controls display in UI when controls change
      */
     updateControlsDisplay(data) {
-        console.log('🎮 Updating controls display:', data);
+        // Input system log removed
         
         if (!data?.settings) return;
         
@@ -982,7 +994,7 @@ class TetrisGame {
      * Load and display initial controls
      */
     loadInitialControls() {
-        console.log('🎮 Loading initial controls display');
+        // Input system log removed
         
         // Get controls from storage or use defaults
         const settings = storage.loadSettings();
@@ -997,7 +1009,7 @@ class TetrisGame {
             pause: 'Space'
         };
         
-        console.log('🎮 Loaded controls:', controls);
+        // Input system log removed
         
         // Update display
         this.updateControlsDisplay({ settings: controls });
@@ -1005,15 +1017,15 @@ class TetrisGame {
 
     toggleGhostPiece(data) {
         const { enabled } = data;
-        console.log('👻 Ghost piece toggle START:', enabled);
+        // Log removed
         
         // BYPASS STORAGE COMPLETELY - Just update gameState
-        console.log('👻 Updating game state only...');
+        // Log removed
         gameState.updateSettings({ ghostPiece: enabled });
-        console.log('👻 Game state updated to:', enabled);
+        // Log removed
         
         // Update renderer immediately
-        console.log('👻 Updating renderer...');
+        // Log removed
         if (enabled) {
             // Re-enable ghost piece: calculate and show current ghost piece
             if (this.systems.pieces && this.systems.renderer) {
@@ -1032,22 +1044,22 @@ class TetrisGame {
             }
         }
         
-        console.log('👻 Showing notification...');
+        // Log removed
         this.showNotification(
             enabled ? 'Ghost Piece On' : 'Ghost Piece Off', 
             enabled ? 'Ghost piece will help guide placement' : 'Ghost piece hidden'
         );
         
-        console.log('👻 Ghost piece toggle COMPLETE');
+        // Log removed
     }
 
     toggleHoldPiece(data) {
         const { enabled } = data;
-        console.log('🤲 Hold piece toggle START:', enabled);
+        // Log removed
         
         // Update game state
         gameState.updateSettings({ holdEnabled: enabled });
-        console.log('🤲 Game state updated to:', enabled);
+        // Log removed
         
         if (!enabled) {
             // Disable hold functionality and gray out held piece
@@ -1082,21 +1094,21 @@ class TetrisGame {
             enabled ? 'Hold Piece On' : 'Hold Piece Off', 
             enabled ? 'Hold functionality enabled' : 'Hold functionality disabled'
         );
-        console.log('🤲 Hold piece toggle COMPLETE');
+        // Log removed
     }
 
     changeLockDelay(data) {
         const { lockDelay } = data;
-        console.log('⏱️ Lock delay change START:', lockDelay);
+        // Log removed
         
         // Update game state immediately (for responsive gameplay)
         gameState.updateSettings({ lockDelay });
-        console.log('⏱️ Game state updated to:', lockDelay);
+        // Log removed
         
         // Update pieces system immediately (for responsive gameplay)
         if (this.systems.pieces && typeof this.systems.pieces.setLockDelay === 'function') {
             this.systems.pieces.setLockDelay(lockDelay);
-            console.log('⏱️ Pieces system lock delay updated');
+            // Log removed
         }
         
         // Debounce the notification to prevent spam
@@ -1109,30 +1121,30 @@ class TetrisGame {
                 'Lock Delay Changed', 
                 `Lock delay set to ${lockDelay}ms`
             );
-            console.log('⏱️ Lock delay change notification sent (debounced)');
+            // Log removed
         }, 500); // Show notification 500ms after last change
         
-        console.log('⏱️ Lock delay change COMPLETE');
+        // Log removed
     }
 
     changeNextPiecesCount(data) {
         const { count } = data;
-        console.log('🎯 Next pieces count change START:', count);
+        // Debug log removed
         
         // Update game state immediately
         gameState.updateSettings({ nextPiecesCount: count });
-        console.log('🎯 Game state updated to:', count);
+        // Debug log removed
         
         // Update pieces system immediately if needed
         if (this.systems.pieces && typeof this.systems.pieces.setNextPiecesCount === 'function') {
             this.systems.pieces.setNextPiecesCount(count);
-            console.log('🎯 Pieces system next pieces count updated');
+            // Debug log removed
         }
         
         // Update renderer to show/hide containers based on count
         if (this.systems.renderer && typeof this.systems.renderer.setNextPiecesCount === 'function') {
             this.systems.renderer.setNextPiecesCount(count);
-            console.log('🎯 Renderer next pieces count updated');
+            // Debug log removed
         }
         
         // Immediately update next pieces display
@@ -1146,7 +1158,7 @@ class TetrisGame {
             count === 0 ? 'Next pieces hidden' : `Showing ${count} next piece${count > 1 ? 's' : ''}`
         );
         
-        console.log('🎯 Next pieces count change COMPLETE');
+        // Debug log removed
     }
 
     toggleSound() {
@@ -1181,7 +1193,7 @@ class TetrisGame {
         // Debug game state every 3 seconds
         if (Math.floor(Date.now() / 10000) !== this.lastStateDebug) {
             this.lastStateDebug = Math.floor(Date.now() / 10000);
-            console.log('🎮 State:', currentState, 'Paused:', gameLoop.isPaused);
+            // Input system log removed
         }
         
         if (currentState === GAME_STATES.PLAYING) {
@@ -1199,7 +1211,7 @@ class TetrisGame {
             }
         } else if (currentState === GAME_STATES.GAME_OVER) {
             // Game Over: Stop all game updates but keep UI running
-            console.log('💀 Game Over - stopping game updates');
+            // Log removed
             return; // Skip all game updates
         }
         
@@ -1341,10 +1353,10 @@ class TetrisGame {
      * Debug information
      */
     debug() {
-        console.log('🎮 Tetris Deluxe Debug Information');
-        console.log('Initialized:', this.isInitialized);
-        console.log('Loading Progress:', this.loadingProgress + '%');
-        console.log('Current State:', gameState.getProperty('currentState'));
+        // Input system log removed
+        // Log removed
+        // Log removed
+        // Log removed
         
         gameState.debug();
         gameLoop.debug();
@@ -1368,7 +1380,7 @@ class TetrisGame {
      * Cleanup method to prevent memory leaks
      */
     cleanup() {
-        console.log('🧹 Cleaning up TetrisGame resources...');
+        // Log removed
         
         // Stop game loop
         if (gameLoop.isRunning) {
@@ -1399,13 +1411,23 @@ class TetrisGame {
             window.TetrisGame = null;
         }
         
-        console.log('✅ TetrisGame cleanup complete');
+        // Systems initialization complete log removed
     }
 }
 
-// Initialize game when DOM is ready
+// Initialize game when DOM is ready with clean dependency injection
 document.addEventListener('DOMContentLoaded', async () => {
-    const tetrisGame = new TetrisGame();
+    // Wait for all UI modules to load first
+    const settingsPanelModule = await import('../ui/settingsPanel.js');
+    
+    // Clean dependency injection - inject all UI dependencies
+    const tetrisGame = new TetrisGame({
+        settingsPanel: window.settingsPanel || settingsPanelModule.default,
+        inputSystem: window.inputController || null // Future: inject input system too
+    });
+    
+    // Debug log removed
+    // Debug log removed
     
     // Make available globally for debugging
     window.TetrisGame = tetrisGame;

@@ -82,9 +82,9 @@ export class Renderer {
    */
   setupEventListeners() {
     // Listen for hard drop events
-    console.log('🔥 Setting up Hard Drop event listener...');
-    console.log('🔥 setupEventListeners call #' + (window.rendererSetupCount = (window.rendererSetupCount || 0) + 1));
-    console.log('🔥 GAME_EVENTS.PIECE_HARD_DROP =', GAME_EVENTS.PIECE_HARD_DROP);
+    // Hard drop event log removed
+    // Hard drop event log removed
+    // Hard drop event log removed
     eventSystem.on(GAME_EVENTS.PIECE_HARD_DROP, (event) => {
       console.log('🚀 Hard drop event received:', event.data);
       

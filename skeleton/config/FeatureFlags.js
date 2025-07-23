@@ -40,17 +40,17 @@ class FeatureFlags {
         this.flags.set('USE_NEW_METRICS_SYSTEM', true);
         this.flags.set('USE_NEW_GAME_BOARD_CORE', true);
 
-        // Phase 4: Rendering Systems
-        this.flags.set('PHASE_4_ACTIVE', false);
-        this.flags.set('USE_NEW_CANVAS_RENDERER', false);
-        this.flags.set('USE_NEW_THEME_APPLIER', false);
-        this.flags.set('USE_NEW_COORDINATES_CALCULATOR', false);
+        // Phase 4: Rendering Systems ✅ ACTIVATED
+        this.flags.set('PHASE_4_ACTIVE', true);
+        this.flags.set('USE_NEW_CANVAS_RENDERER', true);
+        this.flags.set('USE_NEW_THEME_APPLIER', true);
+        this.flags.set('USE_NEW_COORDINATES_CALCULATOR', true);
 
-        // Phase 5: UI Systems
-        this.flags.set('PHASE_5_ACTIVE', false);
-        this.flags.set('USE_NEW_UI_FACADE', false);
-        this.flags.set('USE_NEW_NOTIFICATION_MANAGER', false);
-        this.flags.set('USE_NEW_LINE_CLEAR_COORDINATOR', false);
+        // Phase 5: UI Systems ✅ ACTIVATED
+        this.flags.set('PHASE_5_ACTIVE', true);
+        this.flags.set('USE_NEW_UI_FACADE', true);
+        this.flags.set('USE_NEW_NOTIFICATION_MANAGER', true);
+        this.flags.set('USE_NEW_LINE_CLEAR_COORDINATOR', true);
 
         // Phase 6: Orchestration
         this.flags.set('PHASE_6_ACTIVE', false);
@@ -135,6 +135,19 @@ class FeatureFlags {
             return false;
         }
 
+        // Prevent disabling permanent flags (Phase 1-4 after implementation)
+        const permanentFlags = [
+            'PHASE_1_ACTIVE', 'USE_NEW_CONFIG_MANAGER', 'USE_NEW_SYSTEM_FACTORY',
+            'PHASE_2_ACTIVE', 'USE_NEW_GAME_MANAGER', 'USE_NEW_STORAGE_SYSTEM', 'USE_NEW_AUDIO_SYSTEM',
+            'PHASE_3_ACTIVE', 'USE_NEW_ANIMATION_SYSTEM', 'USE_NEW_METRICS_SYSTEM', 'USE_NEW_GAME_BOARD_CORE',
+            'PHASE_4_ACTIVE', 'USE_NEW_CANVAS_RENDERER', 'USE_NEW_THEME_APPLIER', 'USE_NEW_COORDINATES_CALCULATOR'
+        ];
+        
+        if (permanentFlags.includes(flagName)) {
+            this.log(`Cannot disable permanent flag: ${flagName}`);
+            return false;
+        }
+
         const wasEnabled = this.flags.get(flagName);
         this.flags.set(flagName, false);
         
@@ -173,7 +186,10 @@ class FeatureFlags {
             this.log(`Enabling Phase ${p}:`, phaseFlags);
             
             for (const flagName of phaseFlags) {
-                this.enable(flagName);
+                const result = this.enable(flagName);
+                if (!result && p === phaseNumber) {
+                    console.warn(`Failed to enable flag ${flagName} for Phase ${p}`);
+                }
             }
         }
 
@@ -183,25 +199,27 @@ class FeatureFlags {
 
     /**
      * Disable all flags for a specific phase and higher
+     * NOTE: Phase 1-4 are permanent after implementation and cannot be disabled
      */
     disablePhase(phaseNumber) {
-        // Phase 1 & 2 are permanent - cannot be disabled
-        if (phaseNumber <= 2) {
-            this.log(`Cannot disable Phase ${phaseNumber} - Phase 1 & 2 are permanent`);
+        // Phase 1-4 are permanent after implementation - cannot be disabled
+        if (phaseNumber <= 4) {
+            this.log(`Cannot disable Phase ${phaseNumber} - Phase 1-4 are permanent after implementation`);
             return;
         }
         
+        // Only disable the specified phase and higher, but respect permanent flags
         for (let p = phaseNumber; p <= 6; p++) {
             const phaseFlags = this.getPhaseFlags(p);
             
             this.log(`Disabling Phase ${p}:`, phaseFlags);
             
             for (const flagName of phaseFlags) {
-                this.disable(flagName);
+                this.disable(flagName); // This will respect permanent flag protection
             }
         }
 
-        this.phase = Math.max(2, phaseNumber - 1); // Never go below Phase 2
+        this.phase = Math.max(4, phaseNumber - 1); // Never go below Phase 4 after implementation
         this.persistFlags();
     }
 
@@ -359,7 +377,8 @@ class FeatureFlags {
     reset() {
         this.log('Resetting all flags to defaults');
         this.initializeDefaultFlags();
-        this.phase = 2; // Phase 1 & 2 remain permanently enabled
+        // Set phase based on what is actually enabled after initialization
+        this.phase = this.getCurrentPhase();
         this.debugMode = false;
         this.persistFlags();
     }

@@ -126,7 +126,15 @@ class ConfigManager {
             'GameBoardCore': 'board',
             'AudioSystem': 'audio',
             'GameManager': 'game',
-            'StorageSystem': 'storage'
+            'StorageSystem': 'storage',
+            // Phase 4: Rendering Systems
+            'ThemeApplier': 'rendering',
+            'CoordinatesCalculator': 'rendering',
+            'CanvasRenderer': 'rendering',
+            // Phase 5: UI Systems  
+            'UIFacade': 'rendering',
+            'NotificationManager': 'rendering',
+            'LineClearCoordinator': 'animation'
         };
 
         const configKey = systemConfigMap[systemName] || systemName.toLowerCase();

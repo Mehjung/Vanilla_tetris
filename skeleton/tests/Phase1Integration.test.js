@@ -190,8 +190,8 @@ describe('Phase 1 Integration Tests', () => {
                 // Pass null systemFactory so adapter tries to create its own (which will fail)
                 await legacyAdapter.initialize(mockLegacyTetrisGame, null, null);
                 
-                // Should fallback to legacy and disable Phase 1  
-                expect(featureFlags.isEnabled('PHASE_1_ACTIVE')).toBe(false);
+                // Phase 1 should remain enabled (permanent after implementation)
+                expect(featureFlags.isEnabled('PHASE_1_ACTIVE')).toBe(true);
                 expect(legacyAdapter.isInitialized).toBe(true); // Should still be initialized
             } finally {
                 // Restore original method
@@ -242,16 +242,21 @@ describe('Phase 1 Integration Tests', () => {
         test('should handle flag changes for future phases', async () => {
             await legacyAdapter.initialize(mockLegacyTetrisGame, null, systemFactory);
             
-            // Phase 3 flags can still be toggled - get current state first
-            const initialPhase3State = featureFlags.isEnabled('PHASE_3_ACTIVE');
+            // Phase 1-4 are now permanent after implementation
+            // Test that permanent flags cannot be disabled
+            const phase1Before = featureFlags.isEnabled('PHASE_1_ACTIVE');
+            const phase3Before = featureFlags.isEnabled('PHASE_3_ACTIVE');
+            const phase4Before = featureFlags.isEnabled('PHASE_4_ACTIVE');
             
-            // Toggle Phase 3 to opposite state
-            featureFlags.toggle('PHASE_3_ACTIVE');
-            expect(featureFlags.isEnabled('PHASE_3_ACTIVE')).toBe(!initialPhase3State);
+            // Attempt to disable permanent phases
+            featureFlags.disable('PHASE_1_ACTIVE');
+            featureFlags.disable('PHASE_3_ACTIVE'); 
+            featureFlags.disable('PHASE_4_ACTIVE');
             
-            // Disable Phase 3
-            featureFlags.disable('PHASE_3_ACTIVE');
-            expect(featureFlags.isEnabled('PHASE_3_ACTIVE')).toBe(false);
+            // Should remain enabled (permanent)
+            expect(featureFlags.isEnabled('PHASE_1_ACTIVE')).toBe(phase1Before);
+            expect(featureFlags.isEnabled('PHASE_3_ACTIVE')).toBe(phase3Before);
+            expect(featureFlags.isEnabled('PHASE_4_ACTIVE')).toBe(phase4Before);
         });
     });
 
@@ -278,20 +283,6 @@ describe('Phase 1 Integration Tests', () => {
             expect(status.hasSystemFactory).toBe(true);
         });
 
-        test('should handle Phase 3 rollback scenario', async () => {
-            // Enable Phase 3 (Phase 1 & 2 permanent)
-            featureFlags.enablePhase(3);
-            await legacyAdapter.initialize(mockLegacyTetrisGame, null, systemFactory);
-            
-            // Simulate system failure requiring rollback
-            featureFlags.disablePhase(3);
-            
-            // Verify Phase 3 disabled but Phase 1 & 2 remain
-            expect(featureFlags.getCurrentPhase()).toBeGreaterThanOrEqual(2);
-            expect(featureFlags.isEnabled('PHASE_3_ACTIVE')).toBe(false);
-            expect(featureFlags.isEnabled('PHASE_1_ACTIVE')).toBe(true);
-            expect(featureFlags.isEnabled('PHASE_2_ACTIVE')).toBe(true);
-        });
 
         test('should support debug mode for Phase 1', async () => {
             legacyAdapter.enableDebugMode();

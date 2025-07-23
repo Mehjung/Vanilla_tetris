@@ -7,6 +7,11 @@
  * - Configure test environment
  */
 
+// Set test environment
+if (typeof process !== 'undefined') {
+    process.env.NODE_ENV = 'test';
+}
+
 // Simple mock implementations without jest.fn() for setup
 const createMockFunction = (defaultBehavior) => {
     const mockFn = (...args) => {
