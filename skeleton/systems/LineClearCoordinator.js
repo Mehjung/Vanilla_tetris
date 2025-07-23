@@ -18,7 +18,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
  */
 export default class LineClearCoordinator extends IGameSystem {
     constructor() {
-        super('LineClearCoordinator', ['AnimationSystem', 'GameBoardCore', 'NotificationManager', 'EventSystem']);
+        super('LineClearCoordinator', ['AnimationSystem', 'GameBoardCore', 'NotificationManager']);
         
         // Line clear state
         this.activeClear = null;
@@ -44,8 +44,8 @@ export default class LineClearCoordinator extends IGameSystem {
         this.animationSystem = this.getDependency('AnimationSystem');
         this.gameBoardCore = this.getDependency('GameBoardCore');
         this.notificationManager = this.getDependency('NotificationManager');
-        // Get EventSystem via dependency injection
-        this.eventSystem = this.getDependency('EventSystem');
+        // Get EventSystem via systemFactory
+        this.eventSystem = this.systemFactory.eventSystem;
         
         // Setup event listeners for line clear detection
         this.setupEventListeners();
@@ -212,36 +212,7 @@ export default class LineClearCoordinator extends IGameSystem {
         }
     }
 
-    createAnimationSequence(clear) {
-        const { lines, count } = clear;
-        
-        return [
-            // Phase 1: Flash lines (visual feedback)
-            {
-                type: 'flash',
-                target: 'lines',
-                lines: lines,
-                duration: this.animationConfig.flashInterval * 3,
-                interval: this.animationConfig.flashInterval
-            },
-            
-            // Phase 2: Fade out cleared lines
-            {
-                type: 'fadeOut',
-                target: 'lines', 
-                lines: lines,
-                duration: this.animationConfig.fadeOutDuration
-            },
-            
-            // Phase 3: Collapse remaining lines
-            {
-                type: 'collapse',
-                target: 'board',
-                lines: lines,
-                duration: this.animationConfig.clearDuration - this.animationConfig.fadeOutDuration
-            }
-        ];
-    }
+    // createAnimationSequence removed - AnimationSystem handles animation internally
 
     // === Animation Event Handlers ===
 
@@ -250,55 +221,13 @@ export default class LineClearCoordinator extends IGameSystem {
         // Could emit events for other systems to react
     }
 
-    // onAnimationComplete moved to line ~317 with proper data parameter
 
     onAnimationCancelled() {
         console.log('LineClearCoordinator: Animation was cancelled');
         this.cancelActiveClear();
     }
 
-    // === Clear Finalization ===
-
-    finalizeClear() {
-        if (!this.activeClear) {
-            return;
-        }
-
-        const clear = this.activeClear;
-        console.log(`LineClearCoordinator: Finalizing clear of ${clear.count} lines`);
-
-        try {
-            // Step 1: Actually remove lines from GameBoardCore
-            const success = this.gameBoardCore.removeLines(clear.lines);
-            
-            if (!success) {
-                console.error('LineClearCoordinator: Failed to remove lines from board');
-                this.cancelActiveClear();
-                return;
-            }
-
-            // Step 2: Calculate and emit scoring
-            this.processScoring(clear);
-            
-            // Step 3: Show notifications
-            this.showClearNotifications(clear);
-            
-            // Step 4: Record in history
-            this.recordClearHistory(clear);
-            
-            // Step 5: Emit completion events
-            this.emitClearEvents(clear);
-            
-            // Step 6: Clean up
-            this.activeClear = null;
-            
-            console.log('LineClearCoordinator: Line clear finalized successfully');
-            
-        } catch (error) {
-            console.error('LineClearCoordinator: Error during clear finalization:', error);
-            this.cancelActiveClear();
-        }
-    }
+    // finalizeClear removed - functionality integrated into onAnimationComplete
 
     // === Animation Event Handlers ===
     
@@ -312,12 +241,17 @@ export default class LineClearCoordinator extends IGameSystem {
         
         if (removeResult.success) {
             // Emit completion event for scoring system
-            this.eventSystem?.emit('LINES_CLEARED', {
-                lines: this.activeClear.lines,
-                count: this.activeClear.count,
-                points: this.calculatePoints(this.activeClear),
-                clearType: this.activeClear.type
-            });
+            console.log(`🎆 [LINE CLEAR COORDINATOR] Emitting LINES_CLEARED event for ${this.activeClear.count} lines`);
+            if (this.eventSystem) {
+                this.eventSystem.emit('LINES_CLEARED', {
+                    lines: this.activeClear.lines,
+                    count: this.activeClear.count,
+                    points: this.calculatePoints(this.activeClear),
+                    clearType: this.activeClear.type
+                });
+            } else {
+                console.error('❌ LineClearCoordinator: EventSystem not available for LINES_CLEARED event!');
+            }
             
             console.log(`LineClearCoordinator: Line clear completed successfully`);
         }
@@ -358,7 +292,6 @@ export default class LineClearCoordinator extends IGameSystem {
         return basePoints[clear.count] || 0;
     }
 
-    // markLinesForClearing removed - now handled by GameBoardCore via MARK_LINES_FOR_CLEARING event
 
     resetLinesVisualState(lines) {
         if (!this.gameBoardCore) {
@@ -398,74 +331,9 @@ export default class LineClearCoordinator extends IGameSystem {
         }
     }
 
-    processScoring(clear) {
-        // Calculate base score
-        const basePoints = this.calculateBaseScore(clear.count);
-        
-        // Apply multipliers
-        const multiplier = clear.options.multiplier || 1;
-        const finalScore = basePoints * multiplier;
-        
-        // Emit scoring event
-        if (this.systemFactory) {
-            // Could emit to scoring system here
-            console.log(`LineClearCoordinator: Scored ${finalScore} points (${basePoints} × ${multiplier})`);
-        }
-    }
-
-    calculateBaseScore(lineCount) {
-        const baseScores = {
-            1: 100,
-            2: 300,
-            3: 500,
-            4: 800
-        };
-        
-        return baseScores[lineCount] || lineCount * 100;
-    }
-
-    showClearNotifications(clear) {
-        if (!this.notificationManager) {
-            return;
-        }
-
-        // Show line clear notification
-        this.notificationManager.showLinesClear(clear.count);
-        
-        // Show special notifications for Tetris
-        if (clear.options.isTetris) {
-            this.notificationManager.showAchievement(
-                'TETRIS!',
-                '4 lines cleared!',
-                '🎯'
-            );
-        }
-    }
-
-    recordClearHistory(clear) {
-        this.clearHistory.push({
-            timestamp: Date.now(),
-            lines: clear.lines,
-            count: clear.count,
-            type: clear.options.clearType,
-            duration: Date.now() - clear.startTime
-        });
-
-        // Keep history limited
-        if (this.clearHistory.length > 50) {
-            this.clearHistory.shift();
-        }
-    }
-
-    emitClearEvents(clear) {
-        // Emit events for other systems
-        console.log('LineClearCoordinator: Emitting clear completion events');
-        
-        // Could emit via event system:
-        // - LINE_CLEAR_COMPLETE
-        // - SCORE_UPDATE
-        // - STATS_UPDATE
-    }
+    // processScoring, showClearNotifications, recordClearHistory, emitClearEvents removed
+    // - These were only called by finalizeClear which is no longer used
+    // - Scoring is handled by GameManager via LINES_CLEARED event
 
     resetState() {
         this.cancelActiveClear();

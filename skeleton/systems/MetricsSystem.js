@@ -136,13 +136,15 @@ export default class MetricsSystem extends IGameSystem {
 
         // Game state events
         this.eventSystem.on('GAME_START', () => this.onGameStart());
+        this.eventSystem.on('FIRST_GAME_START', () => this.onGameStart()); // CRITICAL: First game start is the real game start
         this.eventSystem.on('GAME_END', (data) => this.onGameEnd(data));
         this.eventSystem.on('GAME_PAUSE', () => this.onGamePause());
         this.eventSystem.on('GAME_RESUME', () => this.onGameResume());
 
-        // Gameplay events
-        this.eventSystem.on('PIECE_PLACED', (data) => this.onPiecePlaced(data));
-        this.eventSystem.on('LINE_CLEAR_COMPLETE', (data) => this.onLineClear(data));
+        // Gameplay events (using correct event names from the system)
+        this.eventSystem.on('PIECE_SPAWNED', (data) => this.onPieceSpawned(data));
+        this.eventSystem.on('PIECE_LOCKED', (data) => this.onPieceLocked(data));
+        this.eventSystem.on('LINES_CLEARED', (data) => this.onLineClear(data));
         this.eventSystem.on('LEVEL_UP', (data) => this.onLevelUp(data));
         this.eventSystem.on('SCORE_UPDATE', (data) => this.onScoreUpdate(data));
 
@@ -179,6 +181,8 @@ export default class MetricsSystem extends IGameSystem {
         this.performance.measurements = [];
         
         this.sessionStats.gamesPlayed++;
+        
+        console.log(`📊 [METRICS] Game started - startTime set to: ${this.currentGame.startTime}`);
     }
 
     onGameEnd(data) {
@@ -215,10 +219,17 @@ export default class MetricsSystem extends IGameSystem {
 
     // === Gameplay Event Handlers ===
 
-    onPiecePlaced(data) {
-        console.log(`📊 [NEW METRICS SYSTEM] Piece placed: ${data.piece || 'unknown'} (Total pieces: ${this.currentGame.pieces + 1})`);
+    onPieceSpawned(data) {
+        // Track piece spawning for PPS calculation
         this.currentGame.pieces++;
-        this.trackPlayerAction({ type: 'piece_placement', timestamp: Date.now() });
+        this.trackPlayerAction({ type: 'piece_spawn' });
+        this.updatePerformanceMetrics();
+        console.log(`📊 [METRICS] Piece spawned - Total pieces: ${this.currentGame.pieces}`);
+    }
+
+    onPieceLocked(data) {
+        console.log(`📊 [METRICS] Piece locked: ${data.piece?.type || 'unknown'}`);
+        this.trackPlayerAction({ type: 'piece_lock', timestamp: Date.now() });
         this.updatePerformanceMetrics();
     }
 
@@ -309,20 +320,26 @@ export default class MetricsSystem extends IGameSystem {
         const now = Date.now();
         const gameTime = (now - this.currentGame.startTime) / 1000; // seconds
         
-        if (gameTime > 0) {
+        if (gameTime > 0 && this.currentGame.startTime) {
             // Calculate PPS (Pieces Per Second)
             this.performance.pps = this.currentGame.pieces / gameTime;
             
-            // Calculate APM (Actions Per Minute) from recent measurements
-            const recentActions = this.performance.measurements.filter(m => 
-                now - m.timestamp <= 60000
+            // Calculate APM (Actions Per Minute) - gleitender Durchschnitt über tatsächliche Zeitspanne
+            const recentPlayerActions = this.performance.measurements.filter(m => 
+                now - m.timestamp <= 60000 && 
+                ['move', 'rotate', 'drop', 'hold'].includes(m.type) // Only count real player actions
             );
-            this.performance.apm = recentActions.length;
+            
+            // APM = (Aktionen in Zeitfenster) / (tatsächliche Zeit in Minuten)
+            const timeWindowMinutes = Math.min(gameTime / 60, 1); // Max 1 Minute Fenster
+            this.performance.apm = timeWindowMinutes > 0 ? (recentPlayerActions.length / timeWindowMinutes) : 0;
             
             // Calculate efficiency (lines per piece)
             this.performance.efficiency = this.currentGame.pieces > 0 
                 ? this.currentGame.lines / this.currentGame.pieces 
                 : 0;
+                
+            console.log(`📊 [METRICS DEBUG] PPS: ${this.performance.pps.toFixed(2)}, APM: ${this.performance.apm}, Pieces: ${this.currentGame.pieces}, Time: ${gameTime.toFixed(1)}s`);
         }
     }
 
@@ -433,6 +450,13 @@ export default class MetricsSystem extends IGameSystem {
     // === Data Access Methods ===
 
     getCurrentGameMetrics() {
+        // Update live game time for UI display
+        if (this.currentGame.startTime) {
+            this.currentGame.gameTime = Date.now() - this.currentGame.startTime;
+        } else {
+            console.warn(`📊 [METRICS WARNING] No startTime set - currentGame:`, this.currentGame);
+        }
+        
         return {
             ...this.currentGame,
             performance: { ...this.performance },

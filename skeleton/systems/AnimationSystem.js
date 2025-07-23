@@ -15,7 +15,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
  */
 export default class AnimationSystem extends IGameSystem {
     constructor() {
-        super('AnimationSystem', ['EventSystem']);
+        super('AnimationSystem', []);
     }
 
     async onInitialize() {
@@ -34,8 +34,8 @@ export default class AnimationSystem extends IGameSystem {
             timers: new Map()
         };
 
-        // Get EventSystem via dependency injection
-        this.eventSystem = this.getDependency('EventSystem');
+        // Get EventSystem via systemFactory
+        this.eventSystem = this.systemFactory.eventSystem;
         this.setupEventListeners();
         
         this.log('AnimationSystem initialized');
@@ -64,10 +64,7 @@ export default class AnimationSystem extends IGameSystem {
     setupEventListeners() {
         if (!this.eventSystem) return;
 
-        // Listen for line clear requests
-        this.eventSystem.on('LINE_CLEAR_REQUEST', (data) => {
-            this.startLineClearAnimation(data.lines, data.context);
-        });
+        // Note: LineClearCoordinator calls startLineClearAnimation directly
 
         // Listen for animation cancel requests  
         this.eventSystem.on('GAME_STATE_CHANGE', (data) => {

@@ -22,7 +22,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
  */
 export default class GameBoardCore extends IGameSystem {
     constructor() {
-        super('GameBoardCore', ['AnimationSystem', 'MetricsSystem', 'EventSystem']);
+        super('GameBoardCore', ['AnimationSystem', 'MetricsSystem']);
     }
 
     async onInitialize() {
@@ -32,10 +32,12 @@ export default class GameBoardCore extends IGameSystem {
             bufferZone: 4 // Hidden rows above visible area
         };
 
+        // Get dependencies using the working pattern (like MetricsSystem)
         this.animationSystem = this.dependentSystems.AnimationSystem;
         this.metricsSystem = this.dependentSystems.MetricsSystem;
-        // Get EventSystem via dependency injection
-        this.eventSystem = this.getDependency('EventSystem');
+        this.eventSystem = this.systemFactory.eventSystem;
+        
+        console.log('GameBoardCore: Dependencies initialized');
 
         // Initialize board state
         this.initializeBoardState();
@@ -78,9 +80,6 @@ export default class GameBoardCore extends IGameSystem {
     setupEventListeners() {
         if (!this.eventSystem) return;
 
-        // Note: Line removal is handled by LineClearCoordinator calling removeLines() directly
-
-        // Note: Animation cancellation not needed in new architecture
 
         // Listen for game state changes
         this.eventSystem.on('GAME_RESET', () => this.resetBoard());
@@ -159,7 +158,32 @@ export default class GameBoardCore extends IGameSystem {
      * Legacy-compatible method for PieceSystem
      */
     checkPiecePosition(piece, position) {
-        return this.isValidPosition(piece, position);
+        const result = this.isValidPosition(piece, position);
+        
+        // DEBUG: Log collision details when position is invalid
+        if (!result && piece && position) {
+            console.log(`🔍 [COLLISION DEBUG] Position (${position.x}, ${position.y}) invalid for ${piece.type}`);
+            
+            // Check which cells are causing collision
+            const shape = piece.getCurrentShape();
+            for (let row = 0; row < shape.length; row++) {
+                for (let col = 0; col < shape[row].length; col++) {
+                    if (shape[row][col] === 1) {
+                        const boardX = position.x + col;
+                        const boardY = position.y + row;
+                        
+                        if (boardY >= 0 && boardY < this.height && boardX >= 0 && boardX < this.width) {
+                            const cell = this.grid[boardY][boardX];
+                            if (cell.type === this.CELL_TYPE.FILLED) {
+                                console.log(`🔍 [COLLISION DEBUG] Collision at board pos (${boardX}, ${boardY}) - Cell:`, cell);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        return result;
     }
 
     /**
@@ -204,7 +228,6 @@ export default class GameBoardCore extends IGameSystem {
         return { x: position.x, y: ghostY };
     }
 
-    // First lockPiece method removed - unified into single method below
 
     /**
      * Check for completed lines (pure function)
@@ -230,11 +253,6 @@ export default class GameBoardCore extends IGameSystem {
         return completedLines;
     }
 
-    // startLineClearProcess removed - now handled by LineClearCoordinator via events
-
-    // processLineClearCompletion removed - now handled by LineClearCoordinator
-
-    // cancelLineClearProcess removed - now handled by LineClearCoordinator
 
     /**
      * Check for perfect clear (empty board)
@@ -254,14 +272,12 @@ export default class GameBoardCore extends IGameSystem {
      * Check for game over condition
      */
     checkGameOver() {
-        // Check if any filled cells are in the visible buffer zone (danger area)
-        for (let row = 0; row < this.config.bufferZone; row++) {
-            for (let col = 0; col < this.width; col++) {
-                if (this.grid[row][col].type === this.CELL_TYPE.FILLED) {
-                    return true;
-                }
-            }
-        }
+        // CORRECT TETRIS RULE: Game Over only occurs when spawn position is blocked
+        // Don't check buffer zone automatically - only check during piece spawn
+        // This method is called after piece lock, but should not trigger game over
+        // Game over is handled in PieceSystem.spawnNextPiece() when spawn fails
+        
+        // For now, return false - Game Over is handled by spawn failure in PieceSystem
         return false;
     }
 
@@ -475,13 +491,18 @@ export default class GameBoardCore extends IGameSystem {
         // Emit board state change for metrics
         this.emitBoardAnalysis();
 
-        // Emit piece locked event  
-        this.eventSystem.emit('PIECE_LOCKED', {
-            piece: piece,
-            position: position,
-            linesFound: completedLines.length,
-            timestamp: timestamp
-        });
+        // Emit piece locked event
+        if (this.eventSystem) {
+            this.eventSystem.emit('PIECE_LOCKED', {
+                piece: piece,
+                position: position,
+                linesFound: completedLines.length,
+                timestamp: timestamp
+            });
+            console.log(`GameBoardCore: PIECE_LOCKED event emitted for ${piece.type} piece`);
+        } else {
+            console.error('GameBoardCore: EventSystem not available for PIECE_LOCKED event');
+        }
 
         console.log(`🎲 [NEW GAME BOARD CORE] Piece locked successfully`);
         
@@ -637,30 +658,6 @@ export default class GameBoardCore extends IGameSystem {
     async reset() {
         this.resetBoard();
         return true;
-    }
-
-    async movePiece(dx, dy) {
-        // Placeholder: In full implementation, this would handle piece movement
-        console.debug(`GameBoardCore: movePiece(${dx}, ${dy}) - placeholder`);
-        return true; // Simulate successful move
-    }
-
-    async hardDrop() {
-        // Placeholder: In full implementation, this would handle hard drop
-        console.debug('GameBoardCore: hardDrop() - placeholder');
-        return 8; // Simulate drop distance
-    }
-
-    async rotatePiece(direction) {
-        // Placeholder: In full implementation, this would handle piece rotation
-        console.debug(`GameBoardCore: rotatePiece(${direction}) - placeholder`);
-        return true; // Simulate successful rotation
-    }
-
-    async holdPiece() {
-        // Placeholder: In full implementation, this would handle hold functionality
-        console.debug('GameBoardCore: holdPiece() - placeholder');
-        return true; // Simulate successful hold
     }
 
     log(message, data = null) {

@@ -326,6 +326,7 @@ export default class PieceSystem extends IGameSystem {
     async onInitialize() {
         this.gameBoardCore = this.getDependency('GameBoardCore');
         this.animationSystem = this.getDependency('AnimationSystem');
+        this.eventSystem = this.systemFactory.eventSystem;
         
         // Setup event coordination
         this.setupEventListeners();
@@ -379,15 +380,11 @@ export default class PieceSystem extends IGameSystem {
             this.lockDelayTimer += deltaTime;
             
             if (this.lockDelayTimer >= this.lockDelay) {
-                console.log('PieceSystem: Lock delay expired - locking piece');
+                console.log('🔒 [PIECE SYSTEM] Lock delay expired - locking piece');
                 this.lockCurrentPiece();
                 
-                // Auto-spawn next piece (Industry Standard)
-                const spawnResult = this.spawnNextPiece();
-                if (!spawnResult.success) {
-                    console.log('PieceSystem: Game Over - cannot spawn next piece');
-                    this.triggerGameOver();
-                }
+                // REMOVED: Auto-spawn - now handled by GameOrchestrator via events
+                // Events: PIECE_LOCKED → GameOrchestrator → spawnNextPiece()
             }
         }
     }
@@ -458,7 +455,17 @@ export default class PieceSystem extends IGameSystem {
         this.updateGhostPiece();
         this.pieceStats.piecesSpawned++;
         
-        console.log(`PieceSystem: Spawned ${piece.type} piece at (${piece.x}, ${piece.y})`);
+        console.log(`🚀 [PIECE SYSTEM] Spawned ${piece.type} piece at (${piece.x}, ${piece.y})`);
+        console.log(`🚀 [PIECE SYSTEM] CurrentPiece is now:`, this.currentPiece ? this.currentPiece.type : 'null');
+        
+        // Emit piece spawn event for UI updates
+        if (this.eventSystem) {
+            this.eventSystem.emit('PIECE_SPAWNED', {
+                piece: this.currentPiece,
+                nextPieces: this.generator.getPreviewPieces(),
+                ghostPiece: this.ghostPiece
+            });
+        }
         
         return {
             success: true,
@@ -623,20 +630,30 @@ export default class PieceSystem extends IGameSystem {
         const pieceToLock = this.currentPiece.clone();
         this.clearLockDelayTimer();
         
+        // Store piece type for logging before clearing
+        const pieceType = this.currentPiece.type;
+        
+        // CRITICAL: Clear currentPiece BEFORE locking to prevent collision issues
+        // This ensures the locked piece doesn't interfere with the next spawn check
+        this.currentPiece = null;
+        this.ghostPiece = null;
+        
         // Lock piece to board
         const lockResult = this.gameBoardCore.lockPiece(pieceToLock);
         
         if (lockResult.success) {
-            this.currentPiece = null;
-            this.ghostPiece = null;
+            console.log(`🔒 [PIECE SYSTEM] Locked ${pieceType} piece and cleared current piece`);
+            
             this.holdSystem.enableHold(); // Allow hold for next piece
             this.pieceStats.piecesLocked++;
             
-            console.log(`PieceSystem: Locked ${pieceToLock.type} piece`);
             return true;
+        } else {
+            // If lock failed, restore the piece (shouldn't happen normally)
+            this.currentPiece = pieceToLock;
+            console.error(`❌ [PIECE SYSTEM] Failed to lock ${pieceType} piece, restored currentPiece`);
+            return false;
         }
-        
-        return false;
     }
 
     // === Helper Methods ===

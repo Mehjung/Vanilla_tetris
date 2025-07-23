@@ -18,7 +18,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
  */
 export default class UIFacade extends IGameSystem {
     constructor() {
-        super('UIFacade', ['NotificationManager', 'EventSystem']);
+        super('UIFacade', ['NotificationManager']);
         
         // UI State
         this.currentGameData = null;
@@ -34,7 +34,7 @@ export default class UIFacade extends IGameSystem {
         
         // Get dependencies
         this.notificationManager = this.getDependency('NotificationManager');
-        this.eventSystem = this.getDependency('EventSystem');
+        this.eventSystem = this.systemFactory.eventSystem;
         
         // Cache UI elements
         this.cacheUIElements();
@@ -99,6 +99,11 @@ export default class UIFacade extends IGameSystem {
         
         if (this.uiElements.lines) {
             this.uiElements.lines.textContent = String(gameData.lines || 0);
+        }
+        
+        // Update metrics if available
+        if (gameData.metrics) {
+            this.updateMetricsDisplay(gameData.metrics);
         }
     }
 
@@ -225,6 +230,43 @@ export default class UIFacade extends IGameSystem {
         this.showNotification('info', 'Settings applied', '', 2000);
     }
 
+    /**
+     * Updates metrics display (PPS, APM, Zeit)
+     */
+    updateMetricsDisplay(metrics) {
+        if (!metrics) return;
+        
+        // Update PPS (Pieces Per Second)
+        if (this.uiElements.pps && metrics.performance) {
+            const pps = Math.round((metrics.performance.pps || 0) * 100) / 100; // 2 decimal places
+            this.uiElements.pps.textContent = String(pps);
+        }
+        
+        // Update APM (Actions Per Minute)
+        if (this.uiElements.apm && metrics.performance) {
+            const apm = Math.round(metrics.performance.apm || 0);
+            this.uiElements.apm.textContent = String(apm);
+        }
+        
+        // Update Zeit (Game Time)
+        if (this.uiElements.time && metrics.gameTime !== undefined) {
+            const timeSeconds = Math.floor(metrics.gameTime / 1000);
+            const minutes = Math.floor(timeSeconds / 60);
+            const seconds = timeSeconds % 60;
+            const timeString = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            this.uiElements.time.textContent = timeString;
+            console.log(`🕒 [UI TIME DEBUG] GameTime: ${metrics.gameTime}ms → Display: ${timeString}`);
+        }
+        
+        // Update efficiency if available
+        if (this.uiElements.efficiency && metrics.performance) {
+            const efficiency = Math.round((metrics.performance.efficiency || 0) * 100);
+            this.uiElements.efficiency.textContent = efficiency + '%';
+        }
+        
+        console.log('🎯 [UI FACADE] Updated metrics display - PPS:', metrics.performance?.pps, 'APM:', metrics.performance?.apm, 'Time:', metrics.gameTime);
+    }
+
     // === Private Helper Methods ===
 
     cacheUIElements() {
@@ -236,7 +278,14 @@ export default class UIFacade extends IGameSystem {
             nextPiece: document.getElementById('next-1'), // First next piece canvas
             holdPiece: document.getElementById('hold-canvas'), // Hold canvas
             settingsPanel: document.getElementById('settings-panel'),
-            gameBoard: document.getElementById('game-canvas') // Main game canvas
+            gameBoard: document.getElementById('game-canvas'), // Main game canvas
+            
+            // Metrics elements (optional)
+            pps: document.getElementById('pps'),
+            apm: document.getElementById('apm'), 
+            time: document.getElementById('time'),
+            efficiency: document.getElementById('efficiency'),
+            metrics: document.getElementById('metrics-panel')
         };
 
         // Log missing elements for debugging

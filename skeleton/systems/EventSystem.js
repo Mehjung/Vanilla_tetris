@@ -10,8 +10,6 @@ import IGameSystem from '../interfaces/IGameSystem.js';
 export default class EventSystem extends IGameSystem {
     constructor() {
         super('EventSystem', []); // No dependencies
-        
-        this.legacyEventSystem = null;
     }
 
     async onInitialize() {

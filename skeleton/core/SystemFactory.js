@@ -137,6 +137,13 @@ class SystemFactory {
 
             // 4. Store instance
             this.systemInstances.set(name, systemInstance);
+            
+            // Special case: Store EventSystem as direct property for systemFactory.eventSystem access
+            if (name === 'EventSystem') {
+                this.eventSystem = systemInstance;
+                console.log('SystemFactory: EventSystem stored as direct property');
+            }
+            
             state.status = 'ready';
 
             // SystemFactory log removed

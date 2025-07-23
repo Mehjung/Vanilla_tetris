@@ -62,6 +62,7 @@
   "license": "MIT",
   "devDependencies": {
     "cross-env": "^7.0.3",
+    "dependency-cruiser": "^16.10.4",
     "eslint": "^8.42.0",
     "jest": "^29.5.0",
     "jest-environment-jsdom": "^30.0.5",

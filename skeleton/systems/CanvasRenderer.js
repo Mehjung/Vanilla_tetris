@@ -74,11 +74,12 @@ class CanvasRenderer extends IGameSystem {
         }
         
         this.setupCanvas();
-        this.startRenderLoop();
+        // NOTE: Using manual render calls from GameOrchestrator instead of automatic loop
+        // this.startRenderLoop(); // DISABLED - conflicts with manual rendering
     }
 
     async onStart() {
-        console.log('🎨 CanvasRenderer: Started rendering loop');
+        console.log('🎨 CanvasRenderer: Ready for manual rendering');
         this.isRendering = true;
     }
 
@@ -354,39 +355,7 @@ class CanvasRenderer extends IGameSystem {
         }
     }
 
-    async renderPiece(piece, position, alpha = 1) {
-        if (!piece) return;
-        
-        const themeApplier = this.getDependency('ThemeApplier');
-        const coordsCalc = this.getDependency('CoordinatesCalculator');
-        
-        const shape = piece.getCurrentShape();
-        const color = themeApplier.getPieceColor(piece.type, piece.color);
-        const borderColor = themeApplier.getPieceBorderColor(piece.type);
-        
-        for (let row = 0; row < shape.length; row++) {
-            for (let col = 0; col < shape[row].length; col++) {
-                if (shape[row][col]) {
-                    const coords = coordsCalc.getCellCoordinates(
-                        position.x + col,
-                        position.y + row
-                    );
-                    
-                    this.queueFillRect(
-                        coords.x, coords.y,
-                        coords.width, coords.height,
-                        color, alpha
-                    );
-                    
-                    this.queueStrokeRect(
-                        coords.x, coords.y,
-                        coords.width, coords.height,
-                        borderColor, 1, alpha
-                    );
-                }
-            }
-        }
-    }
+    // Removed duplicate renderPiece method - using the one below
 
     async renderParticleEffect(particles) {
         const themeApplier = this.getDependency('ThemeApplier');
@@ -462,10 +431,10 @@ class CanvasRenderer extends IGameSystem {
         this.ctx.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
         
         try {
-            // Render game elements
+            // Render game elements (correct Z-order: back to front)
             this.renderGameBoard();
-            this.renderCurrentPiece();
-            this.renderGhostPiece();
+            this.renderGhostPiece();      // Ghost piece in background
+            this.renderCurrentPiece();    // Current piece in foreground
             
             // Process any queued render operations
             if (this.renderQueue.length > 0) {
@@ -572,7 +541,8 @@ class CanvasRenderer extends IGameSystem {
         const offsetY = 0;   // Match board offset
 
         const cells = piece.getCells();
-        
+        if (cells.length === 0) return;
+
         this.ctx.globalAlpha = alpha;
         
         for (const cell of cells) {
@@ -595,16 +565,7 @@ class CanvasRenderer extends IGameSystem {
         this.ctx.globalAlpha = 1.0; // Reset alpha
     }
 
-    processRenderQueue() {
-        // Simple render queue processing
-        // In a full implementation, this would handle the render commands
-        const queueLength = this.renderQueue.length;
-        this.renderQueue = []; // Clear queue after processing
-        
-        if (queueLength > 0) {
-            console.debug(`CanvasRenderer: Processed ${queueLength} render commands`);
-        }
-    }
+    // Removed duplicate processRenderQueue method - using the one above
 }
 
 export default CanvasRenderer;

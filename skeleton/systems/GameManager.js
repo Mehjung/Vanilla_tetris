@@ -12,7 +12,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
 
 class GameManager extends IGameSystem {
     constructor() {
-        super('GameManager', ['ConfigManager', 'StorageSystem', 'EventSystem']);
+        super('GameManager', ['ConfigManager', 'StorageSystem']);
         
         // Core game state
         this.gameState = {
@@ -57,7 +57,7 @@ class GameManager extends IGameSystem {
     async onInitialize() {
         this.configManager = this.dependentSystems.ConfigManager;
         this.storageSystem = this.dependentSystems.StorageSystem;
-        this.eventSystem = this.getDependency('EventSystem');
+        this.eventSystem = this.systemFactory.eventSystem;
         
         // Load configuration
         const gameConfig = this.configManager.getSystemConfig('game');

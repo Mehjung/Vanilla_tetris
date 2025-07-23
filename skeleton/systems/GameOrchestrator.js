@@ -25,10 +25,7 @@ export default class GameOrchestrator extends IGameSystem {
         this.undoStack = [];
         this.redoStack = [];
         
-        // Event System
-        this.eventBus = new Map();
-        this.eventQueue = [];
-        this.isProcessingEvents = false;
+        // Remove internal event system - using DI EventSystem now
         
         // System References
         this.gameManager = null;
@@ -55,8 +52,7 @@ export default class GameOrchestrator extends IGameSystem {
         this.performanceMetrics = {
             frameCount: 0,
             averageFrameTime: 0,
-            commandsExecuted: 0,
-            eventsProcessed: 0
+            commandsExecuted: 0
         };
         
         // Game Start State
@@ -87,6 +83,7 @@ export default class GameOrchestrator extends IGameSystem {
         this.gameManager = this.getDependency('GameManager');
         this.storageSystem = this.getDependency('StorageSystem');
         this.audioSystem = this.getDependency('AudioSystem');
+        this.eventSystem = this.systemFactory.eventSystem;
         
         // Phase 3: Specialized Systems
         this.animationSystem = this.getDependency('AnimationSystem');
@@ -108,34 +105,8 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     setupEventSystem() {
-        // Core game events
-        this.registerEventType('GAME_START');
-        this.registerEventType('GAME_PAUSE');
-        this.registerEventType('GAME_RESUME');
-        this.registerEventType('GAME_OVER');
-        this.registerEventType('GAME_RESTART');
-        
-        // Piece events
-        this.registerEventType('PIECE_SPAWN');
-        this.registerEventType('PIECE_MOVE');
-        this.registerEventType('PIECE_ROTATE');
-        this.registerEventType('PIECE_DROP');
-        this.registerEventType('PIECE_LOCK');
-        
-        // Line clear events
-        this.registerEventType('LINES_DETECTED');
-        this.registerEventType('LINES_CLEARING');
-        this.registerEventType('LINES_CLEARED');
-        
-        // Score events
-        this.registerEventType('SCORE_UPDATE');
-        this.registerEventType('LEVEL_UP');
-        this.registerEventType('COMBO_UPDATE');
-        
-        // UI events
-        this.registerEventType('UI_UPDATE');
-        this.registerEventType('NOTIFICATION_SHOW');
-        this.registerEventType('THEME_CHANGE');
+        // No need to register event types - using DI EventSystem
+        console.log('GameOrchestrator: Using dependency-injected EventSystem');
     }
 
     setupCommandSystem() {
@@ -168,15 +139,30 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     registerEventListeners() {
-        // GameManager events
-        this.addEventListener('SCORE_UPDATE', this.onScoreUpdate.bind(this));
-        this.addEventListener('LEVEL_UP', this.onLevelUp.bind(this));
+        if (!this.eventSystem) {
+            console.error('GameOrchestrator: EventSystem not available for listeners');
+            return;
+        }
         
-        // LineClearCoordinator events
-        this.addEventListener('LINES_CLEARED', this.onLinesCleared.bind(this));
+        // Listen for piece lock events
+        this.eventSystem.on('PIECE_LOCKED', (data) => {
+            console.log('🎮 GameOrchestrator: PIECE_LOCKED event received:', data);
+            this.handlePieceLocked(data);
+        });
         
-        // UI events
-        this.addEventListener('UI_UPDATE', this.onUIUpdate.bind(this));
+        // Listen for line clear completion
+        this.eventSystem.on('LINES_CLEARED', (data) => {
+            console.log('🎮 GameOrchestrator: LINES_CLEARED event received:', data);
+            this.handleLinesCleared(data);
+        });
+        
+        // Listen for UI update events and forward to UIFacade
+        this.eventSystem.on('UI_UPDATE', (gameData) => {
+            console.log('🎮 GameOrchestrator: UI_UPDATE event received, forwarding to UIFacade');
+            this.onUIUpdate(gameData);
+        });
+        
+        console.log('GameOrchestrator: Event listeners registered');
     }
 
     async onStart() {
@@ -186,7 +172,7 @@ export default class GameOrchestrator extends IGameSystem {
         await this.startGameLoop();
         
         // Emit initial UI update
-        this.emitEvent('UI_UPDATE', this.getGameState());
+        this.eventSystem?.emit('UI_UPDATE', this.getGameState());
         
         // Show welcome message after a frame to ensure all systems are ready
         requestAnimationFrame(() => {
@@ -226,8 +212,7 @@ export default class GameOrchestrator extends IGameSystem {
             this.lastFrameTime = currentTime;
             
             
-            // Process events
-            this.processEventQueue();
+            // Events are handled by DI EventSystem
             
             // Update systems
             this.updateSystems();
@@ -253,6 +238,13 @@ export default class GameOrchestrator extends IGameSystem {
             // PURE ARCHITECTURE: Update PieceSystem with deltaTime for auto-dropping
             if (this.pieceSystem && this.deltaTime > 0) {
                 this.pieceSystem.update(this.deltaTime);
+            }
+            
+            // Update UI with live metrics every 500ms
+            this.metricsUpdateTimer = (this.metricsUpdateTimer || 0) + this.deltaTime;
+            if (this.metricsUpdateTimer >= 500) { // Update every 500ms
+                this.metricsUpdateTimer = 0;
+                this.eventSystem?.emit('UI_UPDATE', this.getGameState());
             }
         } else {
         }
@@ -294,9 +286,6 @@ export default class GameOrchestrator extends IGameSystem {
             this.commandHistory.push(command);
             this.performanceMetrics.commandsExecuted++;
             
-            // Emit command executed event
-            this.emitEvent('COMMAND_EXECUTED', { command, result });
-            
             return result;
             
         } catch (error) {
@@ -307,76 +296,7 @@ export default class GameOrchestrator extends IGameSystem {
         }
     }
 
-    // === Event System Implementation ===
-
-    registerEventType(eventType) {
-        if (!this.eventBus.has(eventType)) {
-            this.eventBus.set(eventType, []);
-        }
-    }
-
-    addEventListener(eventType, callback) {
-        if (!this.eventBus.has(eventType)) {
-            this.registerEventType(eventType);
-        }
-        this.eventBus.get(eventType).push(callback);
-    }
-
-    removeEventListener(eventType, callback) {
-        if (this.eventBus.has(eventType)) {
-            const listeners = this.eventBus.get(eventType);
-            const index = listeners.indexOf(callback);
-            if (index > -1) {
-                listeners.splice(index, 1);
-            }
-        }
-    }
-
-    emitEvent(eventType, data = null) {
-        const event = {
-            type: eventType,
-            data: data,
-            timestamp: Date.now()
-        };
-        
-        this.eventQueue.push(event);
-        
-        // Process immediately if not already processing
-        if (!this.isProcessingEvents) {
-            this.processEventQueue();
-        }
-    }
-
-    processEventQueue() {
-        if (this.isProcessingEvents || this.eventQueue.length === 0) {
-            return;
-        }
-        
-        this.isProcessingEvents = true;
-        
-        while (this.eventQueue.length > 0) {
-            const event = this.eventQueue.shift();
-            this.processEvent(event);
-            this.performanceMetrics.eventsProcessed++;
-        }
-        
-        this.isProcessingEvents = false;
-    }
-
-    processEvent(event) {
-        if (!this.eventBus.has(event.type)) {
-            return;
-        }
-        
-        const listeners = this.eventBus.get(event.type);
-        for (const listener of listeners) {
-            try {
-                listener(event.data);
-            } catch (error) {
-                console.error(`GameOrchestrator: Event listener error for ${event.type}:`, error);
-            }
-        }
-    }
+    // === Event System removed - using DI EventSystem ===
 
     // === Game Commands ===
 
@@ -387,7 +307,7 @@ export default class GameOrchestrator extends IGameSystem {
         await this.gameBoardCore.reset();
         await this.uiFacade.refreshAllUI();
         
-        this.emitEvent('GAME_START');
+        this.eventSystem?.emit('GAME_START');
         this.notificationManager?.showStatus('Game Started!', 'success');
         
         return true;
@@ -419,7 +339,7 @@ export default class GameOrchestrator extends IGameSystem {
             console.log('GameOrchestrator: First piece spawned successfully:', spawnResult.piece.type);
         }
         
-        this.emitEvent('FIRST_GAME_START');
+        this.eventSystem?.emit('FIRST_GAME_START');
         this.notificationManager?.showStatus('Game Started!', 'success');
         
         return true;
@@ -457,14 +377,14 @@ export default class GameOrchestrator extends IGameSystem {
 
     async pauseGame() {
         this.gameManager.pauseGame(); // Not async in GameManager
-        this.emitEvent('GAME_PAUSE');
+        this.eventSystem?.emit('GAME_PAUSE');
         this.notificationManager?.showStatus('Game Paused', 'info');
         return true;
     }
 
     async resumeGame() {
         this.gameManager.resumeGame(); // Not async in GameManager
-        this.emitEvent('GAME_RESUME');
+        this.eventSystem?.emit('GAME_RESUME');
         this.notificationManager?.showStatus('Game Resumed', 'success');
         return true;
     }
@@ -477,14 +397,14 @@ export default class GameOrchestrator extends IGameSystem {
         await this.gameBoardCore.reset();
         await this.uiFacade.refreshAllUI();
         
-        this.emitEvent('GAME_RESTART');
+        this.eventSystem?.emit('GAME_RESTART');
         this.notificationManager?.showStatus('Game Restarted!', 'info');
         return true;
     }
 
     async stopGame() {
         await this.gameManager.stopGame();
-        this.emitEvent('GAME_STOP');
+        this.eventSystem?.emit('GAME_STOP');
         return true;
     }
 
@@ -500,7 +420,7 @@ export default class GameOrchestrator extends IGameSystem {
         // Show game over notification
         this.notificationManager?.showStatus('Game Over!', 'error');
         
-        this.emitEvent('GAME_OVER');
+        this.eventSystem?.emit('GAME_OVER');
         return true;
     }
 
@@ -510,7 +430,8 @@ export default class GameOrchestrator extends IGameSystem {
         if (this.pieceSystem) {
             const result = this.pieceSystem.movePiece(-1, 0);
             if (result) {
-                this.emitEvent('PIECE_MOVE', { direction: 'left' });
+                this.eventSystem?.emit('PIECE_MOVE', { direction: 'left' });
+                this.eventSystem?.emit('PLAYER_ACTION', { type: 'move', direction: 'left' });
                 this.audioSystem?.playSound('move');
             }
             return result;
@@ -522,7 +443,8 @@ export default class GameOrchestrator extends IGameSystem {
         if (this.pieceSystem) {
             const result = this.pieceSystem.movePiece(1, 0);
             if (result) {
-                this.emitEvent('PIECE_MOVE', { direction: 'right' });
+                this.eventSystem?.emit('PIECE_MOVE', { direction: 'right' });
+                this.eventSystem?.emit('PLAYER_ACTION', { type: 'move', direction: 'right' });
                 this.audioSystem?.playSound('move');
             }
             return result;
@@ -534,7 +456,8 @@ export default class GameOrchestrator extends IGameSystem {
         if (this.pieceSystem) {
             const result = this.pieceSystem.movePiece(0, 1);
             if (result) {
-                this.emitEvent('PIECE_MOVE', { direction: 'down' });
+                this.eventSystem?.emit('PIECE_MOVE', { direction: 'down' });
+                this.eventSystem?.emit('PLAYER_ACTION', { type: 'drop', soft: true });
                 this.gameManager.addScore(1, 'soft_drop'); // Soft drop bonus
             }
             return result;
@@ -546,21 +469,11 @@ export default class GameOrchestrator extends IGameSystem {
         if (this.pieceSystem) {
             const dropDistance = this.pieceSystem.hardDrop();
             if (dropDistance > 0) {
-                this.emitEvent('PIECE_DROP', { distance: dropDistance });
                 this.gameManager.addScore(dropDistance * 2, 'hard_drop'); // Hard drop bonus
+                this.eventSystem?.emit('PLAYER_ACTION', { type: 'drop', hard: true });
                 this.audioSystem?.playSound('drop');
                 
-                // Line clears are now handled automatically via events (Best Practice)
-                
-                // Spawn next piece
-                const spawnResult = this.pieceSystem.spawnNextPiece();
-                if (!spawnResult.success) {
-                    console.log('GameOrchestrator: Game Over - cannot spawn next piece');
-                    await this.executeCommand('GAME_OVER');
-                } else {
-                    // Force render update after spawning new piece
-                    this.emitEvent('UI_UPDATE', this.getGameState());
-                }
+                // Line clears and piece spawning are handled automatically via PIECE_LOCKED events
             }
             return dropDistance;
         }
@@ -571,7 +484,8 @@ export default class GameOrchestrator extends IGameSystem {
         if (this.pieceSystem) {
             const result = this.pieceSystem.rotatePiece(1);
             if (result) {
-                this.emitEvent('PIECE_ROTATE', { direction: 'cw' });
+                this.eventSystem?.emit('PIECE_ROTATE', { direction: 'cw' });
+                this.eventSystem?.emit('PLAYER_ACTION', { type: 'rotate', direction: 'cw' });
                 this.audioSystem?.playSound('rotate');
             }
             return result;
@@ -583,7 +497,8 @@ export default class GameOrchestrator extends IGameSystem {
         if (this.pieceSystem) {
             const result = this.pieceSystem.rotatePiece(-1);
             if (result) {
-                this.emitEvent('PIECE_ROTATE', { direction: 'ccw' });
+                this.eventSystem?.emit('PIECE_ROTATE', { direction: 'ccw' });
+                this.eventSystem?.emit('PLAYER_ACTION', { type: 'rotate', direction: 'ccw' });
                 this.audioSystem?.playSound('rotate');
             }
             return result;
@@ -595,7 +510,8 @@ export default class GameOrchestrator extends IGameSystem {
         if (this.pieceSystem) {
             const result = this.pieceSystem.holdPiece();
             if (result && result.success) {
-                this.emitEvent('PIECE_HOLD');
+                this.eventSystem?.emit('PIECE_HOLD');
+                this.eventSystem?.emit('PLAYER_ACTION', { type: 'hold' });
                 this.audioSystem?.playSound('hold');
                 this.uiFacade?.updateHoldPiece(result.heldPiece);
                 this.uiFacade?.updateNextPieces(this.pieceSystem.getNextPieces());
@@ -638,7 +554,7 @@ export default class GameOrchestrator extends IGameSystem {
         const result = await this.themeApplier?.setTheme(themeName);
         
         if (result) {
-            this.emitEvent('THEME_CHANGE', { theme: themeName });
+            this.eventSystem?.emit('THEME_CHANGE', { theme: themeName });
             this.notificationManager?.showStatus(`Theme changed to ${themeName}`, 'info');
         }
         
@@ -672,19 +588,60 @@ export default class GameOrchestrator extends IGameSystem {
         this.gameManager?.updateLines(clearData.count);
         
         // Update UI
-        this.emitEvent('UI_UPDATE', this.getGameState());
+        this.eventSystem?.emit('UI_UPDATE', this.getGameState());
     }
 
     onUIUpdate(gameData) {
         this.uiFacade?.updateGameStats(gameData);
     }
 
-    // === Helper Methods ===
+    // === Central Event Handlers ===
 
-    // checkAndClearLines removed - now handled automatically via events
+    handlePieceLocked(data) {
+        console.log('🎮 [GAME ORCHESTRATOR] handlePieceLocked called with data:', data);
+        
+        // If no lines were found, spawn next piece immediately
+        if (data.linesFound === 0) {
+            console.log('🚀 [GAME ORCHESTRATOR] No lines found, spawning next piece immediately');
+            this.spawnNextPiece();
+        }
+        // If lines were found, wait for LINE_CLEAR_COMPLETE event
+        else {
+            console.log(`⏳ [GAME ORCHESTRATOR] ${data.linesFound} lines found, waiting for line clear completion`);
+        }
+    }
+
+    handleLinesCleared(data) {
+        console.log(`🎆 [GAME ORCHESTRATOR] handleLinesCleared called: ${data.count} lines cleared, spawning next piece`);
+        this.spawnNextPiece();
+    }
+
+    spawnNextPiece() {
+        if (this.pieceSystem) {
+            const spawnResult = this.pieceSystem.spawnNextPiece();
+            if (!spawnResult.success) {
+                console.log('GameOrchestrator: Game Over - cannot spawn next piece');
+                this.executeCommand('GAME_OVER');
+            } else {
+                console.log('✅ GameOrchestrator: New piece spawned successfully, triggering render');
+                // DIRECT SOLUTION: Force render immediately instead of relying on events
+                if (this.canvasRenderer) {
+                    this.canvasRenderer.render();
+                }
+            }
+        }
+    }
+
+    // === Helper Methods ===
 
     getGameState() {
         return {
+            // UI-compatible format (direct properties using correct getters)
+            score: this.gameManager?.getScore() || 0,
+            level: this.gameManager?.getLevel() || 1,
+            lines: this.gameManager?.getLines() || 0,
+            
+            // System data
             status: this.gameManager?.getState(),
             board: this.gameBoardCore?.getBoardState(),
             metrics: this.metricsSystem?.getCurrentMetrics(),
@@ -706,10 +663,7 @@ export default class GameOrchestrator extends IGameSystem {
             isRunning: this.isRunning,
             gameLoopActive: !!this.gameLoopId,
             commandsExecuted: this.performanceMetrics.commandsExecuted,
-            eventsProcessed: this.performanceMetrics.eventsProcessed,
             registeredCommands: this.commands?.size || 0,
-            registeredEvents: this.eventBus.size,
-            eventQueueLength: this.eventQueue.length,
             performance: this.performanceMetrics
         };
     }
@@ -720,8 +674,6 @@ export default class GameOrchestrator extends IGameSystem {
         console.log('Game Loop:', !!this.gameLoopId);
         console.log('Performance:', this.performanceMetrics);
         console.log('Commands:', this.commands?.size || 0);
-        console.log('Events:', this.eventBus.size);
-        console.log('Event Queue:', this.eventQueue.length);
         console.log('Command History:', this.commandHistory.length);
     }
 }
