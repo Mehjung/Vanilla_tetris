@@ -554,7 +554,7 @@
           
           // Phase 2: Core Systems  
           this.systemFactory.registerSystem('EventSystem', EventSystem, []);
-          this.systemFactory.registerSystem('GameManager', GameManager, ['ConfigManager', 'StorageSystem']);
+          this.systemFactory.registerSystem('GameManager', GameManager, ['ConfigManager', 'StorageSystem', 'EventSystem']);
           this.systemFactory.registerSystem('StorageSystem', StorageSystem, ['ConfigManager']);
           this.systemFactory.registerSystem('AudioSystem', AudioSystem, ['ConfigManager', 'StorageSystem']);
           
@@ -572,7 +572,7 @@
           this.systemFactory.registerSystem('CanvasRenderer', CanvasRenderer, ['ThemeApplier', 'CoordinatesCalculator', 'GameBoardCore', 'PieceSystem']);
           
           // Phase 5: UI Systems
-          this.systemFactory.registerSystem('UIFacade', UIFacade, ['NotificationManager']);
+          this.systemFactory.registerSystem('UIFacade', UIFacade, ['NotificationManager', 'EventSystem']);
           this.systemFactory.registerSystem('NotificationManager', NotificationManager, []);
           this.systemFactory.registerSystem('LineClearCoordinator', LineClearCoordinator, ['AnimationSystem', 'GameBoardCore', 'NotificationManager', 'EventSystem']);
           
@@ -661,7 +661,25 @@
             isPureArchitecture: true,
             legacyFree: true,
             version: 'Pure-Phase6',
-            migrationComplete: true
+            migrationComplete: true,
+            
+            // Debug: Manual line clear test
+            debugLineClear: () => {
+                console.log('🔍 DEBUG: Manual line clear test starting...');
+                const gameBoardCore = this.systemFactory.systemInstances.get('GameBoardCore');
+                const eventSystem = this.systemFactory.systemInstances.get('EventSystem');
+                
+                if (!gameBoardCore || !eventSystem) {
+                    console.error('🔍 DEBUG: Missing systems - GameBoardCore:', !!gameBoardCore, 'EventSystem:', !!eventSystem);
+                    return;
+                }
+                
+                console.log('🔍 DEBUG: Manually triggering COMPLETED_LINES_DETECTED event for lines [18, 19]');
+                eventSystem.emit('COMPLETED_LINES_DETECTED', {
+                    lines: [18, 19],
+                    context: { piece: { type: 'I' }, position: { x: 4, y: 18 } }
+                });
+            }
           };
           
           console.log('✅ Pure Game API ready');

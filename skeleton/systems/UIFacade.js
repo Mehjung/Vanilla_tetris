@@ -18,7 +18,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
  */
 export default class UIFacade extends IGameSystem {
     constructor() {
-        super('UIFacade', ['NotificationManager']);
+        super('UIFacade', ['NotificationManager', 'EventSystem']);
         
         // UI State
         this.currentGameData = null;
@@ -32,8 +32,9 @@ export default class UIFacade extends IGameSystem {
     async onInitialize() {
         console.log('UIFacade: Initializing UI coordination system');
         
-        // Get notification manager dependency
+        // Get dependencies
         this.notificationManager = this.getDependency('NotificationManager');
+        this.eventSystem = this.getDependency('EventSystem');
         
         // Cache UI elements
         this.cacheUIElements();
@@ -257,6 +258,14 @@ export default class UIFacade extends IGameSystem {
     }
 
     setupEventListeners() {
+        // Listen for game state updates from GameManager
+        if (this.eventSystem) {
+            this.eventSystem.on('GAME_STATE_UPDATE', (gameData) => {
+                this.updateGameStats(gameData);
+            });
+            console.log('UIFacade: Listening for GAME_STATE_UPDATE events');
+        }
+
         // Settings button click
         const settingsBtn = document.getElementById('settings-button');
         if (settingsBtn) {

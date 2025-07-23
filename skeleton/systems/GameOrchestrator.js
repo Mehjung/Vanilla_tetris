@@ -550,8 +550,7 @@ export default class GameOrchestrator extends IGameSystem {
                 this.gameManager.addScore(dropDistance * 2, 'hard_drop'); // Hard drop bonus
                 this.audioSystem?.playSound('drop');
                 
-                // Check for line clears after piece is locked
-                await this.checkAndClearLines();
+                // Line clears are now handled automatically via events (Best Practice)
                 
                 // Spawn next piece
                 const spawnResult = this.pieceSystem.spawnNextPiece();
@@ -682,12 +681,7 @@ export default class GameOrchestrator extends IGameSystem {
 
     // === Helper Methods ===
 
-    async checkAndClearLines() {
-        if (this.lineClearCoordinator) {
-            return await this.lineClearCoordinator.checkAndClearLines();
-        }
-        return false;
-    }
+    // checkAndClearLines removed - now handled automatically via events
 
     getGameState() {
         return {

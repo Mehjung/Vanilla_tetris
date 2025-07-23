@@ -97,19 +97,30 @@ export default class LineClearCoordinator extends IGameSystem {
             id: Date.now(),
             lines: [...lines],
             count: lines.length,
+            type: this.getClearTypeName(lines.length),
             options: { ...options },
             startTime: Date.now(),
             phase: 'starting',
             animationId: null
         };
 
-        // Step 1: Mark lines for clearing (immediate visual feedback)
-        this.markLinesForClearing(lines);
+        // Step 1: Emit event for GameBoardCore to mark cells visually (Best Practice)
+        this.eventSystem.emit('MARK_LINES_FOR_CLEARING', {
+            lines: lines,
+            clearId: this.activeClear.id
+        });
 
         // Step 2: Start animation sequence
-        const success = await this.startClearAnimation();
-        
-        if (!success) {
+        try {
+            const success = await this.startClearAnimation();
+            
+            if (!success) {
+                console.error('LineClearCoordinator: Animation start failed');
+                this.cancelActiveClear();
+                return false;
+            }
+        } catch (error) {
+            console.error('LineClearCoordinator: Animation start error:', error);
             this.cancelActiveClear();
             return false;
         }
@@ -166,7 +177,15 @@ export default class LineClearCoordinator extends IGameSystem {
     // === Animation Coordination ===
 
     async startClearAnimation() {
-        if (!this.activeClear || !this.animationSystem) {
+        console.log('LineClearCoordinator: Starting clear animation...');
+        
+        if (!this.activeClear) {
+            console.error('LineClearCoordinator: No active clear for animation');
+            return false;
+        }
+        
+        if (!this.animationSystem) {
+            console.error('LineClearCoordinator: AnimationSystem not available');
             return false;
         }
 
@@ -174,6 +193,8 @@ export default class LineClearCoordinator extends IGameSystem {
         clear.phase = 'animating';
 
         try {
+            console.log('LineClearCoordinator: Calling AnimationSystem.startLineClearAnimation with lines:', clear.lines);
+            
             // Start animation with AnimationSystem (Legacy-compatible)
             this.animationSystem.startLineClearAnimation(clear.lines, {
                 clearId: clear.id,
@@ -182,6 +203,7 @@ export default class LineClearCoordinator extends IGameSystem {
             });
             
             clear.animationId = `line-clear-${clear.id}`;
+            console.log('LineClearCoordinator: Animation start successful');
             return true;
 
         } catch (error) {
@@ -228,19 +250,7 @@ export default class LineClearCoordinator extends IGameSystem {
         // Could emit events for other systems to react
     }
 
-    onAnimationComplete() {
-        if (!this.activeClear) {
-            return;
-        }
-
-        console.log('LineClearCoordinator: Animation completed, finalizing clear');
-        
-        // Phase: Completing
-        this.activeClear.phase = 'completing';
-        
-        // Finalize the line clear
-        this.finalizeClear();
-    }
+    // onAnimationComplete moved to line ~317 with proper data parameter
 
     onAnimationCancelled() {
         console.log('LineClearCoordinator: Animation was cancelled');
@@ -321,6 +331,12 @@ export default class LineClearCoordinator extends IGameSystem {
     setupEventListeners() {
         if (!this.eventSystem) return;
         
+        // Listen for completed lines detection from GameBoardCore (Best Practice)
+        this.eventSystem.on('COMPLETED_LINES_DETECTED', (data) => {
+            console.log('LineClearCoordinator: Completed lines detected:', data.lines);
+            this.startLineClear(data.lines, { context: data.context });
+        });
+        
         // Listen for animation completion events
         this.eventSystem.on('ANIMATION_LINE_CLEAR_COMPLETE', (data) => {
             console.log('LineClearCoordinator: Animation completed for lines:', data.lines);
@@ -342,16 +358,7 @@ export default class LineClearCoordinator extends IGameSystem {
         return basePoints[clear.count] || 0;
     }
 
-    markLinesForClearing(lines) {
-        if (!this.gameBoardCore) {
-            return;
-        }
-
-        // Mark lines visually for clearing
-        lines.forEach(lineIndex => {
-            this.gameBoardCore.markLineForClearing(lineIndex);
-        });
-    }
+    // markLinesForClearing removed - now handled by GameBoardCore via MARK_LINES_FOR_CLEARING event
 
     resetLinesVisualState(lines) {
         if (!this.gameBoardCore) {

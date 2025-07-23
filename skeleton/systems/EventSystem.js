@@ -15,13 +15,10 @@ export default class EventSystem extends IGameSystem {
     }
 
     async onInitialize() {
-        // Get legacy EventSystem from window
-        if (typeof window !== 'undefined' && window.TetrisEvents) {
-            this.legacyEventSystem = window.TetrisEvents;
-            console.log('EventSystem: Wrapped legacy EventSystem successfully');
-        } else {
-            throw new Error('EventSystem: Legacy EventSystem (window.TetrisEvents) not available');
-        }
+        // Create standalone EventSystem (Best Practice: No Legacy Dependency)
+        this.listeners = new Map(); // eventType -> Set of callbacks
+        this.maxListeners = 100;
+        console.log('EventSystem: Standalone EventSystem initialized');
     }
 
     async onStart() {
@@ -32,52 +29,87 @@ export default class EventSystem extends IGameSystem {
         console.log('EventSystem: Stopped');
     }
 
-    // Proxy methods to legacy EventSystem
+    // Standalone EventSystem methods (Best Practice: No Legacy Dependency)
     on(eventType, callback, options = {}) {
-        if (!this.legacyEventSystem) {
-            throw new Error('EventSystem: Legacy EventSystem not initialized');
+        if (!this.listeners.has(eventType)) {
+            this.listeners.set(eventType, new Set());
         }
-        return this.legacyEventSystem.on(eventType, callback, options);
+        
+        const listeners = this.listeners.get(eventType);
+        if (listeners.size >= this.maxListeners) {
+            console.warn(`EventSystem: Max listeners (${this.maxListeners}) reached for event: ${eventType}`);
+        }
+        
+        listeners.add(callback);
+        console.log(`EventSystem: Added listener for ${eventType} (total: ${listeners.size})`);
+        return callback; // Return callback as ID for removal
     }
 
     once(eventType, callback) {
-        if (!this.legacyEventSystem) {
-            throw new Error('EventSystem: Legacy EventSystem not initialized');
-        }
-        return this.legacyEventSystem.once(eventType, callback);
+        const onceWrapper = (...args) => {
+            this.off(eventType, onceWrapper);
+            callback(...args);
+        };
+        return this.on(eventType, onceWrapper);
     }
 
-    off(eventType, listenerIdOrCallback) {
-        if (!this.legacyEventSystem) {
-            throw new Error('EventSystem: Legacy EventSystem not initialized');
+    off(eventType, callback) {
+        if (!this.listeners.has(eventType)) {
+            return false;
         }
-        return this.legacyEventSystem.off(eventType, listenerIdOrCallback);
+        
+        const listeners = this.listeners.get(eventType);
+        const removed = listeners.delete(callback);
+        
+        if (listeners.size === 0) {
+            this.listeners.delete(eventType);
+        }
+        
+        return removed;
     }
 
     emit(eventType, data = null) {
-        if (!this.legacyEventSystem) {
-            throw new Error('EventSystem: Legacy EventSystem not initialized');
+        console.log(`EventSystem: Emitting ${eventType} with data:`, data);
+        
+        if (!this.listeners.has(eventType)) {
+            console.log(`EventSystem: No listeners for ${eventType}`);
+            return true;
         }
-        return this.legacyEventSystem.emit(eventType, data);
+        
+        const listeners = this.listeners.get(eventType);
+        console.log(`EventSystem: Calling ${listeners.size} listeners for ${eventType}`);
+        
+        for (const callback of listeners) {
+            try {
+                callback(data);
+            } catch (error) {
+                console.error(`EventSystem: Error in listener for ${eventType}:`, error);
+            }
+        }
+        
+        return true;
     }
 
     emitSync(eventType, data = null) {
-        if (!this.legacyEventSystem) {
-            throw new Error('EventSystem: Legacy EventSystem not initialized');
-        }
-        return this.legacyEventSystem.emitSync(eventType, data);
+        // Same as emit for our purposes
+        return this.emit(eventType, data);
     }
 
     // Additional utility methods
     debug() {
-        if (this.legacyEventSystem && this.legacyEventSystem.debug) {
-            return this.legacyEventSystem.debug();
+        console.log('EventSystem Debug:');
+        console.log('Registered events:', Array.from(this.listeners.keys()));
+        for (const [eventType, listeners] of this.listeners) {
+            console.log(`  ${eventType}: ${listeners.size} listeners`);
         }
     }
 
     clear() {
-        if (this.legacyEventSystem && this.legacyEventSystem.clear) {
-            return this.legacyEventSystem.clear();
-        }
+        this.listeners.clear();
+        console.log('EventSystem: All listeners cleared');
+    }
+
+    getListenerCount(eventType) {
+        return this.listeners.has(eventType) ? this.listeners.get(eventType).size : 0;
     }
 }

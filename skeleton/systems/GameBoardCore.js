@@ -78,15 +78,9 @@ export default class GameBoardCore extends IGameSystem {
     setupEventListeners() {
         if (!this.eventSystem) return;
 
-        // Listen for animation completion to actually remove lines
-        this.eventSystem.on('ANIMATION_LINE_CLEAR_COMPLETE', (data) => {
-            this.processLineClearCompletion(data.lines, data.context);
-        });
+        // Note: Line removal is handled by LineClearCoordinator calling removeLines() directly
 
-        // Listen for animation cancellation  
-        this.eventSystem.on('ANIMATION_LINE_CLEAR_CANCELLED', (data) => {
-            this.cancelLineClearProcess(data.lines);
-        });
+        // Note: Animation cancellation not needed in new architecture
 
         // Listen for game state changes
         this.eventSystem.on('GAME_RESET', () => this.resetBoard());
@@ -95,6 +89,11 @@ export default class GameBoardCore extends IGameSystem {
         // Board analysis requests
         this.eventSystem.on('BOARD_ANALYSIS_REQUEST', () => {
             this.emitBoardAnalysis();
+        });
+
+        // Listen for line clearing visual marking requests
+        this.eventSystem.on('MARK_LINES_FOR_CLEARING', (data) => {
+            data.lines.forEach(lineIndex => this.markLineForClearing(lineIndex));
         });
     }
 
@@ -205,65 +204,7 @@ export default class GameBoardCore extends IGameSystem {
         return { x: position.x, y: ghostY };
     }
 
-    /**
-     * Lock piece onto board (cycle-free)
-     */
-    lockPiece(piece, position) {
-        console.log(`🎲 [NEW GAME BOARD CORE] Locking ${piece.type} piece at position (${position.x}, ${position.y})`);
-        
-        if (!this.isValidPosition(piece, position)) {
-            this.log('Attempting to lock piece at invalid position');
-            return false;
-        }
-
-        const shape = piece.getCurrentShape();
-        const { x, y } = position;
-        const timestamp = Date.now();
-
-        // Place piece on board
-        for (let row = 0; row < shape.length; row++) {
-            for (let col = 0; col < shape[row].length; col++) {
-                if (shape[row][col] === 1) {
-                    const boardX = x + col;
-                    const boardY = y + row;
-
-                    if (boardY >= 0 && boardY < this.height && 
-                        boardX >= 0 && boardX < this.width) {
-                        this.grid[boardY][boardX] = {
-                            type: this.CELL_TYPE.FILLED,
-                            color: piece.color,
-                            piece: piece.type,
-                            timestamp: timestamp
-                        };
-                    }
-                }
-            }
-        }
-
-        // Check for completed lines and start process (cycle-free)
-        const completedLines = this.checkForCompletedLines();
-        if (completedLines.length > 0) {
-            console.log(`🎲 [NEW GAME BOARD CORE] Found ${completedLines.length} completed lines: [${completedLines.join(', ')}]`);
-            this.startLineClearProcess(completedLines, { piece, position });
-        }
-
-        // Check for game over
-        this.checkAndHandleGameOver();
-
-        // Emit board state change for metrics
-        this.emitBoardAnalysis();
-
-        // Emit piece locked event  
-        this.eventSystem.emit('PIECE_LOCKED', {
-            piece: piece,
-            position: position,
-            linesFound: completedLines.length,
-            timestamp: timestamp
-        });
-
-        console.log(`🎲 [NEW GAME BOARD CORE] Piece locked successfully`);
-        return true;
-    }
+    // First lockPiece method removed - unified into single method below
 
     /**
      * Check for completed lines (pure function)
@@ -289,122 +230,11 @@ export default class GameBoardCore extends IGameSystem {
         return completedLines;
     }
 
-    /**
-     * Start line clear process (cycle-free)
-     * Requests animation instead of managing it directly
-     */
-    startLineClearProcess(lines, context = {}) {
-        console.log(`🎲 [NEW GAME BOARD CORE] Starting line clear process for lines: [${lines.join(', ')}]`);
-        
-        if (this.pendingLineClear) {
-            this.log('Line clear already in progress, ignoring new request');
-            return false;
-        }
+    // startLineClearProcess removed - now handled by LineClearCoordinator via events
 
-        this.pendingLineClear = {
-            lines: [...lines],
-            context: context,
-            startTime: Date.now()
-        };
+    // processLineClearCompletion removed - now handled by LineClearCoordinator
 
-        // Mark cells for visual feedback (renderer will handle this)
-        lines.forEach(row => {
-            for (let col = 0; col < this.width; col++) {
-                if (this.grid[row][col].type === this.CELL_TYPE.FILLED) {
-                    this.grid[row][col].type = this.CELL_TYPE.CLEARING;
-                }
-            }
-        });
-
-        // Request animation (cycle-free: no callback expected)
-        this.eventSystem.emit('LINE_CLEAR_REQUEST', {
-            lines: lines,
-            context: context
-        });
-
-        console.log(`🎲 [NEW GAME BOARD CORE] LINE_CLEAR_REQUEST event emitted to AnimationSystem`);
-        return true;
-    }
-
-    /**
-     * Process line clear completion (triggered by AnimationSystem)
-     */
-    processLineClearCompletion(lines, context = {}) {
-        if (!this.pendingLineClear) {
-            this.log('No pending line clear to complete');
-            return;
-        }
-
-        const lineCount = lines.length;
-        this.log(`Processing line clear completion for ${lineCount} lines`);
-
-        // Create new grid without cleared lines
-        const newGrid = [];
-
-        // Add empty lines at the top (same number as cleared lines)
-        for (let i = 0; i < lineCount; i++) {
-            const newRow = [];
-            for (let col = 0; col < this.width; col++) {
-                newRow.push({
-                    type: this.CELL_TYPE.EMPTY,
-                    color: null,
-                    piece: null,
-                    timestamp: 0
-                });
-            }
-            newGrid.push(newRow);
-        }
-
-        // Copy all non-cleared lines
-        for (let row = 0; row < this.height; row++) {
-            if (!lines.includes(row)) {
-                newGrid.push([...this.grid[row]]); // Deep copy
-            }
-        }
-
-        // Replace the grid
-        this.grid = newGrid;
-
-        // Check for perfect clear
-        const isPerfectClear = this.checkPerfectClear();
-
-        // Clear pending state
-        this.pendingLineClear = null;
-
-        // Emit completion event for other systems
-        this.eventSystem.emit('LINE_CLEAR_COMPLETE', {
-            lines: lineCount,
-            clearedRows: lines,
-            isTSpin: context.isTSpin || false,
-            isMini: context.isMini || false,
-            isPerfectClear: isPerfectClear,
-            context: context
-        });
-
-        // Update board analysis
-        this.emitBoardAnalysis();
-
-        this.log(`Line clear completed: ${lineCount} lines removed`);
-    }
-
-    /**
-     * Cancel line clear process (for pause/game over)
-     */
-    cancelLineClearProcess(lines) {
-        if (!this.pendingLineClear) return;
-
-        // Restore cleared cells to filled state
-        lines.forEach(row => {
-            for (let col = 0; col < this.width; col++) {
-                if (this.grid[row][col].type === this.CELL_TYPE.CLEARING) {
-                    this.grid[row][col].type = this.CELL_TYPE.FILLED;
-                }
-            }
-        });
-
-        this.pendingLineClear = null;
-        this.log('Line clear process cancelled');
-    }
+    // cancelLineClearProcess removed - now handled by LineClearCoordinator
 
     /**
      * Check for perfect clear (empty board)
@@ -584,20 +414,24 @@ export default class GameBoardCore extends IGameSystem {
     }
 
     /**
-     * Lock piece to board
-     * INDUSTRY STANDARD: Atomic operation - either succeeds completely or fails
+     * Lock piece to board (UNIFIED METHOD)
+     * INDUSTRY STANDARD: Atomic operation with line clear detection
      */
-    lockPiece(piece) {
-        const position = { x: piece.x, y: piece.y };
+    lockPiece(piece, providedPosition = null) {
+        const position = providedPosition || { x: piece.x, y: piece.y };
         
-        // Final position check (now synchronous)
-        const isValid = this.checkPiecePosition(piece, position);
+        console.log(`🎲 [NEW GAME BOARD CORE] Locking ${piece.type} piece at position (${position.x}, ${position.y})`);
+        
+        // Final position check
+        const isValid = this.isValidPosition ? this.isValidPosition(piece, position) : this.checkPiecePosition(piece, position);
         if (!isValid) {
+            console.log('GameBoardCore: Attempting to lock piece at invalid position');
             return { success: false, reason: 'invalid_position' };
         }
 
         const shape = piece.getCurrentShape();
         const lockedCells = [];
+        const timestamp = Date.now();
         
         // Lock piece cells to board
         for (let row = 0; row < shape.length; row++) {
@@ -606,15 +440,14 @@ export default class GameBoardCore extends IGameSystem {
                     const boardX = position.x + col;
                     const boardY = position.y + row;
                     
-                    // Only lock cells within visible board area (Industry Standard)
+                    // Only lock cells within visible board area
                     if (boardY >= 0 && boardY < this.height && boardX >= 0 && boardX < this.width) {
                         this.grid[boardY][boardX] = {
                             type: this.CELL_TYPE.FILLED,
-                            color: piece.getColor(),
+                            color: piece.getColor ? piece.getColor() : piece.color,
                             piece: piece.type,
-                            lockedAt: Date.now()
+                            timestamp: timestamp
                         };
-                        console.log(`🔒 [LOCK DEBUG] Locked cell at (${boardX}, ${boardY}) with color ${piece.getColor()}`);
                         
                         lockedCells.push({ x: boardX, y: boardY });
                     }
@@ -622,10 +455,35 @@ export default class GameBoardCore extends IGameSystem {
             }
         }
         
-        console.log(`GameBoardCore: Locked ${piece.type} piece with ${lockedCells.length} cells`);
-        
-        // Emit board state change
+        console.log(`🎲 [NEW GAME BOARD CORE] Locked ${piece.type} piece with ${lockedCells.length} cells`);
+
+        // Check for completed lines and notify via event (CRITICAL: This was missing!)
+        const completedLines = this.checkForCompletedLines();
+        if (completedLines.length > 0) {
+            console.log(`🎲 [NEW GAME BOARD CORE] Found ${completedLines.length} completed lines: [${completedLines.join(', ')}] - Notifying LineClearCoordinator`);
+            
+            // Emit event for LineClearCoordinator to handle
+            this.eventSystem.emit('COMPLETED_LINES_DETECTED', {
+                lines: completedLines,
+                context: { piece, position }
+            });
+        }
+
+        // Check for game over
+        this.checkAndHandleGameOver();
+
+        // Emit board state change for metrics
         this.emitBoardAnalysis();
+
+        // Emit piece locked event  
+        this.eventSystem.emit('PIECE_LOCKED', {
+            piece: piece,
+            position: position,
+            linesFound: completedLines.length,
+            timestamp: timestamp
+        });
+
+        console.log(`🎲 [NEW GAME BOARD CORE] Piece locked successfully`);
         
         return { 
             success: true, 

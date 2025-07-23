@@ -12,7 +12,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
 
 class GameManager extends IGameSystem {
     constructor() {
-        super('GameManager', ['ConfigManager', 'StorageSystem']);
+        super('GameManager', ['ConfigManager', 'StorageSystem', 'EventSystem']);
         
         // Core game state
         this.gameState = {
@@ -57,6 +57,7 @@ class GameManager extends IGameSystem {
     async onInitialize() {
         this.configManager = this.dependentSystems.ConfigManager;
         this.storageSystem = this.dependentSystems.StorageSystem;
+        this.eventSystem = this.getDependency('EventSystem');
         
         // Load configuration
         const gameConfig = this.configManager.getSystemConfig('game');
@@ -64,6 +65,9 @@ class GameManager extends IGameSystem {
         
         // Initialize state from storage if available
         await this.loadPersistedState();
+        
+        // Setup event listeners for scoring
+        this.setupEventListeners();
         
         this.log('GameManager initialized with state:', this.gameState.status);
     }
@@ -111,6 +115,10 @@ class GameManager extends IGameSystem {
         this.resetStatistics();
         
         this.notifyStateChange('gameStarted', this.gameState);
+        
+        // Emit UI update event for fresh start
+        this.emitUIUpdate();
+        
         console.log(`🎮 [NEW GAME MANAGER] New game started successfully - Level: ${this.gameState.level}, Score: ${this.gameState.score}`);
         
         return this.gameState;
@@ -228,6 +236,9 @@ class GameManager extends IGameSystem {
             pointsAdded: points,
             reason: reason
         });
+
+        // Emit UI update event
+        this.emitUIUpdate();
         
         return true;
     }
@@ -268,6 +279,9 @@ class GameManager extends IGameSystem {
             score: totalScore,
             combo: this.gameState.combo
         });
+
+        // Emit UI update event
+        this.emitUIUpdate();
         
         return true;
     }
@@ -411,6 +425,65 @@ class GameManager extends IGameSystem {
         if (this.systemFactory && this.systemFactory.eventSystem) {
             this.systemFactory.eventSystem.emit(`game.${event}`, data);
         }
+    }
+
+    // === Event System Integration ===
+
+    /**
+     * Setup event listeners for scoring and game events
+     */
+    setupEventListeners() {
+        if (!this.eventSystem) return;
+
+        // Listen for line clear events from LineClearCoordinator
+        this.eventSystem.on('LINES_CLEARED', (data) => {
+            this.handleLinesCleared(data);
+        });
+
+        // Listen for piece placement events 
+        this.eventSystem.on('PIECE_LOCKED', (data) => {
+            this.handlePiecePlaced(data);
+        });
+
+        // Listen for UI update requests
+        this.eventSystem.on('UI_UPDATE_REQUEST', () => {
+            this.emitUIUpdate();
+        });
+
+        console.log('GameManager: Event listeners setup complete');
+    }
+
+    /**
+     * Handle lines cleared event for scoring
+     */
+    handleLinesCleared(data) {
+        const { lines, count, clearType } = data;
+        console.log(`🎮 [GAME MANAGER] Lines cleared event: ${count} lines (${clearType})`);
+
+        // Add lines to game state and calculate score
+        this.addLines(count, clearType);
+    }
+
+    /**
+     * Handle piece placed event
+     */
+    handlePiecePlaced(data) {
+        this.statistics.piecesPlaced++;
+        this.updatePerformanceMetrics();
+        this.resetCombo(); // Reset combo if no lines were cleared
+    }
+
+    /**
+     * Emit UI update with current game state
+     */
+    emitUIUpdate() {
+        this.eventSystem.emit('GAME_STATE_UPDATE', {
+            score: this.gameState.score,
+            lines: this.gameState.lines,
+            level: this.gameState.level,
+            status: this.gameState.status,
+            statistics: this.statistics
+        });
     }
 
     // === Internal Methods ===

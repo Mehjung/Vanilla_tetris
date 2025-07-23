@@ -138,7 +138,10 @@ class ConfigManager {
             // Phase 6: Final Orchestration
             'GameOrchestrator': 'game',
             // Phase 7: Piece System
-            'PieceSystem': 'game'
+            'PieceSystem': 'game',
+            
+            // Core Infrastructure
+            'EventSystem': 'events'
         };
 
         const configKey = systemConfigMap[systemName] || systemName.toLowerCase();
@@ -240,6 +243,12 @@ class ConfigManager {
                 lineClearDuration: 200,
                 flashDuration: 100,
                 particleEffects: true
+            },
+            events: {
+                enabled: true,
+                debugMode: false,
+                maxListeners: 100,
+                queueSize: 1000
             },
             metrics: {
                 trackPerformance: true,
