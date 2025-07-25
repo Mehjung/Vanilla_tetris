@@ -25,3 +25,4 @@ echo "12_Interaction?=>ANALYZE_BOTH_SENDER_AND_RECEIVER"
 echo "13_StartFix?=>COMPLETE_P1_ANALYSIS_BEFORE_CODE"
 echo ""
 echo "--- DIRECTIVES END ---"
+

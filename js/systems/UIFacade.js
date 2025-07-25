@@ -487,28 +487,12 @@ export default class UIFacade extends IGameSystem {
                 
                 console.log(`🎨 UIFacade: Switching to theme: ${nextTheme}`);
                 
-                // SAUBERE ARCHITEKTUR: Direkt ThemeApplier verwenden
-                if (this.themeApplier && typeof this.themeApplier.setTheme === 'function') {
-                    const result = await this.themeApplier.setTheme(nextTheme);
-                    if (result) {
-                        console.log(`🎨 UIFacade: Theme successfully changed to: ${nextTheme}`);
-                        
-                        // SIMPLE NOTIFICATION: Direkt über NotificationManager
-                        try {
-                            if (this.notificationManager) {
-                                this.notificationManager.showStatus(`Theme: ${nextTheme}`, 'info');
-                                console.log('🎨 UIFacade: Toast notification sent');
-                            } else {
-                                console.warn('🎨 UIFacade: NotificationManager not available');
-                            }
-                        } catch (notificationError) {
-                            console.warn('🎨 UIFacade: Notification failed:', notificationError);
-                        }
-                    } else {
-                        console.error(`🎨 UIFacade: Failed to change theme to: ${nextTheme}`);
-                    }
+                // SAUBERE ARCHITEKTUR: Event-basierte Kommunikation (keine zirkuläre Dependencies)
+                if (this.eventSystem) {
+                    console.log(`🎨 UIFacade: Emitting THEME_CHANGE_REQUESTED event for: ${nextTheme}`);
+                    this.eventSystem.emit('THEME_CHANGE_REQUESTED', { theme: nextTheme });
                 } else {
-                    console.error('🎨 UIFacade: ThemeApplier not available');
+                    console.error('🎨 UIFacade: EventSystem not available for theme change request');
                 }
                 
             } catch (error) {

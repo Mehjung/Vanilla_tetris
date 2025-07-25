@@ -171,6 +171,12 @@ export default class GameOrchestrator extends IGameSystem {
         
         // REMOVED: UI_UPDATE forwarding - UIFacade now listens directly (Clean Architecture)
         
+        // Listen for Theme Change requests from UIFacade (Clean Architecture)
+        this.eventSystem.on('THEME_CHANGE_REQUESTED', (data) => {
+            console.log('🎮 GameOrchestrator: THEME_CHANGE_REQUESTED event received:', data);
+            this.handleThemeChangeRequested(data);
+        });
+        
         console.log('GameOrchestrator: Event listeners registered');
     }
 
@@ -719,14 +725,36 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async changeTheme(themeName) {
-        const result = await this.themeApplier?.setTheme(themeName);
+        console.log('🎮 [CHANGETHE DEBUG] changeTheme called with:', themeName);
+        console.log('🎮 [CHANGETHE DEBUG] themeApplier available:', !!this.themeApplier);
+        console.log('🎮 [CHANGETHE DEBUG] notificationManager available:', !!this.notificationManager);
         
-        if (result) {
-            this.eventSystem?.emit('THEME_CHANGE', { theme: themeName });
-            this.notificationManager?.showStatus(`Theme changed to ${themeName}`, 'info');
+        try {
+            console.log('🎮 [CHANGETHE DEBUG] About to call themeApplier.setTheme...');
+            const result = await this.themeApplier?.setTheme(themeName);
+            console.log('🎮 [CHANGETHE DEBUG] themeApplier.setTheme result:', result);
+            
+            if (result) {
+                console.log('🎮 [CHANGETHE DEBUG] Theme change successful, emitting event and showing toast');
+                this.eventSystem?.emit('THEME_CHANGE', { theme: themeName });
+                
+                if (this.notificationManager) {
+                    console.log('🎮 [CHANGETHE DEBUG] Calling notificationManager.showStatus');
+                    this.notificationManager.showStatus(`Theme changed to ${themeName}`, 'info');
+                    console.log('🎮 [CHANGETHE DEBUG] notificationManager.showStatus called');
+                } else {
+                    console.error('🎮 [CHANGETHE DEBUG] notificationManager is null/undefined!');
+                }
+            } else {
+                console.error('🎮 [CHANGETHE DEBUG] Theme change failed - themeApplier.setTheme returned false');
+            }
+            
+            return result;
+            
+        } catch (error) {
+            console.error('🎮 [CHANGETHE DEBUG] Error in changeTheme:', error);
+            return false;
         }
-        
-        return result;
     }
 
     async toggleSound() {
@@ -810,6 +838,28 @@ export default class GameOrchestrator extends IGameSystem {
             });
         } else {
             console.warn('🎮 [GAME ORCHESTRATOR] Invalid NEW_GAME_REQUESTED data:', data);
+        }
+    }
+
+    handleThemeChangeRequested(data) {
+        console.log('🎮 [GAME ORCHESTRATOR] handleThemeChangeRequested called:', data);
+        
+        // Validate theme change request
+        if (data?.theme) {
+            console.log(`🎮 [GAME ORCHESTRATOR] Executing CHANGE_THEME command for: ${data.theme}`);
+            
+            // Execute existing CHANGE_THEME command through Command Pattern
+            this.executeCommand('CHANGE_THEME', data.theme).then(result => {
+                if (result) {
+                    console.log(`🎮 [GAME ORCHESTRATOR] CHANGE_THEME command executed successfully for: ${data.theme}`);
+                } else {
+                    console.error(`🎮 [GAME ORCHESTRATOR] CHANGE_THEME command failed for: ${data.theme}`);
+                }
+            }).catch(error => {
+                console.error('🎮 [GAME ORCHESTRATOR] Error executing CHANGE_THEME command:', error);
+            });
+        } else {
+            console.warn('🎮 [GAME ORCHESTRATOR] Invalid THEME_CHANGE_REQUESTED data:', data);
         }
     }
 

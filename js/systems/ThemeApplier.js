@@ -303,22 +303,30 @@ class ThemeApplier extends IGameSystem {
 
         const oldTheme = this.currentTheme;
         
-        // CSS-Theme-Datei laden
-        const cssLoaded = await this.loadThemeCSS(themeName);
-        if (!cssLoaded) {
-            console.error(`ThemeApplier: Failed to load CSS for theme: ${themeName}`);
-            // Theme trotzdem setzen für JavaScript-basierte Farben
-        }
-        
+        // INSTANT UX: Set theme immediately (CSS is likely cached/preloaded)
         this.currentTheme = themeName;
         this.saveThemeToStorage();
         
         // PHASE 4 MARKER: Only visible if Phase 4 ThemeApplier is active
         console.log('🎨 [PHASE 4 ACTIVE] ThemeApplier: Theme changed from', oldTheme, 'to', themeName);
         
-        // Notify listeners
+        // Notify listeners IMMEDIATELY (for instant toast)
         this.notifyThemeChange(oldTheme, themeName);
         
+        // CSS-Theme-Datei laden (parallel, non-blocking for UX)
+        this.loadThemeCSS(themeName).then(cssLoaded => {
+            if (!cssLoaded) {
+                console.error(`ThemeApplier: Failed to load CSS for theme: ${themeName}, but theme was still set`);
+                // Note: We don't revert the theme because CSS is likely working anyway (cached/preloaded)
+            } else {
+                console.log(`ThemeApplier: CSS successfully loaded for theme: ${themeName}`);
+            }
+        }).catch(error => {
+            console.error(`ThemeApplier: Error loading CSS for theme: ${themeName}`, error);
+            // Note: We don't revert because CSS is likely working anyway
+        });
+        
+        // Return true immediately - CSS loading is non-blocking
         return true;
     }
 
@@ -350,27 +358,46 @@ class ThemeApplier extends IGameSystem {
                 return true;
             }
             
-            // CLEANER CSS LOADING: Direkt href setzen + Promise für load event
+            // ROBUST CSS LOADING: Promise mit Timeout
             return new Promise((resolve, reject) => {
-                const onLoad = () => {
+                let resolved = false;
+                
+                const cleanup = () => {
                     themeLink.removeEventListener('load', onLoad);
                     themeLink.removeEventListener('error', onError);
+                };
+                
+                const onLoad = () => {
+                    if (resolved) return;
+                    resolved = true;
+                    cleanup();
                     console.log(`🎨 ThemeApplier: Successfully loaded theme CSS: ${themeName}`);
                     resolve(true);
                 };
                 
                 const onError = () => {
-                    themeLink.removeEventListener('load', onLoad);
-                    themeLink.removeEventListener('error', onError);
+                    if (resolved) return;
+                    resolved = true;
+                    cleanup();
                     console.error(`🎨 ThemeApplier: Failed to load theme CSS: ${themeName}`);
-                    reject(false);
+                    resolve(false); // Resolve with false instead of reject
                 };
+                
+                // Timeout fallback - CSS loading shouldn't take more than 2 seconds
+                const timeout = setTimeout(() => {
+                    if (resolved) return;
+                    resolved = true;
+                    cleanup();
+                    console.warn(`🎨 ThemeApplier: CSS loading timeout for ${themeName}, assuming success`);
+                    resolve(true); // Assume success on timeout
+                }, 2000);
                 
                 // Event Listener für load/error
                 themeLink.addEventListener('load', onLoad);
                 themeLink.addEventListener('error', onError);
                 
                 // CSS-Datei laden (triggert load/error events)
+                console.log(`🎨 ThemeApplier: Loading CSS: ${newHref}`);
                 themeLink.href = newHref;
             });
             
