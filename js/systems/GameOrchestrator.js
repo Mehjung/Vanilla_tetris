@@ -538,6 +538,13 @@ export default class GameOrchestrator extends IGameSystem {
     // === Piece Commands ===
 
     async movePieceLeft() {
+        // CRITICAL FIX: Keine Piece-Bewegung während Pause
+        const gameState = this.gameManager?.getState();
+        if (gameState !== 'playing') {
+            console.log(`🎮 GameOrchestrator: MOVE_LEFT blocked - game state: ${gameState}`);
+            return false;
+        }
+        
         if (this.pieceSystem) {
             const result = this.pieceSystem.movePiece(-1, 0);
             if (result) {
@@ -551,6 +558,13 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async movePieceRight() {
+        // CRITICAL FIX: Keine Piece-Bewegung während Pause
+        const gameState = this.gameManager?.getState();
+        if (gameState !== 'playing') {
+            console.log(`🎮 GameOrchestrator: MOVE_RIGHT blocked - game state: ${gameState}`);
+            return false;
+        }
+        
         if (this.pieceSystem) {
             const result = this.pieceSystem.movePiece(1, 0);
             if (result) {
@@ -564,6 +578,13 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async softDrop() {
+        // CRITICAL FIX: Keine Piece-Bewegung während Pause
+        const gameState = this.gameManager?.getState();
+        if (gameState !== 'playing') {
+            console.log(`🎮 GameOrchestrator: SOFT_DROP blocked - game state: ${gameState}`);
+            return false;
+        }
+        
         if (this.pieceSystem) {
             const result = this.pieceSystem.movePiece(0, 1);
             if (result) {
@@ -577,6 +598,13 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async hardDrop() {
+        // CRITICAL FIX: Keine Piece-Bewegung während Pause
+        const gameState = this.gameManager?.getState();
+        if (gameState !== 'playing') {
+            console.log(`🎮 GameOrchestrator: HARD_DROP blocked - game state: ${gameState}`);
+            return 0;
+        }
+        
         if (this.pieceSystem) {
             const dropDistance = this.pieceSystem.hardDrop();
             if (dropDistance > 0) {
@@ -592,6 +620,13 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async rotatePieceCW() {
+        // CRITICAL FIX: Keine Piece-Bewegung während Pause
+        const gameState = this.gameManager?.getState();
+        if (gameState !== 'playing') {
+            console.log(`🎮 GameOrchestrator: ROTATE_CW blocked - game state: ${gameState}`);
+            return false;
+        }
+        
         if (this.pieceSystem) {
             const result = this.pieceSystem.rotatePiece(1);
             if (result) {
@@ -605,6 +640,13 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async rotatePieceCCW() {
+        // CRITICAL FIX: Keine Piece-Bewegung während Pause
+        const gameState = this.gameManager?.getState();
+        if (gameState !== 'playing') {
+            console.log(`🎮 GameOrchestrator: ROTATE_CCW blocked - game state: ${gameState}`);
+            return false;
+        }
+        
         if (this.pieceSystem) {
             const result = this.pieceSystem.rotatePiece(-1);
             if (result) {
@@ -618,6 +660,13 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async holdPiece() {
+        // CRITICAL FIX: Keine Piece-Bewegung während Pause
+        const gameState = this.gameManager?.getState();
+        if (gameState !== 'playing') {
+            console.log(`🎮 GameOrchestrator: HOLD_PIECE blocked - game state: ${gameState}`);
+            return false;
+        }
+        
         if (this.pieceSystem) {
             const result = this.pieceSystem.holdPiece();
             if (result && result.success) {
@@ -628,12 +677,6 @@ export default class GameOrchestrator extends IGameSystem {
                 this.eventSystem?.emit('PLAYER_ACTION', { type: 'hold' });
                 this.audioSystem?.playSound('hold');
                 this.uiFacade?.updateHoldPiece(result.heldPiece);
-                
-                // 🐟 CLEAN ARCHITECTURE: NO manual CanvasRenderer calls
-                // CanvasRenderer listens to PIECE_HOLD events automatically
-                
-                // 🐟 CLEAN ARCHITECTURE: NO manual CanvasRenderer calls
-                // CanvasRenderer listens to piece events automatically
                 
                 // FALLBACK: Get nextPieces from PieceSystem if needed
                 if (this.pieceSystem?.getNextPieces) {

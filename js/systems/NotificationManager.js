@@ -567,7 +567,7 @@ export default class NotificationManager extends IGameSystem {
     // Position container
     this.notificationContainer.style.cssText = `
             position: fixed;
-            top: 20px;
+            top: 80px; /* FIXED: Platz für Header + UI-Buttons */
             right: 20px;
             z-index: 10000;
             pointer-events: none;

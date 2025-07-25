@@ -95,7 +95,7 @@
 /* Notification System */
 .notification-container {
     position: fixed;
-    top: var(--header-height);
+    top: calc(var(--header-height) + 60px); /* FIXED: Platz für Header + UI-Buttons */
     right: var(--spacing-lg);
     z-index: var(--z-tooltip);
     max-width: 300px;

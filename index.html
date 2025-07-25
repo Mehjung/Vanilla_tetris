@@ -405,8 +405,9 @@
               <h3>Tetris Deluxe</h3>
               <p class="version">Version 2.0.0 - Clean Architecture</p>
               <p>
-                A modern, feature-rich Tetris implementation with clean architecture,
-                advanced graphics, particle effects, and customizable gameplay.
+                A modern, feature-rich Tetris implementation with clean
+                architecture, advanced graphics, particle effects, and
+                customizable gameplay.
               </p>
 
               <h4>Features</h4>
@@ -431,23 +432,26 @@
     <!-- 🎯 CLEAN TETRIS ARCHITECTURE BOOTSTRAP -->
     <script type="module">
       // Clean Architecture Bootstrap - No Legacy Dependencies
-      import TetrisBootstrap from "./skeleton/core/TetrisBootstrap.js";
+      import TetrisBootstrap from "./js/core/TetrisBootstrap.js";
 
       // Initialize Clean Tetris Game when DOM is ready
       document.addEventListener("DOMContentLoaded", async () => {
         try {
           console.log("🚀 Starting Clean Tetris Architecture...");
-          
+
           const bootstrap = new TetrisBootstrap();
           const gameApplication = await bootstrap.bootstrap();
-          
+
           // Expose clean game API
           window.tetrisGame = gameApplication;
-          
+
           console.log("✅ Clean Tetris Architecture initialized successfully!");
         } catch (error) {
-          console.error("❌ Failed to initialize Clean Tetris Architecture:", error);
-          
+          console.error(
+            "❌ Failed to initialize Clean Tetris Architecture:",
+            error
+          );
+
           // Show error in loading screen
           const loadingText = document.querySelector(".loading-text");
           if (loadingText) {

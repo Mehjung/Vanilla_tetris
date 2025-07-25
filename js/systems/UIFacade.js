@@ -32,8 +32,9 @@ export default class UIFacade extends IGameSystem {
     async onInitialize() {
         console.log('UIFacade: Initializing UI coordination system');
         
-        // Get dependencies
+        // Get dependencies (following existing architecture pattern)
         this.notificationManager = this.getDependency('NotificationManager');
+        this.themeApplier = this.getDependency('ThemeApplier');
         this.eventSystem = this.systemFactory.eventSystem;
         
         // Cache UI elements
@@ -44,6 +45,9 @@ export default class UIFacade extends IGameSystem {
         
         // Setup event listeners
         this.setupEventListeners();
+        
+        // Setup theme button handler (following Settings Button pattern)
+        this.setupThemeButtonHandler();
     }
 
     async onStart() {
@@ -451,6 +455,76 @@ export default class UIFacade extends IGameSystem {
             event: 'resize', 
             handler: resizeHandler
         });
+    }
+
+    /**
+     * Setup theme button click handler
+     * Theme-Button Handler für dynamisches CSS-Loading
+     */
+    setupThemeButtonHandler() {
+        const themeBtn = document.getElementById('theme-btn');
+        if (!themeBtn) {
+            console.warn('UIFacade: Theme button not found (#theme-btn)');
+            return;
+        }
+
+        // Verfügbare Themes in Cycle-Reihenfolge
+        const availableThemes = ['classic', 'dark', 'neon', 'retro', 'ice'];
+        
+        // Index als Instanz-Variable speichern (nicht lokal)
+        if (this.currentThemeIndex === undefined) {
+            this.currentThemeIndex = 0; // Startet mit classic
+        }
+
+        // LOKALER HANDLER (folgt Settings Button Pattern)
+        const themeClickHandler = async () => {
+            console.log('🎨 UIFacade: Theme button clicked');
+            
+            try {
+                // Nächstes Theme ermitteln (persistenter Index)
+                this.currentThemeIndex = (this.currentThemeIndex + 1) % availableThemes.length;
+                const nextTheme = availableThemes[this.currentThemeIndex];
+                
+                console.log(`🎨 UIFacade: Switching to theme: ${nextTheme}`);
+                
+                // SAUBERE ARCHITEKTUR: Direkt ThemeApplier verwenden
+                if (this.themeApplier && typeof this.themeApplier.setTheme === 'function') {
+                    const result = await this.themeApplier.setTheme(nextTheme);
+                    if (result) {
+                        console.log(`🎨 UIFacade: Theme successfully changed to: ${nextTheme}`);
+                        
+                        // SIMPLE NOTIFICATION: Direkt über NotificationManager
+                        try {
+                            if (this.notificationManager) {
+                                this.notificationManager.showStatus(`Theme: ${nextTheme}`, 'info');
+                                console.log('🎨 UIFacade: Toast notification sent');
+                            } else {
+                                console.warn('🎨 UIFacade: NotificationManager not available');
+                            }
+                        } catch (notificationError) {
+                            console.warn('🎨 UIFacade: Notification failed:', notificationError);
+                        }
+                    } else {
+                        console.error(`🎨 UIFacade: Failed to change theme to: ${nextTheme}`);
+                    }
+                } else {
+                    console.error('🎨 UIFacade: ThemeApplier not available');
+                }
+                
+            } catch (error) {
+                console.error('🎨 UIFacade: Error in theme button handler:', error);
+            }
+        };
+
+        // Button Event Listener
+        themeBtn.addEventListener('click', themeClickHandler);
+        this.eventListeners.push({
+            element: themeBtn,
+            event: 'click',
+            handler: themeClickHandler
+        });
+
+        console.log('🎨 UIFacade: Theme button handler setup completed');
     }
 
     removeAllEventListeners() {

@@ -1,5 +1,5 @@
 /**
- * skeleton/core/TetrisBootstrap.js
+ * js/core/TetrisBootstrap.js
  * 🐟 CLEAN ARCHITECTURE: Application Bootstrap - no Legacy dependencies
  *
  * This replaces all Legacy initialization code and Adapters.

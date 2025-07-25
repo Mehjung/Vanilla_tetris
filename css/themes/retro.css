@@ -118,14 +118,14 @@ body::after {
     bottom: 0;
     left: 0;
     width: 100%;
-    height: 30%;
+    height: 15%; /* FIXED: Reduziert von 30% auf 15% */
     background: linear-gradient(to top,
         rgba(26, 10, 46, 0.9) 0%,
         rgba(26, 10, 46, 0.7) 30%,
         transparent 100%);
     clip-path: polygon(
-        0% 100%, 10% 80%, 20% 85%, 30% 70%, 40% 75%, 
-        50% 60%, 60% 65%, 70% 50%, 80% 55%, 90% 40%, 100% 45%, 
+        0% 100%, 15% 70%, 25% 75%, 35% 60%, 45% 65%, 
+        55% 50%, 65% 55%, 75% 40%, 85% 45%, 95% 30%, 100% 35%, 
         100% 100%
     );
     z-index: var(--z-background);
@@ -185,17 +185,22 @@ body::after {
 .icon-btn::before {
     content: '';
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+    top: 2px;
+    left: 2px;
+    right: 2px;
+    bottom: 2px;
+    background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+    border-radius: inherit;
     transform: translateX(-100%);
-    transition: transform 0.6s;
+    transition: transform 0.6s ease;
+    pointer-events: none;
+    z-index: -1; /* FIXED: Hinter Button-Content, nicht darüber */
+    opacity: 0;
 }
 
 .icon-btn:hover::before {
     transform: translateX(100%);
+    opacity: 1; /* FIXED: Nur bei Hover sichtbar */
 }
 
 .icon-btn:hover {

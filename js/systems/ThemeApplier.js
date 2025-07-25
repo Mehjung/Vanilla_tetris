@@ -295,13 +295,21 @@ class ThemeApplier extends IGameSystem {
 
     // Public API
 
-    setTheme(themeName) {
+    async setTheme(themeName) {
         if (!this.themes[themeName]) {
             console.warn('ThemeApplier: Unknown theme:', themeName);
             return false;
         }
 
         const oldTheme = this.currentTheme;
+        
+        // CSS-Theme-Datei laden
+        const cssLoaded = await this.loadThemeCSS(themeName);
+        if (!cssLoaded) {
+            console.error(`ThemeApplier: Failed to load CSS for theme: ${themeName}`);
+            // Theme trotzdem setzen für JavaScript-basierte Farben
+        }
+        
         this.currentTheme = themeName;
         this.saveThemeToStorage();
         
@@ -312,6 +320,64 @@ class ThemeApplier extends IGameSystem {
         this.notifyThemeChange(oldTheme, themeName);
         
         return true;
+    }
+
+    /**
+     * Lädt die entsprechende CSS-Theme-Datei dynamisch
+     * @param {string} themeName - Name des zu ladenden Themes
+     * @returns {Promise<boolean>} - True wenn erfolgreich geladen
+     */
+    async loadThemeCSS(themeName) {
+        try {
+            // CSS Theme-Link-Element suchen oder erstellen
+            let themeLink = document.getElementById('theme-css');
+            
+            if (!themeLink) {
+                // Fallback: Neues Link-Element erstellen falls nicht vorhanden
+                themeLink = document.createElement('link');
+                themeLink.id = 'theme-css';
+                themeLink.rel = 'stylesheet';
+                document.head.appendChild(themeLink);
+                console.log('🎨 ThemeApplier: Created new theme-css link element');
+            }
+            
+            // Neue CSS-Datei-URL generieren
+            const newHref = `css/themes/${themeName}.css`;
+            
+            // Prüfen ob bereits die richtige CSS-Datei geladen ist
+            if (themeLink.href.endsWith(newHref)) {
+                console.log(`🎨 ThemeApplier: Theme CSS '${themeName}' already loaded`);
+                return true;
+            }
+            
+            // CLEANER CSS LOADING: Direkt href setzen + Promise für load event
+            return new Promise((resolve, reject) => {
+                const onLoad = () => {
+                    themeLink.removeEventListener('load', onLoad);
+                    themeLink.removeEventListener('error', onError);
+                    console.log(`🎨 ThemeApplier: Successfully loaded theme CSS: ${themeName}`);
+                    resolve(true);
+                };
+                
+                const onError = () => {
+                    themeLink.removeEventListener('load', onLoad);
+                    themeLink.removeEventListener('error', onError);
+                    console.error(`🎨 ThemeApplier: Failed to load theme CSS: ${themeName}`);
+                    reject(false);
+                };
+                
+                // Event Listener für load/error
+                themeLink.addEventListener('load', onLoad);
+                themeLink.addEventListener('error', onError);
+                
+                // CSS-Datei laden (triggert load/error events)
+                themeLink.href = newHref;
+            });
+            
+        } catch (error) {
+            console.error('🎨 ThemeApplier: Error loading theme CSS:', error);
+            return false;
+        }
     }
 
     getCurrentTheme() {
