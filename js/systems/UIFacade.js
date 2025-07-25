@@ -48,6 +48,9 @@ export default class UIFacade extends IGameSystem {
         
         // Setup theme button handler (following Settings Button pattern)
         this.setupThemeButtonHandler();
+        
+        // Setup sound button handler (following Theme Button pattern)
+        this.setupSoundButtonHandler();
     }
 
     async onStart() {
@@ -509,6 +512,46 @@ export default class UIFacade extends IGameSystem {
         });
 
         console.log('🎨 UIFacade: Theme button handler setup completed');
+    }
+
+    /**
+     * Setup sound button click handler
+     * Sound-Button Handler für Sound Toggle mit Icon Change
+     */
+    setupSoundButtonHandler() {
+        const soundBtn = document.getElementById('sound-btn');
+        if (!soundBtn) {
+            console.warn('UIFacade: Sound button not found (#sound-btn)');
+            return;
+        }
+
+        // LOKALER HANDLER (folgt Theme Button Pattern)
+        const soundClickHandler = async () => {
+            console.log('🔊 UIFacade: Sound button clicked');
+            
+            try {
+                // SAUBERE ARCHITEKTUR: Event-basierte Kommunikation
+                if (this.eventSystem) {
+                    console.log('🔊 UIFacade: Emitting SOUND_TOGGLE_REQUESTED event');
+                    this.eventSystem.emit('SOUND_TOGGLE_REQUESTED', {});
+                } else {
+                    console.error('🔊 UIFacade: EventSystem not available for sound toggle request');
+                }
+                
+            } catch (error) {
+                console.error('🔊 UIFacade: Error in sound button handler:', error);
+            }
+        };
+
+        // Button Event Listener
+        soundBtn.addEventListener('click', soundClickHandler);
+        this.eventListeners.push({
+            element: soundBtn,
+            event: 'click',
+            handler: soundClickHandler
+        });
+
+        console.log('🔊 UIFacade: Sound button handler setup completed');
     }
 
     removeAllEventListeners() {

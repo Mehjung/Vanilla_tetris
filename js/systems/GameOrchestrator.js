@@ -177,6 +177,12 @@ export default class GameOrchestrator extends IGameSystem {
             this.handleThemeChangeRequested(data);
         });
         
+        // Listen for Sound Toggle requests from UIFacade (Clean Architecture)
+        this.eventSystem.on('SOUND_TOGGLE_REQUESTED', (data) => {
+            console.log('🎮 GameOrchestrator: SOUND_TOGGLE_REQUESTED event received:', data);
+            this.handleSoundToggleRequested(data);
+        });
+        
         console.log('GameOrchestrator: Event listeners registered');
     }
 
@@ -758,10 +764,17 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async toggleSound() {
-        const result = await this.audioSystem?.toggleMute();
-        const status = result ? 'enabled' : 'disabled';
+        const isMuted = await this.audioSystem?.toggleMute();
+        
+        // CRITICAL FIX: audioSystem.toggleMute() returns isMuted (true = muted, false = enabled)
+        // We need to invert this for our UI logic
+        const soundEnabled = !isMuted;
+        
+        const status = soundEnabled ? 'enabled' : 'disabled';
         this.notificationManager?.showStatus(`Sound ${status}`, 'info');
-        return result;
+        
+        // Return soundEnabled (not isMuted) for consistent UI logic
+        return soundEnabled;
     }
 
     // === Event Handlers ===
@@ -860,6 +873,46 @@ export default class GameOrchestrator extends IGameSystem {
             });
         } else {
             console.warn('🎮 [GAME ORCHESTRATOR] Invalid THEME_CHANGE_REQUESTED data:', data);
+        }
+    }
+
+    handleSoundToggleRequested(data) {
+        console.log('🔊 [GAME ORCHESTRATOR] handleSoundToggleRequested called:', data);
+        
+        // Execute existing TOGGLE_SOUND command through Command Pattern
+        this.executeCommand('TOGGLE_SOUND').then(result => {
+            if (result !== undefined) {
+                console.log(`🔊 [GAME ORCHESTRATOR] TOGGLE_SOUND command executed successfully, sound is now: ${result ? 'enabled' : 'disabled'}`);
+                
+                // Update sound button icon
+                this.updateSoundButtonIcon(result);
+            } else {
+                console.error('🔊 [GAME ORCHESTRATOR] TOGGLE_SOUND command failed');
+            }
+        }).catch(error => {
+            console.error('🔊 [GAME ORCHESTRATOR] Error executing TOGGLE_SOUND command:', error);
+        });
+    }
+
+    updateSoundButtonIcon(soundEnabled) {
+        console.log(`🔊 [GAME ORCHESTRATOR] updateSoundButtonIcon called with soundEnabled: ${soundEnabled}`);
+        
+        try {
+            const soundBtn = document.getElementById('sound-btn');
+            if (soundBtn) {
+                // Icon change: 🔊 (enabled) ↔ 🔇 (disabled)
+                const newIcon = soundEnabled ? '🔊' : '🔇';
+                const newTitle = soundEnabled ? 'Mute Sound' : 'Enable Sound';
+                
+                soundBtn.textContent = newIcon;
+                soundBtn.title = newTitle;
+                
+                console.log(`🔊 [GAME ORCHESTRATOR] Sound button icon updated to: ${newIcon}`);
+            } else {
+                console.warn('🔊 [GAME ORCHESTRATOR] Sound button not found for icon update');
+            }
+        } catch (error) {
+            console.error('🔊 [GAME ORCHESTRATOR] Error updating sound button icon:', error);
         }
     }
 
