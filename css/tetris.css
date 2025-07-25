@@ -907,3 +907,92 @@ input:focus-visible {
     transform: translateY(-20px);
   }
 }
+
+/* ===================================
+   FULLSCREEN MODE ENHANCEMENTS
+   =================================== */
+
+/* Fullscreen mode: Enhanced UI scaling without breaking gameplay */
+body.fullscreen-mode {
+  /* Smooth transitions for all scaling changes */
+  transition: var(--transition-normal);
+}
+
+/* Statistics Panel - Larger and more readable */
+body.fullscreen-mode .stats-panel {
+  transform: scale(1.25);
+  transform-origin: center;
+  transition: transform var(--transition-normal);
+}
+
+/* Game Stats - Bigger fonts for better visibility */
+body.fullscreen-mode #score,
+body.fullscreen-mode #level,
+body.fullscreen-mode #lines {
+  font-size: 1.4em;
+  font-weight: bold;
+  transition: font-size var(--transition-normal);
+}
+
+/* Next Pieces Section - Enhanced readability without scaling overlap */
+body.fullscreen-mode .next-section {
+  /* Remove scaling to prevent overlap - handled by consistent spacing */
+}
+
+/* Hold Piece Section - Enhanced readability without scaling overlap */
+body.fullscreen-mode .hold-section {
+  /* Remove scaling to prevent overlap - handled by consistent spacing */
+}
+
+/* Performance Metrics - Better readability */
+body.fullscreen-mode .metrics-display {
+  font-size: 1.2em;
+  transition: font-size var(--transition-normal);
+}
+
+/* Game Board - STAYS SAME SIZE for consistent gameplay */
+body.fullscreen-mode #game-canvas {
+  /* No scaling - preserve muscle memory and gameplay feel */
+  transition: none;
+}
+
+/* UI Panels - More spacing and breathing room */
+body.fullscreen-mode .left-panel,
+body.fullscreen-mode .right-panel {
+  padding: var(--spacing-xl);
+  gap: calc(var(--spacing-xl) * 1.5); /* Increased gap to prevent overlapping with scaling */
+  transition: padding var(--transition-normal), gap var(--transition-normal);
+}
+
+/* Right panel sections - Remove scaling to prevent overlap, use consistent spacing instead */
+body.fullscreen-mode .right-panel > div {
+  margin-bottom: calc(var(--spacing-xl) * 0.8); /* Consistent equal spacing */
+  transition: margin-bottom var(--transition-normal);
+}
+
+/* Remove individual scaling from right panel sections to prevent overlap */
+body.fullscreen-mode .next-section,
+body.fullscreen-mode .hold-section {
+  transform: none; /* Remove scaling that causes overlap */
+  transition: none;
+}
+
+/* Theme preview - Match exact width and styling with other sections */
+body.fullscreen-mode .theme-preview {
+  width: 100%; /* Full width like next-section and hold-section */
+  box-sizing: border-box;
+  margin-bottom: calc(var(--spacing-xl) * 0.8); /* Same spacing as other sections */
+  transition: width var(--transition-normal), margin-bottom var(--transition-normal);
+}
+
+/* Header - Slightly larger for better balance */
+body.fullscreen-mode .header {
+  padding: var(--spacing-lg) var(--spacing-xl);
+  transition: padding var(--transition-normal);
+}
+
+/* Header title */
+body.fullscreen-mode .header h1 {
+  font-size: 2.2em;
+  transition: font-size var(--transition-normal);
+}

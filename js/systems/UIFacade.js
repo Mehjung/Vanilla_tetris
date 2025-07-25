@@ -618,9 +618,21 @@ export default class UIFacade extends IGameSystem {
     /**
      * Handles fullscreen state changes (ESC key, external changes)
      */
+    /**
+     * Handles fullscreen state changes (ESC key, external changes)
+     */
     handleFullscreenChange() {
         const isCurrentlyFullscreen = !!document.fullscreenElement;
         console.log('⛶ UIFacade: Fullscreen state changed to:', isCurrentlyFullscreen);
+        
+        // Toggle CSS class for fullscreen UI enhancements
+        if (isCurrentlyFullscreen) {
+            document.body.classList.add('fullscreen-mode');
+            console.log('⛶ UIFacade: Added fullscreen-mode CSS class');
+        } else {
+            document.body.classList.remove('fullscreen-mode');
+            console.log('⛶ UIFacade: Removed fullscreen-mode CSS class');
+        }
         
         // Update button icon to reflect current state
         if (this.eventSystem) {
