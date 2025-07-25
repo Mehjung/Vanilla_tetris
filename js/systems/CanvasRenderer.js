@@ -732,7 +732,20 @@ class CanvasRenderer extends IGameSystem {
         if (!canvas || !pieceType) return;
 
         const ctx = canvas.getContext('2d');
-        const cellSize = 15; // Small preview size
+        
+        // Dynamic cell size based on exact canvas size for descending visual hierarchy
+        let cellSize;
+        if (canvas.width === 120) {
+            cellSize = 20; // Hold piece (120x120) - largest
+        } else if (canvas.width === 80) {
+            cellSize = 16; // Next-1 (80x80) - large  
+        } else if (canvas.width === 60) {
+            cellSize = 12; // Next-2 (60x60) - medium
+        } else if (canvas.width === 50) {
+            cellSize = 10; // Next-3 (50x50) - smallest
+        } else {
+            cellSize = 15; // Fallback for unknown sizes
+        }
         
         // Clear canvas
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -741,12 +754,39 @@ class CanvasRenderer extends IGameSystem {
         const color = pieceColors[pieceType];
         
         if (shape && color) {
-            ctx.fillStyle = color;
+            // Calculate piece dimensions to center it
+            let minRow = shape.length, maxRow = -1;
+            let minCol = shape[0].length, maxCol = -1;
             
+            // Find the actual bounds of the piece
             for (let row = 0; row < shape.length; row++) {
                 for (let col = 0; col < shape[row].length; col++) {
                     if (shape[row][col] === 1) {
-                        ctx.fillRect(col * cellSize, row * cellSize, cellSize - 1, cellSize - 1);
+                        minRow = Math.min(minRow, row);
+                        maxRow = Math.max(maxRow, row);
+                        minCol = Math.min(minCol, col);
+                        maxCol = Math.max(maxCol, col);
+                    }
+                }
+            }
+            
+            // Calculate piece size
+            const pieceWidth = (maxCol - minCol + 1) * cellSize;
+            const pieceHeight = (maxRow - minRow + 1) * cellSize;
+            
+            // Calculate centering offset
+            const offsetX = (canvas.width - pieceWidth) / 2 - (minCol * cellSize);
+            const offsetY = (canvas.height - pieceHeight) / 2 - (minRow * cellSize);
+            
+            ctx.fillStyle = color;
+            
+            // Render piece centered with proper size hierarchy
+            for (let row = 0; row < shape.length; row++) {
+                for (let col = 0; col < shape[row].length; col++) {
+                    if (shape[row][col] === 1) {
+                        const x = col * cellSize + offsetX;
+                        const y = row * cellSize + offsetY;
+                        ctx.fillRect(x, y, cellSize - 1, cellSize - 1);
                     }
                 }
             }
