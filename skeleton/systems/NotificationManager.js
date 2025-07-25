@@ -707,9 +707,66 @@ export default class NotificationManager extends IGameSystem {
   }
 
   setupEventListeners() {
-    // Could listen to global events here if needed
-    // For now, notifications are triggered via direct method calls
+    // 🎮 GAMING STANDARD: UI Input Consumption Events
+    if (this.systemFactory?.eventSystem) {
+      console.log('🎮 NotificationManager: Setting up UI input listeners');
+      
+      // Listen for immediate UI responses (< 16ms)
+      this.systemFactory.eventSystem.on('UI_INPUT_CONSUMED', (data) => {
+        console.log('🎮 NotificationManager: UI input consumed:', data.action, 'at', data.timestamp);
+        
+        // Immediate UI responses based on action
+        switch (data.action) {
+          case 'DISMISS_WELCOME':
+            this.handleImmediateWelcomeDismiss(data);
+            break;
+          
+          // Future immediate UI actions can be added here
+          // case 'CLOSE_MODAL': this.handleModalClose(data); break;
+          
+          default:
+            console.warn('🎮 NotificationManager: Unknown UI action:', data.action);
+        }
+      });
+    } else {
+      console.warn('🎮 NotificationManager: EventSystem not available for UI input listeners');
+    }
+    
     console.log("NotificationManager: Event listeners setup complete");
+  }
+
+  /**
+   * 🎮 Gaming Standard: Immediate Welcome Message Dismiss
+   * Called when Space is pressed - < 16ms response time
+   */
+  handleImmediateWelcomeDismiss(data) {
+    const startTime = performance.now();
+    
+    console.log('🎮 NotificationManager: Immediate welcome dismiss triggered');
+    
+    // Find and immediately hide welcome notification
+    const welcomeNotification = this.notifications.find(
+      (n) => n.options && n.options.special === "welcome"
+    );
+
+    if (welcomeNotification) {
+      console.log('🎮 NotificationManager: Found welcome notification, dismissing immediately');
+      
+      // Immediate removal (no animation delay for UI responsiveness)
+      this.remove(welcomeNotification.id);
+      
+      const responseTime = performance.now() - startTime;
+      console.log(`🎮 NotificationManager: Welcome dismissed in ${responseTime.toFixed(2)}ms`);
+      
+      // Emit confirmation for other systems
+      this.systemFactory?.eventSystem?.emit('WELCOME_DISMISSED', {
+        method: 'immediate',
+        responseTime: responseTime,
+        triggeredBy: data.keyCode
+      });
+    } else {
+      console.log('🎮 NotificationManager: No welcome notification found to dismiss');
+    }
   }
 
   enforceMaxNotifications() {

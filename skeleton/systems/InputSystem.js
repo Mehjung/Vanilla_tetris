@@ -133,6 +133,49 @@ export default class InputSystem extends IGameSystem {
         
         this.pressedKeys.add(keyCode);
         
+        // 🎮 GAMING STANDARD: UI Layer Priority (< 16ms response)
+        if (this.consumeUIInput(keyCode, command)) {
+            console.log('🎮 InputSystem: UI consumed input:', keyCode);
+            return; // Input consumed - stop propagation
+        }
+        
+        // 🎮 GAMING STANDARD: Game Layer (normal flow)
+        this.processGameInput(keyCode, command);
+    }
+
+    /**
+     * 🎮 Gaming Standard: UI Input Consumption Pattern
+     * Returns true if UI consumed the input (stops propagation)
+     */
+    consumeUIInput(keyCode, command) {
+        // 🎮 PARALLEL EVENTS: UI + Game Logic both run
+        if (keyCode === 'Space' && command === 'SPACE_PRESSED') {
+            console.log('🎮 InputSystem: Space detected - emitting PARALLEL events');
+            
+            // Emit immediate UI event (< 16ms response)
+            this.eventSystem?.emit('UI_INPUT_CONSUMED', {
+                action: 'DISMISS_WELCOME',
+                keyCode: keyCode,
+                command: command,
+                immediate: true,
+                timestamp: performance.now()
+            });
+            
+            console.log('🎮 InputSystem: UI event emitted, continuing to game logic');
+            return false; // ← FIX: CONTINUE to game logic (not consumed)
+        }
+        
+        // Future UI-only inputs (modal close, etc.) can return true
+        return false; // Input not consumed - continue to game layer
+    }
+
+    /**
+     * 🎮 Gaming Standard: Game Layer Input Processing
+     * Normal game input flow after UI layer
+     */
+    processGameInput(keyCode, command) {
+        console.log('🎮 InputSystem: Processing game input:', keyCode, '→', command);
+        
         // Handle movement keys with DAS/ARR
         if (this.isMovementKey(keyCode)) {
             this.setupDAS(keyCode, command);

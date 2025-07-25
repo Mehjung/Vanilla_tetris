@@ -77,29 +77,92 @@ export default class UIFacade extends IGameSystem {
      * Updates game statistics display (score, level, lines)
      */
     updateGameStats(gameData) {
-        // Trigger notification for significant changes BEFORE updating stored data
-        this.checkForNotifications(gameData);
+        // 🔧 CLEAN ARCHITECTURE: Change Detection für Performance
+        if (this.hasGameDataChanged(gameData)) {
+            console.log('🎯 UIFacade: Game data changed, updating UI:', gameData);
+            
+            // Trigger notification for significant changes BEFORE updating stored data
+            this.checkForNotifications(gameData);
 
-        // Store current game data
-        this.currentGameData = { ...gameData };
+            // Store current game data
+            this.currentGameData = { ...gameData };
 
-        // Update individual UI elements
-        if (this.uiElements.score) {
-            this.uiElements.score.textContent = String(gameData.score || 0);
+            // Update individual UI elements
+            if (this.uiElements.score) {
+                this.uiElements.score.textContent = String(gameData.score || 0);
+            }
+            
+            if (this.uiElements.level) {
+                this.uiElements.level.textContent = String(gameData.level || 1);
+            }
+            
+            if (this.uiElements.lines) {
+                this.uiElements.lines.textContent = String(gameData.lines || 0);
+            }
+            
+            // Update metrics if available
+            if (gameData.metrics) {
+                this.updateMetricsDisplay(gameData.metrics);
+            }
+        } else {
+            console.log('🎯 UIFacade: No changes detected, skipping UI update');
+        }
+    }
+
+    /**
+     * 🔧 CLEAN ARCHITECTURE: Change Detection für Performance
+     * Vergleicht aktuelle mit neuen Game Data
+     */
+    hasGameDataChanged(newGameData) {
+        // First time or no previous data
+        if (!this.currentGameData) {
+            return true;
         }
         
-        if (this.uiElements.level) {
-            this.uiElements.level.textContent = String(gameData.level || 1);
+        // Check core game stats
+        const coreStatsChanged = 
+            this.currentGameData.score !== newGameData.score ||
+            this.currentGameData.level !== newGameData.level ||
+            this.currentGameData.lines !== newGameData.lines ||
+            this.currentGameData.status !== newGameData.status;
+            
+        // Check metrics if available
+        const metricsChanged = this.hasMetricsChanged(
+            this.currentGameData.metrics, 
+            newGameData.metrics
+        );
+        
+        const hasChanged = coreStatsChanged || metricsChanged;
+        
+        if (hasChanged) {
+            console.log('🔄 UIFacade: Changes detected -', 
+                'Score:', this.currentGameData.score, '→', newGameData.score,
+                'Level:', this.currentGameData.level, '→', newGameData.level,
+                'Lines:', this.currentGameData.lines, '→', newGameData.lines
+            );
         }
         
-        if (this.uiElements.lines) {
-            this.uiElements.lines.textContent = String(gameData.lines || 0);
+        return hasChanged;
+    }
+
+    /**
+     * 🔧 Helper: Check if metrics have changed
+     */
+    hasMetricsChanged(oldMetrics, newMetrics) {
+        // If one is null/undefined and other isn't
+        if (!oldMetrics !== !newMetrics) {
+            return true;
         }
         
-        // Update metrics if available
-        if (gameData.metrics) {
-            this.updateMetricsDisplay(gameData.metrics);
+        // Both null/undefined
+        if (!oldMetrics && !newMetrics) {
+            return false;
         }
+        
+        // Compare gameTime (most frequently changing metric)
+        return oldMetrics.gameTime !== newMetrics.gameTime ||
+               oldMetrics.performance?.pps !== newMetrics.performance?.pps ||
+               oldMetrics.performance?.apm !== newMetrics.performance?.apm;
     }
 
     /**
@@ -339,11 +402,9 @@ export default class UIFacade extends IGameSystem {
     }
 
     initializeUIState() {
-        this.currentGameData = {
-            score: 0,
-            level: 1,
-            lines: 0
-        };
+        // 🔧 CLEAN ARCHITECTURE: No hard-coded values, wait for actual game state
+        this.currentGameData = null; // Will be set by first UI_UPDATE event
+        console.log('🎯 UIFacade: UI state initialized, waiting for game state updates');
     }
 
     setupEventListeners() {

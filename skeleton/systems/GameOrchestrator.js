@@ -481,13 +481,12 @@ export default class GameOrchestrator extends IGameSystem {
             this.pieceSystem.reset();
         }
         
-        // Reset UI to initial state
+        // 🔧 CLEAN ARCHITECTURE: Reset UI with actual game state
         this.uiFacade?.updateGameState('idle');
-        this.uiFacade?.updateGameStats({
-            score: 0,
-            level: 1,
-            lines: 0
-        });
+        
+        // 🔧 FIX: Use actual game state instead of hard-coded values
+        const currentGameState = this.getGameState();
+        this.eventSystem?.emit('UI_UPDATE', currentGameState);
         
         // Show welcome message like initial load
         this.showWelcomeMessage();
@@ -713,8 +712,11 @@ export default class GameOrchestrator extends IGameSystem {
         this.gameManager?.updateScore(clearData.points);
         this.gameManager?.updateLines(clearData.count);
         
-        // Update UI
-        this.eventSystem?.emit('UI_UPDATE', this.getGameState());
+        // 🐟 FIX: NICHT sofort UI_UPDATE emittieren - MetricsSystem macht das nach Update
+        // Das verhindert Lines-Flash von 0 → korrekter Wert
+        // this.eventSystem?.emit('UI_UPDATE', this.getGameState());
+        
+        console.log(`🎆 [GAME ORCHESTRATOR] Lines cleared: ${clearData.count} lines - UI wird von MetricsSystem aktualisiert`);
     }
 
     onUIUpdate(gameData) {
@@ -804,16 +806,20 @@ export default class GameOrchestrator extends IGameSystem {
     // === Helper Methods ===
 
     getGameState() {
+        // 🐟 CLEAN ARCHITECTURE: Konsolidierte UI-Daten aus BEIDEN Systemen
+        // MetricsSystem hat authoritative Lines-Daten, GameManager hat Score/Level
+        const metricsData = this.metricsSystem?.getCurrentMetrics();
+        
         return {
-            // UI-compatible format (direct properties using correct getters)
+            // 🐟 FIX: Lines aus MetricsSystem nehmen (authoritative source)
             score: this.gameManager?.getScore() || 0,
             level: this.gameManager?.getLevel() || 1,
-            lines: this.gameManager?.getLines() || 0,
+            lines: metricsData?.lines || 0,  // 🐟 MetricsSystem als Lines-Authority
             
             // System data
             status: this.gameManager?.getState(),
             board: this.gameBoardCore?.getBoardState(),
-            metrics: this.metricsSystem?.getCurrentMetrics(),
+            metrics: metricsData,
             performance: this.performanceMetrics
         };
     }

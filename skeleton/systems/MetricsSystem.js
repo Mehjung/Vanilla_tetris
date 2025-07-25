@@ -189,6 +189,11 @@ export default class MetricsSystem extends IGameSystem {
         this.currentGame.activePlayTime = 0;
         this.currentGame.pieces = 0;
         
+        // 🐟 FIX: Reset ALLE game metrics to 0 (nicht nur pieces!)
+        this.currentGame.score = 0;
+        this.currentGame.level = 1;
+        this.currentGame.lines = 0; // 🐟 BUGFIX: Lines explizit auf 0 setzen wie Score/Level
+        
         // 🐟 FIX: Reset Performance Metrics (PPS, APM) 
         this.performance.pps = 0;
         this.performance.apm = 0;
@@ -198,12 +203,11 @@ export default class MetricsSystem extends IGameSystem {
         
         this.sessionStats.gamesPlayed++;
         
-        console.log(`🎮 [METRICS] Game started - ALL metrics reset: PPS=0, APM=0, startTime=${this.currentGame.startTime}`);
+        console.log(`🎮 [METRICS] Game started - ALL metrics reset: Score=0, Level=1, Lines=0, PPS=0, APM=0, startTime=${this.currentGame.startTime}`);
         
-        // 🐟 SRP-FIX: Emit UI_UPDATE Event für MetricsDisplay Reset
-        this.eventSystem.emit('UI_UPDATE', {
-            metrics: this.getCurrentGameMetrics()
-        });
+        // 🐟 ARCHITEKTUR FIX: GameOrchestrator emittiert UI_UPDATE mit konsolidierten Daten
+        // MetricsSystem macht KEINE separaten UI_UPDATE Events mehr
+        console.log(`🎮 [METRICS] Metrics reset complete - GameOrchestrator handles UI_UPDATE`);
     }
 
     onGameEnd(data) {
@@ -255,14 +259,18 @@ export default class MetricsSystem extends IGameSystem {
     }
 
     onLineClear(data) {
-        const { lines, isTSpin, isMini, isPerfectClear } = data;
+        // 🐟 BUGFIX: LineClearCoordinator sendet 'lines' als Array und 'count' als Number!
+        const { lines, count, isTSpin, isMini, isPerfectClear } = data;
+        const linesCleared = count || lines?.length || 0; // count ist die Anzahl, lines ist das Array
         
-        console.log(`📊 [NEW METRICS SYSTEM] Line clear: ${lines} lines cleared (T-Spin: ${isTSpin}, Perfect: ${isPerfectClear})`);
+        console.log(`📊 [NEW METRICS SYSTEM] Line clear: ${linesCleared} lines cleared (T-Spin: ${isTSpin}, Perfect: ${isPerfectClear})`);
+        console.log(`📊 [BUGFIX] Event data - lines (array):`, lines, 'count (number):', count);
         
-        this.currentGame.lines += lines;
+        // 🐟 FIX: Verwende count (number) statt lines (array) für Addition
+        this.currentGame.lines += linesCleared;
         
         // Track line clear types
-        switch(lines) {
+        switch(linesCleared) {
             case 1: 
                 if (isTSpin) {
                     this.lineClearStats.tSpins.single++;
@@ -305,8 +313,12 @@ export default class MetricsSystem extends IGameSystem {
         }
 
         // Update combo tracking
-        this.updateComboStats(lines > 0);
+        this.updateComboStats(linesCleared > 0);
         this.updatePerformanceMetrics();
+        
+        // 🐟 ARCHITEKTUR FIX: GameOrchestrator emittiert UI_UPDATE mit konsolidierten Daten
+        // MetricsSystem macht KEINE separaten UI_UPDATE Events mehr
+        console.log(`📊 [METRICS] Lines updated: total=${this.currentGame.lines}, added=${linesCleared} - GameOrchestrator handles UI_UPDATE`);
     }
 
     onScoreUpdate(data) {
@@ -366,10 +378,9 @@ export default class MetricsSystem extends IGameSystem {
                 
             console.log(`📊 [METRICS DEBUG] PPS: ${this.performance.pps.toFixed(2)} (gameTime: ${gameTime.toFixed(1)}s, minTime: ${minGameTime.toFixed(1)}s), APM: ${this.performance.apm}, Pieces: ${this.currentGame.pieces}`);
             
-            // 🐟 SRP-FIX: Emit UI_UPDATE für Live Metrics Updates
-            this.eventSystem.emit('UI_UPDATE', {
-                metrics: this.getCurrentGameMetrics()
-            });
+            // 🐟 ARCHITEKTUR FIX: GameOrchestrator emittiert UI_UPDATE alle 500ms mit konsolidierten Daten
+            // MetricsSystem macht KEINE separaten UI_UPDATE Events mehr
+            
         } else if (!this.currentGame.startTime) {
             // 🐟 SAUBERE ARCHITEKTUR: startTime fehlt - das ist ein Problem
             console.warn(`📊 [METRICS WARNING] No startTime set - currentGame:`, this.currentGame);
