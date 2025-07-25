@@ -22,7 +22,7 @@ export default class AnimationSystem extends IGameSystem {
         // Get config - AnimationSystem uses 'animation' config section
         const animationConfig = this.config || {};
         this.config = animationConfig.animation || {
-            lineClearDuration: 500, // Back to normal speed
+            lineClearDuration: 250, // Faster line clear animation
             flashDuration: 100,
             particleEffects: true,
             hardDropDuration: 250 // Back to original duration
