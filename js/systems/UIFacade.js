@@ -51,6 +51,9 @@ export default class UIFacade extends IGameSystem {
         
         // Setup sound button handler (following Theme Button pattern)
         this.setupSoundButtonHandler();
+        
+        // Setup fullscreen button handler (following Sound Button pattern)
+        this.setupFullscreenButtonHandler();
     }
 
     async onStart() {
@@ -552,6 +555,77 @@ export default class UIFacade extends IGameSystem {
         });
 
         console.log('🔊 UIFacade: Sound button handler setup completed');
+    }
+
+    /**
+     * Setup fullscreen button click handler
+     * Fullscreen-Button Handler mit modern Browser API und graceful degradation
+     */
+    setupFullscreenButtonHandler() {
+        const fullscreenBtn = document.getElementById('fullscreen-btn');
+        if (!fullscreenBtn) {
+            console.warn('UIFacade: Fullscreen button not found (#fullscreen-btn)');
+            return;
+        }
+
+        // Feature Detection: Modern Fullscreen API verfügbar?
+        const isFullscreenSupported = !!(document.documentElement.requestFullscreen && document.exitFullscreen);
+
+        if (!isFullscreenSupported) {
+            // Graceful Degradation: Button ausgrauen
+            fullscreenBtn.disabled = true;
+            fullscreenBtn.style.opacity = '0.5';
+            fullscreenBtn.style.cursor = 'not-allowed';
+            fullscreenBtn.title = 'Fullscreen not supported in this browser';
+            console.warn('UIFacade: Fullscreen API not supported, button disabled');
+            return;
+        }
+
+        // Setup fullscreenchange listener für ESC-Key handling
+        document.addEventListener('fullscreenchange', () => {
+            this.handleFullscreenChange();
+        });
+
+        // LOKALER HANDLER (folgt Theme/Sound Button Pattern)
+        const fullscreenClickHandler = async () => {
+            console.log('⛶ UIFacade: Fullscreen button clicked');
+            
+            try {
+                // SAUBERE ARCHITEKTUR: Event-basierte Kommunikation
+                if (this.eventSystem) {
+                    console.log('⛶ UIFacade: Emitting FULLSCREEN_TOGGLE_REQUESTED event');
+                    this.eventSystem.emit('FULLSCREEN_TOGGLE_REQUESTED', {});
+                } else {
+                    console.error('⛶ UIFacade: EventSystem not available for fullscreen toggle request');
+                }
+                
+            } catch (error) {
+                console.error('⛶ UIFacade: Error in fullscreen button handler:', error);
+            }
+        };
+
+        // Button Event Listener
+        fullscreenBtn.addEventListener('click', fullscreenClickHandler);
+        this.eventListeners.push({
+            element: fullscreenBtn,
+            event: 'click',
+            handler: fullscreenClickHandler
+        });
+
+        console.log('⛶ UIFacade: Fullscreen button handler setup completed');
+    }
+
+    /**
+     * Handles fullscreen state changes (ESC key, external changes)
+     */
+    handleFullscreenChange() {
+        const isCurrentlyFullscreen = !!document.fullscreenElement;
+        console.log('⛶ UIFacade: Fullscreen state changed to:', isCurrentlyFullscreen);
+        
+        // Update button icon to reflect current state
+        if (this.eventSystem) {
+            this.eventSystem.emit('FULLSCREEN_STATE_CHANGED', { isFullscreen: isCurrentlyFullscreen });
+        }
     }
 
     removeAllEventListeners() {

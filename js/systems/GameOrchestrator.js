@@ -183,6 +183,18 @@ export default class GameOrchestrator extends IGameSystem {
             this.handleSoundToggleRequested(data);
         });
         
+        // Listen for Fullscreen Toggle requests from UIFacade (Clean Architecture)
+        this.eventSystem.on('FULLSCREEN_TOGGLE_REQUESTED', (data) => {
+            console.log('🎮 GameOrchestrator: FULLSCREEN_TOGGLE_REQUESTED event received:', data);
+            this.handleFullscreenToggleRequested(data);
+        });
+        
+        // Listen for Fullscreen State Changes (ESC key, external changes)
+        this.eventSystem.on('FULLSCREEN_STATE_CHANGED', (data) => {
+            console.log('🎮 GameOrchestrator: FULLSCREEN_STATE_CHANGED event received:', data);
+            this.updateFullscreenButtonIcon(data.isFullscreen);
+        });
+        
         console.log('GameOrchestrator: Event listeners registered');
     }
 
@@ -913,6 +925,62 @@ export default class GameOrchestrator extends IGameSystem {
             }
         } catch (error) {
             console.error('🔊 [GAME ORCHESTRATOR] Error updating sound button icon:', error);
+        }
+    }
+
+    handleFullscreenToggleRequested(data) {
+        console.log('⛶ [GAME ORCHESTRATOR] handleFullscreenToggleRequested called:', data);
+        
+        try {
+            const isCurrentlyFullscreen = !!document.fullscreenElement;
+            console.log('⛶ [GAME ORCHESTRATOR] Current fullscreen state:', isCurrentlyFullscreen);
+            
+            if (isCurrentlyFullscreen) {
+                // Exit fullscreen
+                console.log('⛶ [GAME ORCHESTRATOR] Exiting fullscreen...');
+                document.exitFullscreen().then(() => {
+                    console.log('⛶ [GAME ORCHESTRATOR] Successfully exited fullscreen');
+                    this.notificationManager?.showStatus('Exited fullscreen', 'info');
+                }).catch(error => {
+                    console.error('⛶ [GAME ORCHESTRATOR] Error exiting fullscreen:', error);
+                    this.notificationManager?.showStatus('Failed to exit fullscreen', 'error');
+                });
+            } else {
+                // Enter fullscreen
+                console.log('⛶ [GAME ORCHESTRATOR] Entering fullscreen...');
+                document.documentElement.requestFullscreen().then(() => {
+                    console.log('⛶ [GAME ORCHESTRATOR] Successfully entered fullscreen');
+                    this.notificationManager?.showStatus('Entered fullscreen', 'info');
+                }).catch(error => {
+                    console.error('⛶ [GAME ORCHESTRATOR] Error entering fullscreen:', error);
+                    this.notificationManager?.showStatus('Failed to enter fullscreen', 'error');
+                });
+            }
+        } catch (error) {
+            console.error('⛶ [GAME ORCHESTRATOR] Error in handleFullscreenToggleRequested:', error);
+            this.notificationManager?.showStatus('Fullscreen not supported', 'error');
+        }
+    }
+
+    updateFullscreenButtonIcon(isFullscreen) {
+        console.log(`⛶ [GAME ORCHESTRATOR] updateFullscreenButtonIcon called with isFullscreen: ${isFullscreen}`);
+        
+        try {
+            const fullscreenBtn = document.getElementById('fullscreen-btn');
+            if (fullscreenBtn) {
+                // Icon change: ⛶ (enter fullscreen) ↔ ⛉ (exit fullscreen)
+                const newIcon = isFullscreen ? '⛉' : '⛶';
+                const newTitle = isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen';
+                
+                fullscreenBtn.textContent = newIcon;
+                fullscreenBtn.title = newTitle;
+                
+                console.log(`⛶ [GAME ORCHESTRATOR] Fullscreen button icon updated to: ${newIcon}`);
+            } else {
+                console.warn('⛶ [GAME ORCHESTRATOR] Fullscreen button not found for icon update');
+            }
+        } catch (error) {
+            console.error('⛶ [GAME ORCHESTRATOR] Error updating fullscreen button icon:', error);
         }
     }
 
