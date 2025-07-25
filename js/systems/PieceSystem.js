@@ -346,8 +346,34 @@ export default class PieceSystem extends IGameSystem {
     }
 
     setupEventListeners() {
-        // Piece lifecycle events from GameOrchestrator will trigger these methods directly
-        // No event listeners needed - Pure Architecture uses direct method calls
+        // Listen for hard drop animation completion to lock the piece
+        if (this.eventSystem) {
+            this.eventSystem.on('HARD_DROP_ANIMATION_COMPLETE', (data) => {
+                this.handleHardDropAnimationComplete(data);
+            });
+            
+            console.log('PieceSystem: Event listeners setup complete');
+        }
+    }
+
+    /**
+     * Handle hard drop animation completion - lock the piece at final position
+     */
+    handleHardDropAnimationComplete(data) {
+        console.log('🎬 [PIECE SYSTEM] Hard drop animation completed, locking piece at final position');
+        
+        if (!this.currentPiece) {
+            console.warn('PieceSystem: No current piece to lock after hard drop animation');
+            return;
+        }
+        
+        // Move piece to final position (animation has finished)
+        this.currentPiece.y = data.finalY;
+        
+        // Lock the piece immediately
+        this.lockCurrentPiece();
+        
+        console.log('🎬 [PIECE SYSTEM] Piece locked at animated target position');
     }
 
     // === Game Loop Integration (Pure Architecture) ===
@@ -558,23 +584,48 @@ export default class PieceSystem extends IGameSystem {
 
         let dropDistance = 0;
         const originalY = this.currentPiece.y;
+        const startY = this.currentPiece.y;
         
-        // Find lowest valid position
+        // Calculate target position (same logic as before, but don't move the piece yet)
+        let targetY = this.currentPiece.y;
         while (this.checkPosition(this.currentPiece, { 
             x: this.currentPiece.x, 
-            y: this.currentPiece.y + 1 
+            y: targetY + 1 
         })) {
-            this.currentPiece.y++;
+            targetY++;
             dropDistance++;
         }
         
-        // Store piece info before locking
+        // If there's no distance to drop, lock immediately
+        if (dropDistance === 0) {
+            console.log('PieceSystem: No drop distance, locking immediately');
+            this.lockCurrentPiece();
+            return 0;
+        }
+        
+        // Store piece info for logging
         const pieceType = this.currentPiece.type;
         
-        // Lock piece immediately
-        this.lockCurrentPiece();
+        // Start animation instead of immediate movement
+        const animationStarted = this.animationSystem.startHardDropAnimation(
+            this.currentPiece, 
+            startY, 
+            targetY, 
+            { pieceType: pieceType }
+        );
         
-        console.log(`PieceSystem: Hard dropped ${pieceType} piece ${dropDistance} rows`);
+        if (animationStarted) {
+            console.log(`🎬 [PIECE SYSTEM] Started hard drop animation for ${pieceType} piece: ${startY} → ${targetY} (${dropDistance} rows)`);
+            
+            // Clear lock delay during animation
+            this.clearLockDelayTimer();
+        } else {
+            // Fallback to immediate drop if animation fails
+            console.warn('PieceSystem: Animation failed, falling back to immediate drop');
+            this.currentPiece.y = targetY;
+            this.lockCurrentPiece();
+        }
+        
         return dropDistance;
     }
 

@@ -30,6 +30,16 @@ class CanvasRenderer extends IGameSystem {
             lastFrameTime: 0,
             averageFrameTime: 0
         };
+        
+        // Hard drop animation state
+        this.hardDropAnimation = {
+            active: false,
+            piece: null,
+            startY: 0,
+            targetY: 0,
+            currentY: 0,
+            progress: 0
+        };
     }
 
     async onInitialize() {
@@ -117,6 +127,51 @@ class CanvasRenderer extends IGameSystem {
             if (data && data.heldPiece !== undefined) {
                 this.updateHoldPiecePreview(data.heldPiece);
             }
+        });
+        
+        // 🎬 HARD DROP ANIMATION: Event listeners for animated rendering
+        this.eventSystem.on('HARD_DROP_ANIMATION_START', (data) => {
+            console.log('🎨 CanvasRenderer: Hard drop animation started');
+            this.hardDropAnimation = {
+                active: true,
+                piece: data.piece,
+                startY: data.startY,
+                targetY: data.targetY,
+                currentY: data.startY,
+                progress: 0
+            };
+        });
+        
+        this.eventSystem.on('HARD_DROP_ANIMATION_UPDATE', (data) => {
+            // Update animated piece position for smooth rendering
+            if (this.hardDropAnimation && this.hardDropAnimation.active) {
+                this.hardDropAnimation.currentY = data.currentY;
+                this.hardDropAnimation.progress = data.progress;
+            }
+        });
+        
+        this.eventSystem.on('HARD_DROP_ANIMATION_COMPLETE', (data) => {
+            console.log('🎨 CanvasRenderer: Hard drop animation completed');
+            this.hardDropAnimation = {
+                active: false,
+                piece: null,
+                startY: 0,
+                targetY: 0,
+                currentY: 0,
+                progress: 0
+            };
+        });
+        
+        this.eventSystem.on('HARD_DROP_ANIMATION_CANCELLED', (data) => {
+            console.log('🎨 CanvasRenderer: Hard drop animation cancelled');
+            this.hardDropAnimation = {
+                active: false,
+                piece: null,
+                startY: 0,
+                targetY: 0,
+                currentY: 0,
+                progress: 0
+            };
         });
         
         console.log('🎨 CanvasRenderer: Saubere Event-Listener setup');
@@ -539,11 +594,64 @@ class CanvasRenderer extends IGameSystem {
         const currentPiece = this.pieceSystem.getCurrentPiece();
         if (!currentPiece) return;
 
-        this.renderPiece(currentPiece, 1.0); // Full opacity
+        // Check if hard drop animation is active
+        if (this.hardDropAnimation && this.hardDropAnimation.active) {
+            // Render piece at animated position during hard drop
+            this.renderAnimatedPiece(currentPiece, this.hardDropAnimation.currentY);
+        } else {
+            // Normal rendering
+            this.renderPiece(currentPiece, 1.0); // Full opacity
+        }
+    }
+
+    /**
+     * Render piece at animated position during hard drop
+     * @param {Object} piece - The piece to render
+     * @param {number} animatedY - The animated Y position (can be fractional)
+     */
+    renderAnimatedPiece(piece, animatedY) {
+        if (!piece) return;
+
+        const cellSize = 40; // Match board cell size
+        const offsetX = 0;   // Match board offset  
+        const offsetY = 0;   // Match board offset
+
+        const cells = piece.getCells();
+        if (cells.length === 0) return;
+
+        this.ctx.globalAlpha = 1.0; // Full opacity for hard drop
+        
+        for (const cell of cells) {
+            // Calculate animated position using fractional Y
+            const animatedCellY = cell.y - piece.y + animatedY;
+            
+            // Only render cells that are within visible area (y >= 0)
+            if (animatedCellY >= 0) {
+                const x = offsetX + cell.x * cellSize;
+                const y = offsetY + animatedCellY * cellSize;
+                
+                // Draw cell with smooth animation
+                this.ctx.fillStyle = cell.color;
+                this.ctx.fillRect(x, y, cellSize, cellSize);
+                
+                // Draw border
+                this.ctx.strokeStyle = '#333333';
+                this.ctx.lineWidth = 1;
+                this.ctx.strokeRect(x, y, cellSize, cellSize);
+            }
+        }
+        
+        this.ctx.globalAlpha = 1.0; // Reset alpha
     }
 
     renderGhostPiece() {
         if (!this.pieceSystem) return;
+
+        // FIXED: Only hide ghost piece during active hard drop animation
+        // Allow ghost piece during line clears and other animations
+        if (this.hardDropAnimation && this.hardDropAnimation.active) {
+            return;
+        }
 
         const ghostPiece = this.pieceSystem.getGhostPiece();
         if (!ghostPiece) return;

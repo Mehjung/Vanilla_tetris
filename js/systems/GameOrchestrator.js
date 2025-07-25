@@ -569,6 +569,9 @@ export default class GameOrchestrator extends IGameSystem {
             return false;
         }
         
+        // REMOVED: Hard drop animation blocking - was too aggressive
+        // Line clears need to work!
+        
         if (this.pieceSystem) {
             const result = this.pieceSystem.movePiece(-1, 0);
             if (result) {
@@ -588,6 +591,9 @@ export default class GameOrchestrator extends IGameSystem {
             console.log(`🎮 GameOrchestrator: MOVE_RIGHT blocked - game state: ${gameState}`);
             return false;
         }
+        
+        // REMOVED: Hard drop animation blocking - was too aggressive
+        // Line clears need to work!
         
         if (this.pieceSystem) {
             const result = this.pieceSystem.movePiece(1, 0);
@@ -622,15 +628,26 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async hardDrop() {
+        console.log('🎬 [HARD DROP DEBUG] GameOrchestrator.hardDrop() called');
+        
         // CRITICAL FIX: Keine Piece-Bewegung während Pause
         const gameState = this.gameManager?.getState();
+        console.log(`🎬 [HARD DROP DEBUG] Game state: ${gameState}`);
+        
         if (gameState !== 'playing') {
             console.log(`🎮 GameOrchestrator: HARD_DROP blocked - game state: ${gameState}`);
             return 0;
         }
         
+        // Check if animation is already active
+        const isAnimationActive = this.animationSystem?.isHardDropActive();
+        console.log(`🎬 [HARD DROP DEBUG] Animation already active: ${isAnimationActive}`);
+        
         if (this.pieceSystem) {
+            console.log('🎬 [HARD DROP DEBUG] Calling PieceSystem.hardDrop()');
             const dropDistance = this.pieceSystem.hardDrop();
+            console.log(`🎬 [HARD DROP DEBUG] Drop distance returned: ${dropDistance}`);
+            
             if (dropDistance > 0) {
                 this.gameManager.addScore(dropDistance * 2, 'hard_drop'); // Hard drop bonus
                 this.eventSystem?.emit('PLAYER_ACTION', { type: 'drop', hard: true });
@@ -651,6 +668,9 @@ export default class GameOrchestrator extends IGameSystem {
             return false;
         }
         
+        // REMOVED: Hard drop animation blocking - was too aggressive
+        // Line clears need to work!
+        
         if (this.pieceSystem) {
             const result = this.pieceSystem.rotatePiece(1);
             if (result) {
@@ -670,6 +690,9 @@ export default class GameOrchestrator extends IGameSystem {
             console.log(`🎮 GameOrchestrator: ROTATE_CCW blocked - game state: ${gameState}`);
             return false;
         }
+        
+        // REMOVED: Hard drop animation blocking - was too aggressive
+        // Line clears need to work!
         
         if (this.pieceSystem) {
             const result = this.pieceSystem.rotatePiece(-1);

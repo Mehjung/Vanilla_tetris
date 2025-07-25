@@ -232,31 +232,47 @@ export default class LineClearCoordinator extends IGameSystem {
     // === Animation Event Handlers ===
     
     onAnimationComplete(data) {
-        if (!this.activeClear) return;
+        console.log(`🎬 [LINE CLEAR DEBUG] LineClearCoordinator.onAnimationComplete called with data:`, data);
+        console.log(`🎬 [LINE CLEAR DEBUG] activeClear exists: ${!!this.activeClear}`);
         
-        console.log(`LineClearCoordinator: Completing line clear for lines: ${this.activeClear.lines.join(', ')}`);
+        if (!this.activeClear) {
+            console.log(`🎬 [LINE CLEAR DEBUG] No activeClear - exiting`);
+            return;
+        }
+        
+        console.log(`🎬 [LINE CLEAR DEBUG] Completing line clear for lines: ${this.activeClear.lines.join(', ')}`);
+        console.log(`🎬 [LINE CLEAR DEBUG] gameBoardCore available: ${!!this.gameBoardCore}`);
         
         // Remove lines from board (Legacy-compatible)
-        const removeResult = this.gameBoardCore.removeLines(this.activeClear.lines);
-        
-        if (removeResult.success) {
-            // Emit completion event for scoring system
-            console.log(`🎆 [LINE CLEAR COORDINATOR] Emitting LINES_CLEARED event for ${this.activeClear.count} lines`);
-            if (this.eventSystem) {
-                this.eventSystem.emit('LINES_CLEARED', {
-                    lines: this.activeClear.lines,
-                    count: this.activeClear.count,
-                    points: this.calculatePoints(this.activeClear),
-                    clearType: this.activeClear.type
-                });
-            } else {
-                console.error('❌ LineClearCoordinator: EventSystem not available for LINES_CLEARED event!');
-            }
+        if (this.gameBoardCore) {
+            console.log(`🎬 [LINE CLEAR DEBUG] Calling gameBoardCore.removeLines with:`, this.activeClear.lines);
+            const removeResult = this.gameBoardCore.removeLines(this.activeClear.lines);
+            console.log(`🎬 [LINE CLEAR DEBUG] removeLines result:`, removeResult);
             
-            console.log(`LineClearCoordinator: Line clear completed successfully`);
+            if (removeResult.success) {
+                // Emit completion event for scoring system
+                console.log(`🎆 [LINE CLEAR COORDINATOR] Emitting LINES_CLEARED event for ${this.activeClear.count} lines`);
+                if (this.eventSystem) {
+                    this.eventSystem.emit('LINES_CLEARED', {
+                        lines: this.activeClear.lines,
+                        count: this.activeClear.count,
+                        points: this.calculatePoints(this.activeClear),
+                        clearType: this.activeClear.type
+                    });
+                } else {
+                    console.error('❌ LineClearCoordinator: EventSystem not available for LINES_CLEARED event!');
+                }
+                
+                console.log(`🎬 [LINE CLEAR DEBUG] Line clear completed successfully`);
+            } else {
+                console.error(`🎬 [LINE CLEAR DEBUG] removeLines failed:`, removeResult);
+            }
+        } else {
+            console.error(`🎬 [LINE CLEAR DEBUG] gameBoardCore not available!`);
         }
         
         // Reset state
+        console.log(`🎬 [LINE CLEAR DEBUG] Resetting activeClear state`);
         this.activeClear = null;
     }
 
