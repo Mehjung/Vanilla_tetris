@@ -1,6 +1,7 @@
 /**
  * TETRIS DELUXE - Local Storage Management
  * Handles persistent game data and settings
+ * Hook test comment - second attempt
  */
 
 class Storage {

@@ -12,23 +12,24 @@ import IGameSystem from '../interfaces/IGameSystem.js';
 
 class GameManager extends IGameSystem {
     constructor() {
-        super('GameManager', ['ConfigManager', 'StorageSystem']);
+        super();
         
-        // Core game state
+        // Game state
         this.gameState = {
-            status: 'idle', // idle, playing, paused, game_over, restarting
+            status: 'idle',
             score: 0,
             level: 1,
             lines: 0,
-            combo: 0,
-            fallSpeed: 1000, // ms between drops
+            fallSpeed: 1000,
             isPaused: false,
+            isGameOver: false,
             gameStartTime: null,
             pausedTime: 0,
-            totalPlayTime: 0
+            totalPlayTime: 0,
+            combo: 0
         };
-
-        // Game statistics
+        
+        // 🐟 CLEAN ARCHITECTURE: GameManager = Game Statistics ONLY
         this.statistics = {
             piecesPlaced: 0,
             linesCleared: {
@@ -38,17 +39,16 @@ class GameManager extends IGameSystem {
                 tetris: 0
             },
             perfectClears: 0,
-            maxCombo: 0,
-            actionsPerMinute: 0,
-            piecesPerSecond: 0
+            maxCombo: 0
+            // 🐟 REMOVED: actionsPerMinute, piecesPerSecond -> MetricsSystem responsibility
         };
 
         // State change listeners
         this.stateListeners = new Map();
         
-        // Performance tracking
-        this.lastActionTime = 0;
-        this.actionCount = 0;
+        // 🐟 REMOVED: Performance tracking -> MetricsSystem responsibility
+        // this.lastActionTime = 0;
+        // this.actionCount = 0;
     }
 
     /**
@@ -186,8 +186,8 @@ class GameManager extends IGameSystem {
         const finalLevel = this.gameState.level;
         const finalLines = this.gameState.lines;
 
-        // Calculate final play time
-        this.calculateTotalPlayTime();
+        // 🐟 CLEAN: Total play time calculated by MetricsSystem
+        // this.calculateTotalPlayTime(); -> MetricsSystem responsibility
 
         this.gameState.status = 'game_over';
         
@@ -304,8 +304,9 @@ class GameManager extends IGameSystem {
             return;
         }
 
+        // 🐟 CLEAN ARCHITECTURE: GameManager = Game Statistics ONLY
         this.statistics.piecesPlaced++;
-        this.updatePerformanceMetrics();
+        // 🐟 REMOVED: updatePerformanceMetrics() -> MetricsSystem responsibility
         
         this.notifyStateChange('piecePlaced', {
             piecesPlaced: this.statistics.piecesPlaced
@@ -356,8 +357,8 @@ class GameManager extends IGameSystem {
      * Get game statistics
      */
     getStatistics() {
-        // Update real-time stats before returning
-        this.updatePerformanceMetrics();
+        // 🐟 CLEAN ARCHITECTURE: GameManager = Game Statistics ONLY
+        // Performance metrics (PPS, APM) are retrieved from MetricsSystem
         return { ...this.statistics };
     }
 
@@ -468,8 +469,9 @@ class GameManager extends IGameSystem {
      * Handle piece placed event
      */
     handlePiecePlaced(data) {
+        // 🐟 CLEAN ARCHITECTURE: GameManager = Game Statistics ONLY
         this.statistics.piecesPlaced++;
-        this.updatePerformanceMetrics();
+        // 🐟 REMOVED: updatePerformanceMetrics() -> MetricsSystem responsibility
         this.resetCombo(); // Reset combo if no lines were cleared
     }
 
@@ -568,46 +570,18 @@ class GameManager extends IGameSystem {
         }
     }
 
-    /**
-     * Update performance metrics (APM, PPS)
-     */
-    updatePerformanceMetrics() {
-        const now = Date.now();
-        const playTimeMs = this.getEffectivePlayTime();
-        
-        if (playTimeMs > 0) {
-            const playTimeMin = playTimeMs / 60000;
-            this.statistics.actionsPerMinute = Math.round(this.actionCount / playTimeMin);
-            this.statistics.piecesPerSecond = parseFloat((this.statistics.piecesPlaced / (playTimeMs / 1000)).toFixed(2));
-        }
-    }
+    // 🐟 REMOVED: updatePerformanceMetrics() -> MetricsSystem responsibility
 
-    /**
-     * Get effective play time (excluding pauses)
-     */
-    getEffectivePlayTime() {
-        if (!this.gameState.gameStartTime) {
-            return 0;
-        }
+    // 🐟 REMOVED: getEffectivePlayTime() -> MetricsSystem responsibility
 
-        const totalTime = Date.now() - this.gameState.gameStartTime;
-        const pausedTime = this.gameState.pausedTime || 0;
-        const currentPause = this.gameState.isPaused ? (Date.now() - (this.gameState.pauseStartTime || Date.now())) : 0;
-        
-        return Math.max(0, totalTime - pausedTime - currentPause);
-    }
-
-    /**
-     * Calculate total play time
-     */
-    calculateTotalPlayTime() {
-        this.gameState.totalPlayTime = this.getEffectivePlayTime();
-    }
+    // 🐟 REMOVED: calculateTotalPlayTime() -> MetricsSystem responsibility
 
     /**
      * Reset game statistics
      */
     resetStatistics() {
+        // 🐟 CLEAN ARCHITECTURE: GameManager = Game Statistics ONLY
+        // Performance metrics (PPS, APM) are handled by MetricsSystem
         this.statistics = {
             piecesPlaced: 0,
             linesCleared: {
@@ -617,13 +591,45 @@ class GameManager extends IGameSystem {
                 tetris: 0
             },
             perfectClears: 0,
-            maxCombo: 0,
-            actionsPerMinute: 0,
-            piecesPerSecond: 0
+            maxCombo: 0
+            // 🐟 REMOVED: actionsPerMinute, piecesPerSecond -> MetricsSystem responsibility
         };
         
-        this.actionCount = 0;
-        this.lastActionTime = 0;
+        // 🐟 REMOVED: actionCount, lastActionTime -> MetricsSystem responsibility
+    }
+
+    /**
+     * Reset to initial state like F5 refresh
+     * BEST PRACTICE: Complete clean state for New Game functionality
+     */
+    async resetToInitialState() {
+        console.log('🎮 [GAME MANAGER] Resetting to initial state (like F5)...');
+        
+        // Reset game state to initial values
+        this.gameState = {
+            status: 'idle',
+            score: 0,
+            level: 1,
+            lines: 0,
+            fallSpeed: 1000,
+            isPaused: false,
+            isGameOver: false,
+            sessionStartTime: null,
+            totalPlayTime: 0,
+            combo: 0
+        };
+        
+        // Reset all statistics
+        this.resetStatistics();
+        
+        // 🐟 SRP-FIX: Emit game.gameStarted für Complete System Reset (wie F5)
+        // MetricsSystem und andere Systems brauchen Reset-Signal
+        this.eventSystem.emit('game.gameStarted', {
+            gameState: this.gameState,
+            context: 'COMPLETE_RESET'
+        });
+        
+        console.log('🎮 [GAME MANAGER] Reset to initial state completed - game.gameStarted emitted for system reset');
     }
 
     /**

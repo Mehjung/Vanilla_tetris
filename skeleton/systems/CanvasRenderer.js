@@ -35,6 +35,12 @@ class CanvasRenderer extends IGameSystem {
     async onInitialize() {
         console.log('🎨 CanvasRenderer: Initializing pure rendering system...');
         
+        // 🐟 SAUBERE ARCHITEKTUR: EventSystem via SystemFactory holen
+        this.eventSystem = this.systemFactory.eventSystem;
+        if (!this.eventSystem) {
+            throw new Error('CanvasRenderer: EventSystem not available from SystemFactory');
+        }
+        
         // Get system dependencies
         this.themeApplier = this.getDependency('ThemeApplier');
         this.coordinatesCalculator = this.getDependency('CoordinatesCalculator');
@@ -74,8 +80,46 @@ class CanvasRenderer extends IGameSystem {
         }
         
         this.setupCanvas();
+        this.setupEventListeners(); // 🐟 Jetzt mit korrektem EventSystem
         // NOTE: Using manual render calls from GameOrchestrator instead of automatic loop
         // this.startRenderLoop(); // DISABLED - conflicts with manual rendering
+    }
+
+    /**
+     * 🐟 FIX: Setup event listeners for automatic updates
+     * INDUSTRY STANDARD: Renderer should react to game state changes via events
+     */
+    setupEventListeners() {
+        if (!this.eventSystem) {
+            console.warn('CanvasRenderer: No EventSystem available for listeners');
+            return;
+        }
+        
+        // 🐟 SAUBERE ARCHITEKTUR: NUR ein Event für Game Start
+        this.eventSystem.on('game.gameStarted', (gameData) => {
+            console.log('🎨 CanvasRenderer: game.gameStarted - clearing all displays');
+            this.updateHoldPiecePreview(null);     // Clear hold piece
+            this.updateNextPiecePreviews([]);     // Clear next pieces
+            this.clearCurrentPiece();             // Clear current piece - proper method name
+        });
+        
+        // 🐟 SAUBERE ARCHITEKTUR: PIECE_SPAWNED für Next Pieces Updates
+        this.eventSystem.on('PIECE_SPAWNED', (data) => {
+            console.log('🎨 CanvasRenderer: PIECE_SPAWNED - updating next pieces display');
+            if (data.nextPieces) {
+                this.updateNextPiecePreviews(data.nextPieces);
+            }
+        });
+        
+        // 🐟 SAUBERE ARCHITEKTUR: PIECE_HOLD für Hold Piece Updates
+        this.eventSystem.on('PIECE_HOLD', (data) => {
+            console.log('🎨 CanvasRenderer: PIECE_HOLD - updating hold piece display');
+            if (data && data.heldPiece !== undefined) {
+                this.updateHoldPiecePreview(data.heldPiece);
+            }
+        });
+        
+        console.log('🎨 CanvasRenderer: Saubere Event-Listener setup');
     }
 
     async onStart() {
@@ -563,6 +607,157 @@ class CanvasRenderer extends IGameSystem {
         }
         
         this.ctx.globalAlpha = 1.0; // Reset alpha
+    }
+
+    /**
+     * Updates next piece previews in separate canvases
+     * BEST PRACTICE: Centralized Canvas rendering - no conflicts
+     */
+    updateNextPiecePreviews(nextPieces) {
+        if (!nextPieces) return;
+
+        console.log('🎨 [CANVAS RENDERER] Updating next piece previews:', nextPieces);
+
+        // 🐟 SRP-FIX: Empty array sollte alle next pieces clearen
+        if (nextPieces.length === 0) {
+            console.log('🎨 [CANVAS RENDERER] Clearing all next piece canvases (empty array)');
+            for (let i = 1; i <= 3; i++) {
+                const elementId = `next-${i}`;
+                const canvas = document.getElementById(elementId);
+                if (canvas) {
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    console.log(`🎨 [CANVAS RENDERER] Cleared ${elementId} canvas`);
+                }
+            }
+            return;
+        }
+
+        // Piece shapes for preview rendering
+        const pieceShapes = {
+            'I': [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
+            'O': [[1, 1], [1, 1]],
+            'T': [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+            'S': [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+            'Z': [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+            'J': [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+            'L': [[0, 0, 1], [1, 1, 1], [0, 0, 0]]
+        };
+        
+        const pieceColors = {
+            'I': '#00f5ff', 'O': '#ffff00', 'T': '#a000f0',
+            'S': '#00f000', 'Z': '#f00000', 'J': '#0000f0', 'L': '#ff8000'
+        };
+
+        // Update each next piece canvas (next-1, next-2, next-3)
+        for (let i = 0; i < Math.min(nextPieces.length, 3); i++) {
+            const elementId = `next-${i + 1}`;
+            const canvas = document.getElementById(elementId);
+            
+            if (canvas && nextPieces[i]) {
+                this.renderPiecePreview(canvas, nextPieces[i], pieceShapes, pieceColors);
+                console.log(`🎨 [CANVAS RENDERER] Updated ${elementId} with piece: ${nextPieces[i]}`);
+            }
+        }
+        
+        // 🐟 SRP-FIX: Clear remaining canvases wenn weniger pieces als 3
+        for (let i = nextPieces.length; i < 3; i++) {
+            const elementId = `next-${i + 1}`;
+            const canvas = document.getElementById(elementId);
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                console.log(`🎨 [CANVAS RENDERER] Cleared unused ${elementId} canvas`);
+            }
+        }
+    }
+
+    /**
+     * Updates hold piece preview in hold canvas
+     * BEST PRACTICE: Centralized Canvas rendering - consistent with Next Pieces
+     */
+    updateHoldPiecePreview(heldPiece) {
+        console.log('🎨 [CANVAS RENDERER] Updating hold piece preview:', heldPiece);
+
+        // Piece shapes for preview rendering (reuse from Next Pieces)
+        const pieceShapes = {
+            'I': [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
+            'O': [[1, 1], [1, 1]],
+            'T': [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+            'S': [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+            'Z': [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+            'J': [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+            'L': [[0, 0, 1], [1, 1, 1], [0, 0, 0]]
+        };
+        
+        const pieceColors = {
+            'I': '#00f5ff', 'O': '#ffff00', 'T': '#a000f0',
+            'S': '#00f000', 'Z': '#f00000', 'J': '#0000f0', 'L': '#ff8000'
+        };
+
+        // Update hold canvas
+        const holdCanvas = document.getElementById('hold-canvas');
+        if (holdCanvas) {
+            if (heldPiece) {
+                this.renderPiecePreview(holdCanvas, heldPiece, pieceShapes, pieceColors);
+                console.log(`🎨 [CANVAS RENDERER] Updated hold-canvas with piece: ${heldPiece}`);
+            } else {
+                // Clear hold canvas when no piece is held
+                const ctx = holdCanvas.getContext('2d');
+                ctx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+                console.log('🎨 [CANVAS RENDERER] Cleared hold-canvas (no piece held)');
+            }
+        } else {
+            console.warn('🎨 [CANVAS RENDERER] hold-canvas element not found');
+        }
+    }
+
+    
+    /**
+     * 🐟 SAUBERE ARCHITEKTUR: Clear current piece display
+     */
+    clearCurrentPiece() {
+        // Clear current piece from main game canvas
+        if (this.ctx && this.canvas) {
+            // This will be handled by the main render loop clearing
+            console.log('🎨 CanvasRenderer: Current piece cleared');
+        }
+    }
+
+    /**
+     * Renders a piece preview on a specific canvas
+     * BEST PRACTICE: Isolated Canvas context per preview - reusable for Next + Hold pieces
+     */
+    renderPiecePreview(canvas, pieceType, pieceShapes, pieceColors) {
+        if (!canvas || !pieceType) return;
+
+        const ctx = canvas.getContext('2d');
+        const cellSize = 15; // Small preview size
+        
+        // Clear canvas
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        const shape = pieceShapes[pieceType];
+        const color = pieceColors[pieceType];
+        
+        if (shape && color) {
+            ctx.fillStyle = color;
+            
+            for (let row = 0; row < shape.length; row++) {
+                for (let col = 0; col < shape[row].length; col++) {
+                    if (shape[row][col] === 1) {
+                        ctx.fillRect(col * cellSize, row * cellSize, cellSize - 1, cellSize - 1);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Legacy method name for Next Pieces (maintains compatibility)
+     */
+    renderNextPiecePreview(canvas, pieceType, pieceShapes, pieceColors) {
+        return this.renderPiecePreview(canvas, pieceType, pieceShapes, pieceColors);
     }
 
     // Removed duplicate processRenderQueue method - using the one above

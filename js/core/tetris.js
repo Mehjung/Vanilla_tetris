@@ -798,20 +798,24 @@ class TetrisGame {
             // Generate next pieces but don't show them until first spawn
             this.systems.pieces.generator.generateNextPieces();
             
-            // CLEAR all visual displays - no pieces shown at start
+            // 🐟 FIX: CLEAR all visual displays - no pieces shown at start
             if (this.systems.renderer) {
                 this.systems.renderer.updateNextPieces([]);      // Empty next pieces
                 this.systems.renderer.updateCurrentPiece(null);  // No current piece
                 this.systems.renderer.updateHoldPiece(null);     // No hold piece
+            }
+            
+            // 🐟 FIX: Force UI update for metrics (PPS, Time, APM) - clear displays
+            if (this.systems.gameUI && this.systems.gameUI.updateUI) {
+                this.systems.gameUI.updateUI();
+                console.log('🐟 Legacy TetrisGame: Force UI metrics refresh on restart');
             }
         }
         
         // Event emission removed to prevent circular dependency
         
         // DON'T auto-start - let user start manually with Space
-        // Log removed
-        
-        this.showNotification('New Game Ready!', 'Press SPACE to start playing');
+        // Note: startGame() will show the correct notification when triggered by user input
         
         // Reset restart guard
         this.isRestarting = false;

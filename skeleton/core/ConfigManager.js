@@ -141,7 +141,8 @@ class ConfigManager {
             'PieceSystem': 'game',
             
             // Core Infrastructure
-            'EventSystem': 'events'
+            'EventSystem': 'events',
+            'InputSystem': 'input' // 🐟 FIX: InputSystem Configuration
         };
 
         const configKey = systemConfigMap[systemName] || systemName.toLowerCase();
@@ -227,9 +228,9 @@ class ConfigManager {
                     moveLeft: 'ArrowLeft',
                     moveRight: 'ArrowRight', 
                     softDrop: 'ArrowDown',
-                    hardDrop: 'Space',
+                    hardDrop: 'KeyW',
                     rotateCW: 'ArrowUp',
-                    rotateCCW: 'KeyZ',
+                    rotateCCW: 'KeyS',
                     hold: 'KeyC',
                     pause: 'KeyP'
                 }

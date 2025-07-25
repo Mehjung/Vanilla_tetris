@@ -327,7 +327,7 @@ class StorageSystem extends IGameSystem {
                     console.log('StorageSystem: Attempting to migrate old settings format');
                     try {
                         // Wrap in expected format and validate
-                        const wrappedData = { data: parsedData, version: 1, timestamp: Date.now() };
+                        const wrappedData = { data: parsedData, version: "1", timestamp: Date.now() };
                         this.validateData('settings', wrappedData);
                         parsedData = wrappedData;
                     } catch (migrationError) {
@@ -368,9 +368,9 @@ class StorageSystem extends IGameSystem {
                 moveLeft: 'ArrowLeft',
                 moveRight: 'ArrowRight',
                 softDrop: 'ArrowDown',
-                hardDrop: 'ArrowUp',
-                rotateClockwise: 'KeyX',
-                rotateCounterClockwise: 'KeyZ',
+                hardDrop: 'KeyW',
+                rotateClockwise: 'ArrowUp',
+                rotateCounterClockwise: 'KeyS',
                 hold: 'KeyC',
                 pause: 'KeyP'
             },

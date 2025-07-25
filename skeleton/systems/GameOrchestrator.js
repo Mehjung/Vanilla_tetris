@@ -116,6 +116,7 @@ export default class GameOrchestrator extends IGameSystem {
         this.registerCommand('PAUSE_GAME', this.pauseGame.bind(this));
         this.registerCommand('RESUME_GAME', this.resumeGame.bind(this));
         this.registerCommand('RESTART_GAME', this.restartGame.bind(this));
+        this.registerCommand('NEW_GAME', this.newGame.bind(this));
         this.registerCommand('STOP_GAME', this.stopGame.bind(this));
         this.registerCommand('GAME_OVER', this.gameOver.bind(this));
         
@@ -156,11 +157,19 @@ export default class GameOrchestrator extends IGameSystem {
             this.handleLinesCleared(data);
         });
         
-        // Listen for UI update events and forward to UIFacade
-        this.eventSystem.on('UI_UPDATE', (gameData) => {
-            console.log('🎮 GameOrchestrator: UI_UPDATE event received, forwarding to UIFacade');
-            this.onUIUpdate(gameData);
+        // Listen for New Game requests from UI (Game Over Modal)
+        this.eventSystem.on('NEW_GAME_REQUESTED', (data) => {
+            console.log('🎮 GameOrchestrator: NEW_GAME_REQUESTED event received:', data);
+            this.handleNewGameRequested(data);
         });
+        
+        // Listen for Input Commands from InputSystem (Clean Architecture)
+        this.eventSystem.on('INPUT_COMMAND', (data) => {
+            console.log('🎮 GameOrchestrator: INPUT_COMMAND event received:', data.command);
+            this.handleInputCommand(data.command);
+        });
+        
+        // REMOVED: UI_UPDATE forwarding - UIFacade now listens directly (Clean Architecture)
         
         console.log('GameOrchestrator: Event listeners registered');
     }
@@ -174,16 +183,19 @@ export default class GameOrchestrator extends IGameSystem {
         // Emit initial UI update
         this.eventSystem?.emit('UI_UPDATE', this.getGameState());
         
-        // Show welcome message after a frame to ensure all systems are ready
-        requestAnimationFrame(() => {
-            this.showWelcomeMessage();
-        });
+        // Welcome message moved to Bootstrap after loading screen is hidden
     }
 
     showWelcomeMessage() {
+        console.log('🔍 DEBUG: NotificationManager state -', 'isInitialized:', this.notificationManager?.isInitialized, 'container:', !!this.notificationManager?.notificationContainer);
+        console.log('🔍 DEBUG: showWelcomeMessage called - gameStartState:', this.gameStartState);
         if (this.gameStartState === 'WAITING_FOR_START' && this.notificationManager?.isReady()) {
+            console.log('🔍 DEBUG: Calling showWelcomeMessage on NotificationManager');
             this.welcomeMessageId = this.notificationManager.showWelcomeMessage();
+            console.log('🔍 DEBUG: Welcome message ID returned:', this.welcomeMessageId);
             console.log('GameOrchestrator: Welcome message displayed, waiting for user input');
+        } else {
+            console.log('🔍 DEBUG: Conditions not met - gameStartState:', this.gameStartState, 'isReady:', this.notificationManager?.isReady());
         }
     }
 
@@ -307,28 +319,30 @@ export default class GameOrchestrator extends IGameSystem {
         await this.gameBoardCore.reset();
         await this.uiFacade.refreshAllUI();
         
-        this.eventSystem?.emit('GAME_START');
-        this.notificationManager?.showStatus('Game Started!', 'success');
+        // 🐟 ENTFERNT: Doppeltes Event - GameManager emittiert bereits game.gameStarted
+        // this.eventSystem?.emit('GAME_START');
+        // Legacy System zeigt bereits korrekte Start-Notification
         
         return true;
     }
 
     async firstGameStart() {
-        console.log('GameOrchestrator: First game start - spawning first piece...');
+        console.log('🎮 [GAME ORCHESTRATOR] First game start - SEQUENTIAL coordination...');
         
-        // Hide welcome message
+        // STEP 1: Hide welcome message
         if (this.notificationManager && this.welcomeMessageId) {
             this.notificationManager.hideWelcomeMessage();
             this.welcomeMessageId = null;
         }
         
-        // Change to playing state
+        // STEP 2: Change internal state
         this.gameStartState = 'PLAYING';
         
-        // Enable input and start actual gameplay
+        // STEP 3: Initialize game systems (SEQUENTIAL, no events yet)
         await this.gameManager.startNewGame();
+        await this.gameBoardCore.reset();
         
-        // CRITICAL: Spawn first piece to start gameplay
+        // STEP 4: Spawn first piece
         if (this.pieceSystem) {
             const spawnResult = this.pieceSystem.spawnNextPiece();
             if (!spawnResult.success) {
@@ -339,9 +353,14 @@ export default class GameOrchestrator extends IGameSystem {
             console.log('GameOrchestrator: First piece spawned successfully:', spawnResult.piece.type);
         }
         
-        this.eventSystem?.emit('FIRST_GAME_START');
-        this.notificationManager?.showStatus('Game Started!', 'success');
+        // STEP 5: Update UI state (COORDINATED, after all systems ready)
+        this.uiFacade?.updateGameState('playing');
         
+        // 🐟 ENTFERNT: Doppeltes Event - GameManager hat bereits game.gameStarted emittiert
+        // this.eventSystem?.emit('FIRST_GAME_START');
+        // Legacy System zeigt bereits korrekte Start-Notification
+        
+        console.log('🎮 [GAME ORCHESTRATOR] First game start completed - all systems coordinated');
         return true;
     }
 
@@ -355,50 +374,127 @@ export default class GameOrchestrator extends IGameSystem {
         
         const currentGameState = this.gameManager?.getState() || 'idle';
         
-        console.log(`GameOrchestrator: Space pressed in state: ${this.gameStartState}, game: ${currentGameState}`);
+        console.log(`🎮 [SPACE DEBUG] Space pressed - gameStartState: ${this.gameStartState}, gameState: ${currentGameState}`);
         
         // Legacy-Pattern: Space-Verhalten basierend auf aktuellem State
         if (this.gameStartState === 'WAITING_FOR_START') {
             // Initial game start
+            console.log('🎮 [SPACE DEBUG] Executing FIRST_GAME_START');
             await this.executeCommand('FIRST_GAME_START');
         } else if (currentGameState === 'playing') {
             // Pause game
+            console.log('🎮 [SPACE DEBUG] Executing PAUSE_GAME');
             await this.executeCommand('PAUSE_GAME');
         } else if (currentGameState === 'paused') {
-            // Resume game
+            // Resume game  
+            console.log('🎮 [SPACE DEBUG] Executing RESUME_GAME');
             await this.executeCommand('RESUME_GAME');
         } else if (currentGameState === 'game_over') {
             // Restart game
+            console.log('🎮 [SPACE DEBUG] Executing RESTART_GAME');
             await this.executeCommand('RESTART_GAME');
+        } else {
+            console.warn(`🎮 [SPACE DEBUG] Unhandled state combination: ${this.gameStartState}/${currentGameState}`);
         }
         
         return true;
     }
 
     async pauseGame() {
+        // COORDINATED: Update game state, then UI, then events
         this.gameManager.pauseGame(); // Not async in GameManager
+        this.uiFacade?.updateGameState('paused');
         this.eventSystem?.emit('GAME_PAUSE');
         this.notificationManager?.showStatus('Game Paused', 'info');
         return true;
     }
 
     async resumeGame() {
+        // COORDINATED: Update game state, then UI, then events
         this.gameManager.resumeGame(); // Not async in GameManager
+        this.uiFacade?.updateGameState('playing');
         this.eventSystem?.emit('GAME_RESUME');
         this.notificationManager?.showStatus('Game Resumed', 'success');
         return true;
     }
 
     async restartGame() {
-        // Reset game start state for potential restart
+        console.log('🎮 [GAME ORCHESTRATOR] Restart game - CLEAN ARCHITECTURE restart...');
+        
+        // COORDINATED: System state, then game logic, then UI, then events
         this.gameStartState = 'PLAYING';
         
-        await this.gameManager.restartGame();
-        await this.gameBoardCore.reset();
-        await this.uiFacade.refreshAllUI();
+        // 🐟 CLEAN ARCHITECTURE: GameOrchestrator = Coordination ONLY
+        // NO direct system calls - everything through events
         
-        this.eventSystem?.emit('GAME_RESTART');
-        this.notificationManager?.showStatus('Game Restarted!', 'info');
+        console.log('🐟 CLEAN: Calling gameManager.restartGame() - will emit game.gameStarted event');
+        await this.gameManager.restartGame();
+        console.log('🐟 CLEAN: gameManager.restartGame() completed - events emitted');
+        
+        console.log('🐟 CLEAN: Calling gameBoardCore.reset()');
+        await this.gameBoardCore.reset();
+        console.log('🐟 CLEAN: gameBoardCore.reset() completed');
+        
+        // 🐟 CLEAN: PieceSystem reset through method call (acceptable - direct dependency)
+        if (this.pieceSystem && this.pieceSystem.reset) {
+            console.log('🐟 CLEAN: Calling pieceSystem.reset()');
+            this.pieceSystem.reset();
+            console.log('🐟 CLEAN: pieceSystem.reset() completed');
+        }
+        
+        // 🐟 CLEAN: Spawn first piece - this will trigger events automatically
+        if (this.pieceSystem) {
+            console.log('🐟 CLEAN: Spawning first piece - events will handle display updates');
+            const spawnResult = this.pieceSystem.spawnNextPiece();
+            if (!spawnResult.success) {
+                console.error('GameOrchestrator: Failed to spawn piece on restart');
+                await this.executeCommand('GAME_OVER');
+                return false;
+            }
+            console.log('🐟 CLEAN: First piece spawned - events will update displays automatically');
+        }
+        
+        // 🐟 CLEAN ARCHITECTURE: NO manual CanvasRenderer calls
+        // CanvasRenderer listens to events and updates automatically
+        
+        // COORDINATED: Update UI state AFTER all systems are ready
+        this.uiFacade?.updateGameState('playing');
+        
+        // Legacy System zeigt bereits korrekte Start-Notification
+        
+        console.log('🎮 [GAME ORCHESTRATOR] New Game completed - Single Responsibility');
+        return true;
+    }
+
+    async newGame() {
+        console.log('🎮 [GAME ORCHESTRATOR] New Game - FULL RESET like F5...');
+        
+        // COORDINATED: Complete reset like F5 refresh
+        this.gameStartState = 'WAITING_FOR_START';
+        
+        // 🐟 SAUBERE ARCHITEKTUR: Eine Funktion = Ein Reset
+        await this.gameManager.resetToInitialState(); // 🐟 SRP-FIX: Emittiert jetzt game.gameStarted für System Reset
+        await this.gameBoardCore.reset();
+        
+        // Clear piece system completely
+        if (this.pieceSystem) {
+            this.pieceSystem.reset();
+        }
+        
+        // Reset UI to initial state
+        this.uiFacade?.updateGameState('idle');
+        this.uiFacade?.updateGameStats({
+            score: 0,
+            level: 1,
+            lines: 0
+        });
+        
+        // Show welcome message like initial load
+        this.showWelcomeMessage();
+        
+        // Legacy System zeigt bereits korrekte Start-Notification
+        
+        console.log('🎮 [GAME ORCHESTRATOR] New Game completed - Single Responsibility');
         return true;
     }
 
@@ -409,18 +505,34 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async gameOver() {
-        console.log('GameOrchestrator: Game Over triggered');
+        console.log('GameOrchestrator: Game Over triggered - COORDINATED cleanup');
         
-        // End current game
+        // COORDINATED: Game state, then UI, then events
         await this.gameManager.endGame();
-        
-        // Reset game start state for potential restart
         this.gameStartState = 'WAITING_FOR_START';
         
-        // Show game over notification
-        this.notificationManager?.showStatus('Game Over!', 'error');
+        // Update UI to game over state
+        this.uiFacade?.updateGameState('game_over');
         
+        // Get game stats for modal
+        const gameStats = this.getGameState();
+        const metricsData = this.metricsSystem?.getCurrentMetrics();
+        
+        // Combine game stats with metrics for modal display
+        const modalStats = {
+            score: gameStats.score || 0,
+            level: gameStats.level || 1,
+            lines: gameStats.lines || 0,
+            gameTime: metricsData?.gameTime || 0
+        };
+        
+        // Show Game Over Modal instead of simple toast
+        this.notificationManager?.showGameOverModal(modalStats);
+        
+        // Emit events AFTER systems are updated
         this.eventSystem?.emit('GAME_OVER');
+        
+        console.log('🎮 [GAME ORCHESTRATOR] Game Over completed - modal displayed');
         return true;
     }
 
@@ -510,11 +622,25 @@ export default class GameOrchestrator extends IGameSystem {
         if (this.pieceSystem) {
             const result = this.pieceSystem.holdPiece();
             if (result && result.success) {
-                this.eventSystem?.emit('PIECE_HOLD');
+                this.eventSystem?.emit('PIECE_HOLD', {
+                    heldPiece: result.heldPiece,
+                    currentPiece: result.currentPiece
+                });
                 this.eventSystem?.emit('PLAYER_ACTION', { type: 'hold' });
                 this.audioSystem?.playSound('hold');
                 this.uiFacade?.updateHoldPiece(result.heldPiece);
-                this.uiFacade?.updateNextPieces(this.pieceSystem.getNextPieces());
+                
+                // 🐟 CLEAN ARCHITECTURE: NO manual CanvasRenderer calls
+                // CanvasRenderer listens to PIECE_HOLD events automatically
+                
+                // 🐟 CLEAN ARCHITECTURE: NO manual CanvasRenderer calls
+                // CanvasRenderer listens to piece events automatically
+                
+                // FALLBACK: Get nextPieces from PieceSystem if needed
+                if (this.pieceSystem?.getNextPieces) {
+                    const nextPieces = this.pieceSystem.getNextPieces();
+                    this.uiFacade?.updateNextPieces(nextPieces);
+                }
             }
             return result;
         }
@@ -616,6 +742,45 @@ export default class GameOrchestrator extends IGameSystem {
         this.spawnNextPiece();
     }
 
+    /**
+     * Handles NEW_GAME_REQUESTED events from UI components (Game Over Modal)
+     * Follows existing architecture: Event → Command execution
+     */
+    handleNewGameRequested(data) {
+        console.log('🎮 [GAME ORCHESTRATOR] handleNewGameRequested called:', data);
+        
+        // Validate request source and type
+        if (data?.source === 'GameOverModal' && data?.resetType === 'FULL_RESET') {
+            console.log('🎮 [GAME ORCHESTRATOR] Executing NEW_GAME command from Game Over Modal');
+            
+            // Execute existing NEW_GAME command through Command Pattern
+            this.executeCommand('NEW_GAME').then(result => {
+                if (result) {
+                    console.log('🎮 [GAME ORCHESTRATOR] NEW_GAME command executed successfully');
+                } else {
+                    console.error('🎮 [GAME ORCHESTRATOR] NEW_GAME command failed');
+                }
+            }).catch(error => {
+                console.error('🎮 [GAME ORCHESTRATOR] Error executing NEW_GAME command:', error);
+            });
+        } else {
+            console.warn('🎮 [GAME ORCHESTRATOR] Invalid NEW_GAME_REQUESTED data:', data);
+        }
+    }
+
+    /**
+     * Handle Input Commands from InputSystem (Clean Architecture)
+     * InputSystem -> EventSystem -> GameOrchestrator -> Command Pattern
+     */
+    handleInputCommand(command) {
+        console.log('🎹 [INPUT ROUTING] Input command received:', command);
+        
+        // Route input commands to corresponding game commands
+        this.executeCommand(command).catch(error => {
+            console.error('🎮 [GAME ORCHESTRATOR] Input command execution failed:', command, error);
+        });
+    }
+
     spawnNextPiece() {
         if (this.pieceSystem) {
             const spawnResult = this.pieceSystem.spawnNextPiece();
@@ -623,8 +788,12 @@ export default class GameOrchestrator extends IGameSystem {
                 console.log('GameOrchestrator: Game Over - cannot spawn next piece');
                 this.executeCommand('GAME_OVER');
             } else {
-                console.log('✅ GameOrchestrator: New piece spawned successfully, triggering render');
-                // DIRECT SOLUTION: Force render immediately instead of relying on events
+                console.log('✅ GameOrchestrator: New piece spawned successfully');
+                
+                // 🐟 CLEAN ARCHITECTURE: NO manual CanvasRenderer calls
+                // CanvasRenderer listens to piece spawn events automatically
+                
+                // COORDINATED: Force render to show new piece and updated previews
                 if (this.canvasRenderer) {
                     this.canvasRenderer.render();
                 }
@@ -677,3 +846,5 @@ export default class GameOrchestrator extends IGameSystem {
         console.log('Command History:', this.commandHistory.length);
     }
 }
+
+// === Ende GameOrchestrator ===

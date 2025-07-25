@@ -59,7 +59,7 @@ export default class MetricsSystem extends IGameSystem {
             lines: 0,
             level: 1,
             pieces: 0,
-            startTime: null,
+            startTime: Date.now(), // Initialize with current time to prevent warnings
             endTime: null,
             gameTime: 0,
             activePlayTime: 0
@@ -134,14 +134,22 @@ export default class MetricsSystem extends IGameSystem {
     setupEventListeners() {
         if (!this.eventSystem) return;
 
-        // Game state events
-        this.eventSystem.on('GAME_START', () => this.onGameStart());
-        this.eventSystem.on('FIRST_GAME_START', () => this.onGameStart()); // CRITICAL: First game start is the real game start
+        // 🐟 SAUBERE ARCHITEKTUR: NUR ein Event pro Funktion
+        // Nur auf game.gameStarted hören (von GameManager emittiert)
+        this.eventSystem.on('game.gameStarted', (gameData) => {
+            console.log('🎮 MetricsSystem: game.gameStarted - resetting metrics');
+            this.onGameStart();
+        });
+
+        // 🐟 ENTFERNT: Doppelte Event-Listener für GAME_START, FIRST_GAME_START
+        // this.eventSystem.on('GAME_START', () => this.onGameStart());
+        // this.eventSystem.on('FIRST_GAME_START', () => this.onGameStart());
+
         this.eventSystem.on('GAME_END', (data) => this.onGameEnd(data));
         this.eventSystem.on('GAME_PAUSE', () => this.onGamePause());
         this.eventSystem.on('GAME_RESUME', () => this.onGameResume());
 
-        // Gameplay events (using correct event names from the system)
+        // 🐟 CLEAN: Gameplay events for performance tracking
         this.eventSystem.on('PIECE_SPAWNED', (data) => this.onPieceSpawned(data));
         this.eventSystem.on('PIECE_LOCKED', (data) => this.onPieceLocked(data));
         this.eventSystem.on('LINES_CLEARED', (data) => this.onLineClear(data));
@@ -154,6 +162,8 @@ export default class MetricsSystem extends IGameSystem {
 
         // Input events for performance tracking
         this.eventSystem.on('PLAYER_ACTION', (data) => this.trackPlayerAction(data));
+        
+        console.log('🎮 MetricsSystem: Saubere Event-Listener - nur Performance Metrics');
     }
 
     // === Game Session Management ===
@@ -173,16 +183,27 @@ export default class MetricsSystem extends IGameSystem {
     }
 
     onGameStart() {
+        // 🐟 CLEAN ARCHITECTURE: MetricsSystem resettet Performance Metrics bei Game Start
         this.currentGame.startTime = Date.now();
         this.currentGame.gameTime = 0;
         this.currentGame.activePlayTime = 0;
+        this.currentGame.pieces = 0;
+        
+        // 🐟 FIX: Reset Performance Metrics (PPS, APM) 
+        this.performance.pps = 0;
+        this.performance.apm = 0;
         this.performance.lastActionTime = Date.now();
         this.performance.actionCount = 0;
         this.performance.measurements = [];
         
         this.sessionStats.gamesPlayed++;
         
-        console.log(`📊 [METRICS] Game started - startTime set to: ${this.currentGame.startTime}`);
+        console.log(`🎮 [METRICS] Game started - ALL metrics reset: PPS=0, APM=0, startTime=${this.currentGame.startTime}`);
+        
+        // 🐟 SRP-FIX: Emit UI_UPDATE Event für MetricsDisplay Reset
+        this.eventSystem.emit('UI_UPDATE', {
+            metrics: this.getCurrentGameMetrics()
+        });
     }
 
     onGameEnd(data) {
@@ -320,9 +341,13 @@ export default class MetricsSystem extends IGameSystem {
         const now = Date.now();
         const gameTime = (now - this.currentGame.startTime) / 1000; // seconds
         
-        if (gameTime > 0 && this.currentGame.startTime) {
-            // Calculate PPS (Pieces Per Second)
-            this.performance.pps = this.currentGame.pieces / gameTime;
+        // 🐟 SAUBERE ARCHITEKTUR: Korrekte Metrics nur mit gültiger startTime
+        if (this.currentGame.startTime && this.currentGame.pieces > 0) {
+            // 🐟 FIX: Minimum gameTime threshold für realistische PPS (3 Sekunden)
+            const minGameTime = Math.max(gameTime, 3.0);
+            
+            // Calculate PPS (Pieces Per Second) - verhindert unrealistische Werte bei kurzer gameTime
+            this.performance.pps = minGameTime > 0 ? this.currentGame.pieces / minGameTime : 0;
             
             // Calculate APM (Actions Per Minute) - gleitender Durchschnitt über tatsächliche Zeitspanne
             const recentPlayerActions = this.performance.measurements.filter(m => 
@@ -339,7 +364,18 @@ export default class MetricsSystem extends IGameSystem {
                 ? this.currentGame.lines / this.currentGame.pieces 
                 : 0;
                 
-            console.log(`📊 [METRICS DEBUG] PPS: ${this.performance.pps.toFixed(2)}, APM: ${this.performance.apm}, Pieces: ${this.currentGame.pieces}, Time: ${gameTime.toFixed(1)}s`);
+            console.log(`📊 [METRICS DEBUG] PPS: ${this.performance.pps.toFixed(2)} (gameTime: ${gameTime.toFixed(1)}s, minTime: ${minGameTime.toFixed(1)}s), APM: ${this.performance.apm}, Pieces: ${this.currentGame.pieces}`);
+            
+            // 🐟 SRP-FIX: Emit UI_UPDATE für Live Metrics Updates
+            this.eventSystem.emit('UI_UPDATE', {
+                metrics: this.getCurrentGameMetrics()
+            });
+        } else if (!this.currentGame.startTime) {
+            // 🐟 SAUBERE ARCHITEKTUR: startTime fehlt - das ist ein Problem
+            console.warn(`📊 [METRICS WARNING] No startTime set - currentGame:`, this.currentGame);
+            this.performance.pps = 0;
+            this.performance.apm = 0;
+            this.performance.efficiency = 0;
         }
     }
 
@@ -483,8 +519,12 @@ export default class MetricsSystem extends IGameSystem {
         if (!this.storageSystem) return;
 
         try {
-            await this.storageSystem.save('metrics.allTime', this.allTimeStats);
-            await this.storageSystem.save('metrics.session', this.sessionStats);
+            // Use correct StorageSystem API - saveStatistics instead of save
+            const statsToSave = {
+                allTime: this.allTimeStats,
+                session: this.sessionStats
+            };
+            await this.storageSystem.saveStatistics(statsToSave);
             this.log('Metrics persisted successfully');
         } catch (error) {
             this.log('Failed to persist metrics:', error);
@@ -495,14 +535,13 @@ export default class MetricsSystem extends IGameSystem {
         if (!this.storageSystem) return;
 
         try {
-            const allTime = await this.storageSystem.load('metrics.allTime');
-            if (allTime) {
-                this.allTimeStats = { ...this.allTimeStats, ...allTime };
+            // Use correct StorageSystem API - loadStatistics instead of load
+            const stats = await this.storageSystem.loadStatistics();
+            if (stats && stats.allTime) {
+                this.allTimeStats = { ...this.allTimeStats, ...stats.allTime };
             }
-
-            const session = await this.storageSystem.load('metrics.session');
-            if (session) {
-                this.sessionStats = { ...this.sessionStats, ...session };
+            if (stats && stats.session) {
+                this.sessionStats = { ...this.sessionStats, ...stats.session };
             }
 
             this.log('Metrics loaded from persistence');

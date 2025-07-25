@@ -77,11 +77,6 @@ export default class UIFacade extends IGameSystem {
      * Updates game statistics display (score, level, lines)
      */
     updateGameStats(gameData) {
-        if (!this.isReady()) {
-            console.debug('UIFacade: Not ready, skipping stats update');
-            return;
-        }
-
         // Trigger notification for significant changes BEFORE updating stored data
         this.checkForNotifications(gameData);
 
@@ -111,15 +106,12 @@ export default class UIFacade extends IGameSystem {
      * Updates game state indicators (playing, paused, game over)
      */
     updateGameState(state) {
-        if (!this.isReady()) {
-            console.warn('UIFacade: Not ready, skipping state update');
-            return;
-        }
-
-        // Update game state display
+        // CRITICAL FIX: Do NOT set textContent on game-container - it would delete all HTML content including canvas!
+        // The game-container should NOT display text, it's a container element
         if (this.uiElements.gameState) {
-            this.uiElements.gameState.textContent = this.formatGameState(state);
-            this.uiElements.gameState.className = `game-state ${state.toLowerCase()}`;
+            // Only update CSS classes for styling, NO textContent manipulation
+            this.uiElements.gameState.classList.remove('state-idle', 'state-playing', 'state-paused', 'state-game_over');
+            this.uiElements.gameState.classList.add('game-state', `state-${state.toLowerCase()}`);
         }
 
         // Handle state-specific UI updates
@@ -139,10 +131,10 @@ export default class UIFacade extends IGameSystem {
     }
 
     /**
-     * Updates next piece preview
+     * Updates next piece preview (legacy single piece method)
      */
     updateNextPiece(pieceData) {
-        if (!this.isReady() || !this.uiElements.nextPiece) {
+        if (!this.uiElements.nextPiece) {
             return;
         }
 
@@ -150,7 +142,54 @@ export default class UIFacade extends IGameSystem {
         // For now, just update any text representation
         if (pieceData && pieceData.type) {
             this.uiElements.nextPiece.textContent = pieceData.type;
-            this.uiElements.nextPiece.className = `next-piece ${pieceData.type}`;
+            // CRITICAL FIX: Preserve existing classes
+            this.uiElements.nextPiece.classList.remove('I', 'O', 'T', 'S', 'Z', 'J', 'L');
+            this.uiElements.nextPiece.classList.add('next-piece', pieceData.type);
+        }
+    }
+
+    /**
+     * Updates next pieces preview (modern multi-piece method)
+     */
+    updateNextPieces(nextPieces) {
+        if (!nextPieces) {
+            console.debug('UIFacade: Cannot update next pieces - not ready or no data');
+            return;
+        }
+
+        console.log('🎮 [UI FACADE] Updating next pieces via CanvasRenderer delegation:', nextPieces);
+
+        // BEST PRACTICE: Delegate rendering to CanvasRenderer (proper separation of concerns)
+        try {
+            const canvasRenderer = this.systemFactory?.getSystem('CanvasRenderer');
+            if (canvasRenderer && canvasRenderer.updateNextPiecePreviews) {
+                canvasRenderer.updateNextPiecePreviews(nextPieces);
+                console.log('🎮 [UI FACADE] Successfully delegated next pieces rendering to CanvasRenderer');
+            } else {
+                console.warn('🎮 [UI FACADE] CanvasRenderer not available or missing updateNextPiecePreviews method');
+                // FALLBACK: Update text representation only
+                this.updateNextPiecesText(nextPieces);
+            }
+        } catch (error) {
+            console.error('🎮 [UI FACADE] Error delegating to CanvasRenderer:', error);
+            // FALLBACK: Update text representation only
+            this.updateNextPiecesText(nextPieces);
+        }
+    }
+
+    /**
+     * FALLBACK: Update next pieces as text (safe, no Canvas conflicts)
+     */
+    updateNextPiecesText(nextPieces) {
+        for (let i = 0; i < Math.min(nextPieces.length, 3); i++) {
+            const elementId = `next-${i + 1}`;
+            const element = document.getElementById(elementId);
+            
+            if (element && nextPieces[i]) {
+                // SAFE: Set data attribute for CanvasRenderer to pick up later
+                element.setAttribute('data-piece-type', nextPieces[i]);
+                console.log(`🎮 [UI FACADE] Set ${elementId} data-piece-type: ${nextPieces[i]}`);
+            }
         }
     }
 
@@ -158,16 +197,20 @@ export default class UIFacade extends IGameSystem {
      * Updates hold piece display
      */
     updateHoldPiece(pieceData) {
-        if (!this.isReady() || !this.uiElements.holdPiece) {
+        if (!this.uiElements.holdPiece) {
             return;
         }
 
         if (pieceData && pieceData.type) {
             this.uiElements.holdPiece.textContent = pieceData.type;
-            this.uiElements.holdPiece.className = `hold-piece ${pieceData.type}`;
+            // CRITICAL FIX: Preserve existing classes
+            this.uiElements.holdPiece.classList.remove('I', 'O', 'T', 'S', 'Z', 'J', 'L', 'empty');
+            this.uiElements.holdPiece.classList.add('hold-piece', pieceData.type);
         } else {
             this.uiElements.holdPiece.textContent = '';
-            this.uiElements.holdPiece.className = 'hold-piece empty';
+            // CRITICAL FIX: Preserve existing classes
+            this.uiElements.holdPiece.classList.remove('I', 'O', 'T', 'S', 'Z', 'J', 'L');
+            this.uiElements.holdPiece.classList.add('hold-piece', 'empty');
         }
     }
 
@@ -175,9 +218,7 @@ export default class UIFacade extends IGameSystem {
      * Refreshes all UI elements to current state
      */
     refreshAllUI() {
-        if (!this.isReady()) {
-            return;
-        }
+        
 
         // Refresh game stats if we have current data
         if (this.currentGameData) {
@@ -212,13 +253,13 @@ export default class UIFacade extends IGameSystem {
      * Applies settings changes to UI
      */
     applySettings(settings) {
-        if (!this.isReady()) {
-            return;
-        }
+        
 
         // Apply theme changes
         if (settings.theme) {
-            document.body.className = `theme-${settings.theme}`;
+            // CRITICAL FIX: Preserve existing body classes
+            document.body.classList.remove('theme-classic', 'theme-dark', 'theme-neon', 'theme-retro', 'theme-ice');
+            document.body.classList.add(`theme-${settings.theme}`);
         }
 
         // Apply other UI settings
@@ -283,18 +324,17 @@ export default class UIFacade extends IGameSystem {
             // Metrics elements (optional)
             pps: document.getElementById('pps'),
             apm: document.getElementById('apm'), 
-            time: document.getElementById('time'),
-            efficiency: document.getElementById('efficiency'),
-            metrics: document.getElementById('metrics-panel')
+            time: document.getElementById('time')
         };
 
-        // Log missing elements for debugging
+        // Log missing elements for debugging (exclude optional elements)
+        const requiredElements = ['score', 'level', 'lines', 'gameState', 'nextPiece', 'holdPiece', 'settingsPanel', 'gameBoard'];
         const missing = Object.entries(this.uiElements)
-            .filter(([key, element]) => !element)
+            .filter(([key, element]) => !element && requiredElements.includes(key))
             .map(([key]) => key);
             
         if (missing.length > 0) {
-            console.warn('UIFacade: Missing UI elements:', missing);
+            console.warn('UIFacade: Missing required UI elements:', missing);
         }
     }
 
@@ -307,12 +347,27 @@ export default class UIFacade extends IGameSystem {
     }
 
     setupEventListeners() {
-        // Listen for game state updates from GameManager
+        // Listen for UI updates from GameOrchestrator (COORDINATED architecture)
         if (this.eventSystem) {
-            this.eventSystem.on('GAME_STATE_UPDATE', (gameData) => {
+            this.eventSystem.on('UI_UPDATE', (gameData) => {
+                console.log('🎮 [UI FACADE] UI_UPDATE received:', gameData);
                 this.updateGameStats(gameData);
             });
-            console.log('UIFacade: Listening for GAME_STATE_UPDATE events');
+
+            // LEGACY: Also listen to old GAME_STATE_UPDATE for compatibility
+            this.eventSystem.on('GAME_STATE_UPDATE', (gameData) => {
+                console.log('🎮 [UI FACADE] GAME_STATE_UPDATE received:', gameData);
+                this.updateGameStats(gameData);
+            });
+            
+            // REMOVED: Direct PIECE_SPAWNED listener to eliminate Canvas conflicts
+            // UIFacade will receive updates through GameOrchestrator coordination instead
+
+            // REMOVED: Game state events to eliminate race conditions
+            // UIFacade should NOT listen to game state events directly
+            // GameOrchestrator will coordinate UI updates sequentially
+            
+            console.log('UIFacade: Direct event listeners registered (Clean Architecture)');
         }
 
         // Settings button click
@@ -382,10 +437,17 @@ export default class UIFacade extends IGameSystem {
     }
 
     handleStateSpecificUpdates(state) {
-        // Add state-specific CSS classes or updates
+        // Add state-specific CSS classes or updates (SAFE: preserve existing classes)
         const gameBoard = this.uiElements.gameBoard;
         if (gameBoard) {
-            gameBoard.className = `game-board state-${state.toLowerCase()}`;
+            // SAFE: Remove old state classes, preserve other classes
+            gameBoard.classList.remove('state-playing', 'state-paused', 'state-game_over', 'state-idle');
+            gameBoard.classList.add(`state-${state.toLowerCase()}`);
+            
+            // Ensure base game-board class is always present
+            if (!gameBoard.classList.contains('game-board')) {
+                gameBoard.classList.add('game-board');
+            }
         }
     }
 

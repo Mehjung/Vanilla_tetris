@@ -25,7 +25,7 @@ class GameUI {
         
         eventSystem.on(GAME_EVENTS.SCORE_UPDATE, (event) => {
             this.animateScoreUpdate(event.data);
-            this.updateUI(); // Combined: animation + UI refresh
+            this.updateUI();
         });
         
         eventSystem.on(GAME_EVENTS.LEVEL_UP, () => {
