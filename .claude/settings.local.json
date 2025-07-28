@@ -28,7 +28,14 @@
       "mcp__playwright__browser_press_key",
       "mcp__playwright__browser_evaluate",
       "mcp__serena__read_memory",
-      "WebFetch(domain:renedellefont.com)"
+      "WebFetch(domain:renedellefont.com)",
+      "Bash(mkdir:*)",
+      "Bash(node:*)",
+      "mcp__serena__list_dir",
+      "mcp__serena__think_about_collected_information",
+      "mcp__serena__find_referencing_symbols",
+      "mcp__serena__summarize_changes",
+      "Bash(touch:*)"
     ],
     "deny": []
   },
