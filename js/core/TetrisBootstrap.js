@@ -20,12 +20,8 @@ class TetrisBootstrap {
    */
   async bootstrap() {
     if (this.isBootstrapped) {
-      console.warn("TetrisBootstrap: Already bootstrapped");
       return this.gameApplication;
     }
-
-    console.log("🚀 TetrisBootstrap: Starting clean application bootstrap...");
-
     try {
       // Wait for DOM to be ready
       await this.waitForDOM();
@@ -37,11 +33,8 @@ class TetrisBootstrap {
       await this.startApplication();
 
       this.isBootstrapped = true;
-      console.log("✅ TetrisBootstrap: Clean bootstrap complete!");
-
       return this.gameApplication;
     } catch (error) {
-      console.error("❌ TetrisBootstrap: Bootstrap failed:", error);
       throw error;
     }
   }
@@ -63,8 +56,6 @@ class TetrisBootstrap {
    * Initialize the game application
    */
   async initializeGameApplication() {
-    console.log("🎮 TetrisBootstrap: Initializing TetrisGameApplication...");
-
     // Import and create clean game application
     const TetrisGameApplication = (await import("./TetrisGameApplication.js"))
       .default;
@@ -72,16 +63,12 @@ class TetrisBootstrap {
 
     // Initialize all systems
     await this.gameApplication.initialize();
-
-    console.log("✅ TetrisBootstrap: TetrisGameApplication initialized");
   }
 
   /**
    * Start the application
    */
   async startApplication() {
-    console.log("🎮 TetrisBootstrap: Starting game application...");
-
     await this.gameApplication.start();
 
     // Hide loading screen and show game UI
@@ -90,8 +77,6 @@ class TetrisBootstrap {
     // Show start notification after full render cycle
 
     await this.showStartNotification();
-
-    console.log("✅ TetrisBootstrap: Game application started");
   }
 
   /**
@@ -103,11 +88,9 @@ class TetrisBootstrap {
 
     if (loadingScreen) {
       loadingScreen.style.display = "none";
-      console.log("✅ TetrisBootstrap: Loading screen hidden");
     }
     if (gameContainer) {
       gameContainer.style.display = "block";
-      console.log("✅ TetrisBootstrap: Game container shown");
     }
   }
 
@@ -122,18 +105,9 @@ class TetrisBootstrap {
       if (gameOrchestrator) {
         // 🔧 FIX: Use GameOrchestrator.showWelcomeMessage() for consistency
         gameOrchestrator.showWelcomeMessage();
-        console.log(
-          '✅ TetrisBootstrap: Welcome message shown via GameOrchestrator (with special: "welcome")'
-        );
       } else {
-        console.log("❌ TetrisBootstrap: GameOrchestrator not found");
       }
     } catch (error) {
-      console.error(
-        "❌ TetrisBootstrap: Failed to show start notification:",
-        error
-      );
-      console.log("🎮 Press SPACE to start playing!");
     }
   }
 
@@ -149,8 +123,6 @@ class TetrisBootstrap {
  * 🐟 CLEAN MAIN ENTRY POINT: Replace all Legacy initialization
  */
 async function initializeTetrisGame() {
-  console.log("🎮 CLEAN TETRIS INITIALIZATION: Starting...");
-
   try {
     // Create and bootstrap application
     const bootstrap = new TetrisBootstrap();
@@ -163,16 +135,8 @@ async function initializeTetrisGame() {
       stop: () => gameApplication.stop(),
       getStatus: () => gameApplication.getStatus(),
     };
-
-    console.log(
-      "🎮 CLEAN TETRIS INITIALIZATION: Complete! Game ready to play."
-    );
-    console.log("🎮 Press SPACE to start playing!");
-
     return gameApplication;
   } catch (error) {
-    console.error("❌ CLEAN TETRIS INITIALIZATION: Failed:", error);
-
     // Show user-friendly error
     const errorDiv = document.createElement("div");
     errorDiv.style.cssText = `

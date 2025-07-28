@@ -300,8 +300,8 @@ export default class PieceSystem extends IGameSystem {
         this.lockDelayTimer = null;
         this.isWaitingToLock = false;
         
-        // INDUSTRY STANDARD: Auto-drop system (Legacy dropTimer equivalent)
-        this.dropTimer = 0;
+        // FRAME-RATE INDEPENDENT GRAVITY: Delta-time accumulator system
+        this.gravityAccumulator = 0; // Renamed from dropTimer for clarity
         this.fallSpeed = 1000; // ms between drops (will be updated by level)
         
         // INDUSTRY STANDARD: Delta-time lock delay system (like Legacy)
@@ -330,19 +330,15 @@ export default class PieceSystem extends IGameSystem {
         
         // Setup event coordination
         this.setupEventListeners();
-        
-        console.log('PieceSystem: Initialized with 7-bag generator and hold system');
     }
 
     async onStart() {
         // Reset all piece systems
         this.reset();
-        console.log('PieceSystem: Started and ready for piece spawning');
     }
 
     async onStop() {
         this.clearLockDelayTimer();
-        console.log('PieceSystem: Stopped');
     }
 
     setupEventListeners() {
@@ -351,8 +347,6 @@ export default class PieceSystem extends IGameSystem {
             this.eventSystem.on('HARD_DROP_ANIMATION_COMPLETE', (data) => {
                 this.handleHardDropAnimationComplete(data);
             });
-            
-            console.log('PieceSystem: Event listeners setup complete');
         }
     }
 
@@ -360,20 +354,34 @@ export default class PieceSystem extends IGameSystem {
      * Handle hard drop animation completion - lock the piece at final position
      */
     handleHardDropAnimationComplete(data) {
-        console.log('🎬 [PIECE SYSTEM] Hard drop animation completed, locking piece at final position');
-        
+        // CROSS-SYSTEM VALIDATION: Ensure piece still exists
         if (!this.currentPiece) {
-            console.warn('PieceSystem: No current piece to lock after hard drop animation');
             return;
         }
         
-        // Move piece to final position (animation has finished)
-        this.currentPiece.y = data.finalY;
+        // VALIDATION: Ensure animation data is valid
+        if (!data || typeof data.finalY !== 'number') {
+            // Fallback: lock piece at current position
+            this.lockCurrentPiece();
+            return;
+        }
+        
+        // VALIDATION: Ensure final position is valid before setting
+        const finalPosition = { x: this.currentPiece.x, y: data.finalY };
+        if (!this.checkPosition(this.currentPiece, finalPosition)) {
+            // Fallback: find valid position or lock at current position
+            let validY = this.currentPiece.y;
+            while (validY < data.finalY && this.checkPosition(this.currentPiece, { x: this.currentPiece.x, y: validY + 1 })) {
+                validY++;
+            }
+            this.currentPiece.y = validY;
+        } else {
+            // Animation completed successfully - set final position
+            this.currentPiece.y = data.finalY;
+        }
         
         // Lock the piece immediately
         this.lockCurrentPiece();
-        
-        console.log('🎬 [PIECE SYSTEM] Piece locked at animated target position');
     }
 
     // === Game Loop Integration (Pure Architecture) ===
@@ -388,17 +396,17 @@ export default class PieceSystem extends IGameSystem {
             return;
         }
 
-        // Auto-drop logic (gravity) - Legacy pattern in Pure Architecture
-        this.dropTimer += deltaTime;
+        // FRAME-RATE INDEPENDENT GRAVITY: Delta-time accumulator system
+        this.gravityAccumulator += deltaTime;
         
         // Speed increases with level (same formula as Legacy)
-        const dropInterval = Math.max(50, this.fallSpeed - (this.getGameLevel() * 50));
+        const gravityInterval = Math.max(50, this.fallSpeed - (this.getGameLevel() * 50));
         
-        if (this.dropTimer >= dropInterval) {
-            this.dropTimer = 0;
+        if (this.gravityAccumulator >= gravityInterval) {
+            this.gravityAccumulator -= gravityInterval; // More precise than = 0
             
-            // Try to move piece down
-            this.tryAutoDrop();
+            // Apply gravity (renamed from tryAutoDrop for clarity)
+            this.applyGravity();
         }
         
         // INDUSTRY STANDARD: Delta-time lock delay (like Legacy)
@@ -406,7 +414,6 @@ export default class PieceSystem extends IGameSystem {
             this.lockDelayTimer += deltaTime;
             
             if (this.lockDelayTimer >= this.lockDelay) {
-                console.log('🔒 [PIECE SYSTEM] Lock delay expired - locking piece');
                 this.lockCurrentPiece();
                 
                 // REMOVED: Auto-spawn - now handled by GameOrchestrator via events
@@ -415,36 +422,43 @@ export default class PieceSystem extends IGameSystem {
         }
     }
 
-    tryAutoDrop() {
-        
-        // INDUSTRY STANDARD: Same as Legacy auto-drop logic
+    applyGravity() {
+        // FRAME-RATE INDEPENDENT: Apply one gravity step (renamed from tryAutoDrop)
         const newY = this.currentPiece.y + 1;
         const isValid = this.checkPosition(this.currentPiece, { x: this.currentPiece.x, y: newY });
         
-        
         if (isValid) {
-            // MOVE DOWN (like Legacy):
+            // MOVE DOWN:
             this.currentPiece.y = newY;
             this.updateGhostPiece();
             
-            // Reset lock delay like Legacy (completely reset when piece moves down)
-            if (this.isWaitingToLock) {
-                console.log('PieceSystem: Piece moved down - resetting lock delay');
-                this.isWaitingToLock = false;
-                this.lockDelayTimer = 0;
-            }
+            // ARCHITECTURE FIX: Remove reset logic that caused wall kick bounce
+            // Once in lock delay, piece stays there until 15 moves or timeout
+            // Gravity corrections after wall kicks should NOT reset lock delay
             
             return true;
         } else {
-            // CAN'T MOVE DOWN - START LOCK DELAY (like Legacy):
+            // CAN'T MOVE DOWN: Start lock delay if not already active
             if (!this.isWaitingToLock) {
-                this.isWaitingToLock = true;
-                this.lockDelayTimer = 0; // Start deltaTime-based timer
-            } else {
+                console.log('Piece hit bottom - starting lock delay');
+                this.startLockDelay();
             }
             
             return false;
         }
+    }
+
+    /**
+     * Immediate gravity check - for wall kick scenarios
+     * FRAME-RATE INDEPENDENT: Prevents floating pieces after upward wall kicks
+     */
+    checkImmediateGravity() {
+        if (!this.currentPiece) {
+            return false;
+        }
+        
+        // Apply gravity immediately (don't wait for next frame)
+        return this.applyGravity();
     }
 
     getGameLevel() {
@@ -472,17 +486,20 @@ export default class PieceSystem extends IGameSystem {
         
         if (!isValidSpawn) {
             // Game over: spawn blocked
-            console.log('PieceSystem: Spawn blocked - Game Over');
             return { success: false, reason: 'spawn_blocked', piece: piece.type };
         }
 
         // Successfully spawned
         this.currentPiece = piece;
+        
+        // TETRIS GUIDELINE: Reset lock delay move counter for new piece
+        this.currentPiece.lockDelayMoves = 0;
+        
+        // CRITICAL FIX: Use clearLockDelayState() for full reset when spawning new piece
+        this.clearLockDelayState();
+        
         this.updateGhostPiece();
         this.pieceStats.piecesSpawned++;
-        
-        console.log(`🚀 [PIECE SYSTEM] Spawned ${piece.type} piece at (${piece.x}, ${piece.y})`);
-        console.log(`🚀 [PIECE SYSTEM] CurrentPiece is now:`, this.currentPiece ? this.currentPiece.type : 'null');
         
         // Emit piece spawn event for UI updates
         if (this.eventSystem) {
@@ -518,18 +535,10 @@ export default class PieceSystem extends IGameSystem {
             this.currentPiece.y = newY;
             this.currentPiece.lastMoveTime = Date.now();
             
-            // Reset lock delay if moving horizontally or if piece can still move down
-            if (deltaX !== 0) {
-                this.resetLockDelay();
-            } else if (deltaY > 0) {
-                // Moving down - check if piece can still move down further
-                const canMoveDown = this.checkPosition(this.currentPiece, { 
-                    x: this.currentPiece.x, 
-                    y: this.currentPiece.y + 1 
-                });
-                if (canMoveDown) {
-                    this.resetLockDelay();
-                }
+            // ARCHITECTURE FIX: Only count moves if already in lock delay
+            // Movement should never change lock delay state - only gravity (tryAutoDrop) can do that
+            if (this.isWaitingToLock) {
+                this.onLockDelayMove();
             }
             
             this.updateGhostPiece();
@@ -555,7 +564,13 @@ export default class PieceSystem extends IGameSystem {
         
         if (basicRotationValid) {
             this.currentPiece.rotation = newRotation;
-            this.resetLockDelay();
+            
+            // ARCHITECTURE FIX: Only count moves if already in lock delay
+            // Rotation should never change lock delay state - only gravity (tryAutoDrop) can do that
+            if (this.isWaitingToLock) {
+                this.onLockDelayMove();
+            }
+            
             this.updateGhostPiece();
             return true;
         }
@@ -567,11 +582,18 @@ export default class PieceSystem extends IGameSystem {
             this.currentPiece.rotation = newRotation;
             this.currentPiece.x = testPiece.x;
             this.currentPiece.y = testPiece.y;
-            this.resetLockDelay();
+            
+            // ARCHITECTURE FIX: Only count moves if already in lock delay
+            // Wall kicks are just positioning - they don't affect lock delay state
+            if (this.isWaitingToLock) {
+                this.onLockDelayMove();
+            }
+            
             this.updateGhostPiece();
             return true;
         }
         
+        // TETRIS GUIDELINE: Failed rotations should NOT count as moves
         return false;
     }
 
@@ -581,6 +603,13 @@ export default class PieceSystem extends IGameSystem {
      */
     hardDrop() {
         if (!this.currentPiece) return 0;
+        
+        // CROSS-SYSTEM VALIDATION: Check if animation system is already busy
+        if (this.animationSystem && this.animationSystem.isHardDropActive()) {
+            // Prevent double hard drop requests during animation
+            console.log('Hard drop blocked: animation already active');
+            return 0;
+        }
 
         let dropDistance = 0;
         const originalY = this.currentPiece.y;
@@ -596,15 +625,27 @@ export default class PieceSystem extends IGameSystem {
             dropDistance++;
         }
         
+        // DEBUG: Log hard drop details
+        console.log(`Hard drop: ${this.currentPiece.type} from Y${startY} to Y${targetY} (distance: ${dropDistance})`);
+        
         // If there's no distance to drop, lock immediately
         if (dropDistance === 0) {
-            console.log('PieceSystem: No drop distance, locking immediately');
+            console.log('Hard drop: No distance to drop, locking immediately');
             this.lockCurrentPiece();
             return 0;
         }
         
         // Store piece info for logging
         const pieceType = this.currentPiece.type;
+        
+        // CROSS-SYSTEM VALIDATION: Ensure animation system exists before starting animation
+        if (!this.animationSystem) {
+            console.log('Hard drop: No animation system, falling back to immediate drop');
+            // Fallback to immediate drop if no animation system
+            this.currentPiece.y = targetY;
+            this.lockCurrentPiece();
+            return dropDistance;
+        }
         
         // Start animation instead of immediate movement
         const animationStarted = this.animationSystem.startHardDropAnimation(
@@ -615,13 +656,12 @@ export default class PieceSystem extends IGameSystem {
         );
         
         if (animationStarted) {
-            console.log(`🎬 [PIECE SYSTEM] Started hard drop animation for ${pieceType} piece: ${startY} → ${targetY} (${dropDistance} rows)`);
-            
+            console.log('Hard drop: Animation started successfully');
             // Clear lock delay during animation
             this.clearLockDelayTimer();
         } else {
+            console.log('Hard drop: Animation failed, falling back to immediate drop');
             // Fallback to immediate drop if animation fails
-            console.warn('PieceSystem: Animation failed, falling back to immediate drop');
             this.currentPiece.y = targetY;
             this.lockCurrentPiece();
         }
@@ -693,8 +733,6 @@ export default class PieceSystem extends IGameSystem {
         const lockResult = this.gameBoardCore.lockPiece(pieceToLock);
         
         if (lockResult.success) {
-            console.log(`🔒 [PIECE SYSTEM] Locked ${pieceType} piece and cleared current piece`);
-            
             this.holdSystem.enableHold(); // Allow hold for next piece
             this.pieceStats.piecesLocked++;
             
@@ -702,7 +740,6 @@ export default class PieceSystem extends IGameSystem {
         } else {
             // If lock failed, restore the piece (shouldn't happen normally)
             this.currentPiece = pieceToLock;
-            console.error(`❌ [PIECE SYSTEM] Failed to lock ${pieceType} piece, restored currentPiece`);
             return false;
         }
     }
@@ -729,6 +766,16 @@ export default class PieceSystem extends IGameSystem {
             if (isValid) {
                 testPiece.x = testX;
                 testPiece.y = testY;
+                console.log(`Wall kick successful: [${dx}, ${dy}] - piece at (${testX}, ${testY})`);
+                
+                // CRITICAL FIX: Immediate gravity check after upward wall kick
+                // This prevents floating pieces - frame-rate independent solution
+                if (dy < 0) {
+                    console.log('Upward wall kick detected - applying immediate gravity check');
+                    // Apply gravity immediately to prevent floating
+                    setTimeout(() => this.checkImmediateGravity(), 0);
+                }
+                
                 return true;
             }
         }
@@ -744,7 +791,15 @@ export default class PieceSystem extends IGameSystem {
 
         const ghost = this.currentPiece.clone();
         
-        // Find lowest valid position (now synchronous)
+        // ARCHITECTURE FIX: During lock delay, ghost piece should match current piece position
+        // because the piece is already at its lowest valid position
+        if (this.isWaitingToLock) {
+            // Piece is grounded - ghost piece should be at same position
+            this.ghostPiece = ghost;
+            return;
+        }
+        
+        // Normal case: Find lowest valid position
         while (this.checkPosition(ghost, { x: ghost.x, y: ghost.y + 1 })) {
             ghost.y++;
         }
@@ -752,30 +807,94 @@ export default class PieceSystem extends IGameSystem {
         this.ghostPiece = ghost;
     }
 
-    resetLockDelay() {
-        this.clearLockDelayTimer();
-        this.isWaitingToLock = false;
+    /**
+     * Handle successful move/rotation during lock delay
+     * TETRIS GUIDELINE: Increment counter and reset timer, but DON'T change lock delay state
+     */
+    onLockDelayMove() {
+        // ARCHITECTURE FIX: Pure counter - no position validation!
+        // Trust the gravity system to manage lock delay state correctly
+        if (!this.isWaitingToLock || !this.currentPiece) {
+            return;
+        }
         
+        // Just count the move - no validation, no state checking
+        this.currentPiece.lockDelayMoves++;
+        
+        console.log(`Lock delay moves: ${this.currentPiece.lockDelayMoves}/${this.currentPiece.maxLockDelayMoves}`);
+        
+        // Check 15-move limit per Tetris Guideline
+        if (this.currentPiece.lockDelayMoves >= this.currentPiece.maxLockDelayMoves) {
+            console.log(`Force locking piece after ${this.currentPiece.lockDelayMoves} moves (Tetris Guideline limit)`);
+            this.lockCurrentPiece();
+            return;
+        }
+        
+        // Reset timer but KEEP lock delay state active
+        this.lockDelayTimer = 0;
+    }
+
+    /**
+     * Start lock delay state - ONLY METHOD that can set isWaitingToLock = true
+     * CENTRAL SYSTEM: Single source of truth for lock delay state
+     */
+    startLockDelay() {
+        if (this.isWaitingToLock || !this.currentPiece) {
+            return; // Already waiting or no piece
+        }
+        
+        console.log('Starting lock delay - piece reached bottom');
+        this.isWaitingToLock = true;
+        this.lockDelayTimer = 0;
+        // Keep existing move counter (don't reset)
+    }
+
+    /**
+     * CENTRAL LOCK DELAY LOGIC - Single method that manages all lock delay state
+     * Called by ALL movement methods for consistent behavior
+     */
+    // REMOVED: checkLockDelayState() was architecturally wrong
+    // Lock delay state should only be managed by gravity system (tryAutoDrop)
+    // Movement methods should never change lock delay state, only count moves
+
+    resetLockDelay() {
+        // TETRIS GUIDELINE: Abort lock delay when piece can move down again
+        // This should ONLY be called when piece moves away from the bottom
+        
+        console.log('Resetting lock delay - piece can move down again');
+        
+        // CRITICAL FIX: Use new clearLockDelayState() that actually clears the state
+        this.clearLockDelayState();
+        
+        // Reset the move counter for the piece (fresh start when it reaches bottom again)
         if (this.currentPiece) {
-            this.currentPiece.lockDelayMoves++;
+            this.currentPiece.lockDelayMoves = 0;
         }
     }
 
     triggerGameOver() {
         // Game over - notify GameOrchestrator through system factory
-        console.log('PieceSystem: Game Over - cannot spawn next piece');
         try {
             const gameOrchestrator = this.systemFactory?.getSystem('GameOrchestrator');
             if (gameOrchestrator) {
                 gameOrchestrator.executeCommand('GAME_OVER');
             }
         } catch (error) {
-            console.error('PieceSystem: Failed to trigger game over:', error);
         }
     }
 
     clearLockDelayTimer() {
-        // Clear deltaTime-based timer instead of setTimeout
+        // CRITICAL FIX: Only clear timer, NOT the lock delay state!
+        // Lock delay state should ONLY be managed by resetLockDelay() and startLockDelay()
+        this.lockDelayTimer = 0;
+        // REMOVED: this.isWaitingToLock = false; // ← This was sabotaging the central logic!
+    }
+
+    /**
+     * Clear both timer AND state - for full reset scenarios
+     * Should be used sparingly, only when completely resetting piece system
+     */
+    clearLockDelayState() {
         this.lockDelayTimer = 0;
         this.isWaitingToLock = false;
     }
@@ -783,10 +902,12 @@ export default class PieceSystem extends IGameSystem {
     reset() {
         this.currentPiece = null;
         this.ghostPiece = null;
-        this.clearLockDelayTimer();
         
-        // Reset auto-drop timer
-        this.dropTimer = 0;
+        // CRITICAL FIX: Use clearLockDelayState() for full system reset
+        this.clearLockDelayState();
+        
+        // FRAME-RATE INDEPENDENT: Reset gravity accumulator (renamed from dropTimer)
+        this.gravityAccumulator = 0;
         
         this.generator.reset();
         this.holdSystem.reset();
@@ -796,8 +917,6 @@ export default class PieceSystem extends IGameSystem {
             piecesLocked: 0,
             holdUses: 0
         };
-        
-        console.log('PieceSystem: Reset complete');
     }
 
     // === Getters ===
@@ -836,11 +955,5 @@ export default class PieceSystem extends IGameSystem {
     }
 
     debug() {
-        console.log('PieceSystem Debug:');
-        console.log('Current piece:', this.currentPiece?.type || 'none');
-        console.log('Held piece:', this.holdSystem.getHeldPiece() || 'none');
-        console.log('Next pieces:', this.generator.getPreviewPieces());
-        console.log('Stats:', this.pieceStats);
-        console.log('Lock delay active:', this.isWaitingToLock);
     }
 }

@@ -7,8 +7,6 @@
  */
 class TetrisGameApplication {
   constructor() {
-    console.log("🎮 TetrisGameApplication: Initializing clean architecture...");
-
     // Core systems
     this.systemFactory = null;
     this.gameOrchestrator = null;
@@ -24,12 +22,8 @@ class TetrisGameApplication {
    */
   async initialize() {
     if (this.isInitialized) {
-      console.warn("TetrisGameApplication: Already initialized");
       return;
     }
-
-    console.log("🎮 TetrisGameApplication: Starting clean initialization...");
-
     try {
       // Initialize system factory
       await this.initializeSystemFactory();
@@ -44,14 +38,8 @@ class TetrisGameApplication {
       await this.initializeGameOrchestrator();
 
       // InputSystem wird durch SystemFactory verwaltet (Clean Architecture)
-      console.log(
-        "🎹 InputSystem: Handled by SystemFactory - no direct initialization needed"
-      );
-
       this.isInitialized = true;
-      console.log("✅ TetrisGameApplication: Clean initialization complete");
     } catch (error) {
-      console.error("❌ TetrisGameApplication: Initialization failed:", error);
       throw error;
     }
   }
@@ -67,12 +55,9 @@ class TetrisGameApplication {
 
     // Create SystemFactory with ConfigManager
     this.systemFactory = new SystemFactory(this.configManager);
-    console.log("✅ SystemFactory and ConfigManager created");
   }
 
   async registerAllSystems() {
-    console.log("📋 Registering all systems...");
-
     // Import all system classes
     const { default: EventSystem } = await import("../systems/EventSystem.js");
     const { default: InputSystem } = await import("../systems/InputSystem.js");
@@ -182,19 +167,13 @@ class TetrisGameApplication {
       "LineClearCoordinator",
       "InputSystem",
     ]);
-
-    console.log("✅ All systems registered");
   }
 
   async initializeAllSystems() {
-    console.log("🚀 Initializing all systems...");
     await this.systemFactory.initializeAllSystems();
-    console.log("✅ All systems initialized");
   }
 
   async startAllSystems() {
-    console.log("🚀 Starting all systems...");
-
     // Get all registered systems and start them
     const systemNames = [
       "EventSystem",
@@ -218,22 +197,17 @@ class TetrisGameApplication {
       try {
         const system = await this.systemFactory.getSystem(systemName);
         if (system && system.isInitialized && !system.isStarted) {
-          console.log(`🚀 Starting ${systemName}...`);
           await system.start();
         }
       } catch (error) {
-        console.error(`❌ Failed to start ${systemName}:`, error);
       }
     }
-
-    console.log("✅ All systems started");
   }
 
   async initializeGameOrchestrator() {
     this.gameOrchestrator = await this.systemFactory.getSystem(
       "GameOrchestrator"
     );
-    console.log("✅ GameOrchestrator initialized");
   }
 
   /**
@@ -245,12 +219,8 @@ class TetrisGameApplication {
     }
 
     if (this.isRunning) {
-      console.warn("TetrisGameApplication: Already running");
       return;
     }
-
-    console.log("🎮 TetrisGameApplication: Starting game...");
-
     // Start all systems first
     await this.startAllSystems();
 
@@ -258,25 +228,18 @@ class TetrisGameApplication {
     await this.gameOrchestrator.onStart();
 
     this.isRunning = true;
-    console.log("✅ TetrisGameApplication: Game started successfully");
   }
 
   /**
    * Restart the game (clean restart)
    */
   async restart() {
-    console.log("🎮 TetrisGameApplication: Clean restart requested...");
-
     if (!this.gameOrchestrator) {
-      console.error(
-        "TetrisGameApplication: GameOrchestrator not available for restart"
-      );
       return;
     }
 
     // Execute clean restart through orchestrator
     await this.gameOrchestrator.executeCommand("RESTART_GAME");
-    console.log("✅ TetrisGameApplication: Clean restart completed");
   }
 
   /**
@@ -284,9 +247,6 @@ class TetrisGameApplication {
    */
   async stop() {
     if (!this.isRunning) return;
-
-    console.log("🎮 TetrisGameApplication: Stopping game...");
-
     // Stop orchestrator
     if (this.gameOrchestrator) {
       await this.gameOrchestrator.onStop();
@@ -295,7 +255,6 @@ class TetrisGameApplication {
     // InputSystem wird durch SystemFactory gestoppt
 
     this.isRunning = false;
-    console.log("✅ TetrisGameApplication: Game stopped");
   }
 
   /**

@@ -34,11 +34,8 @@ class ConfigManager {
             this.validateConfig();
 
             this.isInitialized = true;
-            console.log('ConfigManager: Configuration loaded successfully');
-            
             return this.config;
         } catch (error) {
-            console.error('ConfigManager: Failed to load configuration:', error);
             throw new Error(`Configuration loading failed: ${error.message}`);
         }
     }
@@ -55,7 +52,6 @@ class ConfigManager {
                     this.environmentConfig = JSON.parse(stored);
                 }
             } catch (error) {
-                console.warn('ConfigManager: Could not load config from localStorage:', error);
             }
         }
 
@@ -149,7 +145,6 @@ class ConfigManager {
         const systemConfig = this.config[configKey];
         
         if (!systemConfig) {
-            console.warn(`ConfigManager: No configuration found for system: ${systemName}`);
             return {};
         }
 
@@ -174,8 +169,6 @@ class ConfigManager {
             if (typeof localStorage !== 'undefined') {
                 localStorage.setItem('tetris_config', JSON.stringify(this.environmentConfig));
             }
-
-            console.log(`ConfigManager: Updated ${path}: ${oldValue} → ${value}`);
         } catch (error) {
             // Rollback on validation error
             this.setNestedValue(this.config, path, oldValue);

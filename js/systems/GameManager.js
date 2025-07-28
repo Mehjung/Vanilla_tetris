@@ -93,8 +93,6 @@ class GameManager extends IGameSystem {
      * Start a new game
      */
     async startNewGame() {
-        console.log(`🎮 [NEW GAME MANAGER] Starting new game...`);
-        
         this.validateStateTransition('playing');
         
         // Reset game state
@@ -118,9 +116,6 @@ class GameManager extends IGameSystem {
         
         // Emit UI update event for fresh start
         this.emitUIUpdate();
-        
-        console.log(`🎮 [NEW GAME MANAGER] New game started successfully - Level: ${this.gameState.level}, Score: ${this.gameState.score}`);
-        
         return this.gameState;
     }
 
@@ -226,8 +221,6 @@ class GameManager extends IGameSystem {
         }
 
         this.gameState.score += points;
-        console.log(`🎮 [NEW GAME MANAGER] Score added: +${points} points (${reason}) - New total: ${this.gameState.score}`);
-        
         // Check for level up
         this.checkLevelUp();
         
@@ -252,8 +245,6 @@ class GameManager extends IGameSystem {
         }
 
         this.gameState.lines += linesCleared;
-        console.log(`🎮 [NEW GAME MANAGER] Lines cleared: ${linesCleared} - New total: ${this.gameState.lines} - Combo: ${this.gameState.combo + 1}`);
-        
         // Calculate score based on line clear type
         const baseScore = this.calculateLineScore(linesCleared, lineTypes);
         const comboBonus = this.calculateComboBonus();
@@ -270,7 +261,6 @@ class GameManager extends IGameSystem {
         this.gameState.combo += 1;
         if (this.gameState.combo > this.statistics.maxCombo) {
             this.statistics.maxCombo = this.gameState.combo;
-            console.log(`🎮 [NEW GAME MANAGER] New max combo record: ${this.statistics.maxCombo}`);
         }
         
         this.notifyStateChange('linesCleared', {
@@ -417,7 +407,6 @@ class GameManager extends IGameSystem {
                 try {
                     callback(event, data);
                 } catch (error) {
-                    console.error(`GameManager: State listener error for ${event}:`, error);
                 }
             }
         }
@@ -450,8 +439,6 @@ class GameManager extends IGameSystem {
         this.eventSystem.on('UI_UPDATE_REQUEST', () => {
             this.emitUIUpdate();
         });
-
-        console.log('GameManager: Event listeners setup complete');
     }
 
     /**
@@ -459,8 +446,6 @@ class GameManager extends IGameSystem {
      */
     handleLinesCleared(data) {
         const { lines, count, clearType } = data;
-        console.log(`🎮 [GAME MANAGER] Lines cleared event: ${count} lines (${clearType})`);
-
         // Add lines to game state and calculate score
         this.addLines(count, clearType);
     }
@@ -603,8 +588,6 @@ class GameManager extends IGameSystem {
      * BEST PRACTICE: Complete clean state for New Game functionality
      */
     async resetToInitialState() {
-        console.log('🎮 [GAME MANAGER] Resetting to initial state (like F5)...');
-        
         // Reset game state to initial values
         this.gameState = {
             status: 'idle',
@@ -628,8 +611,6 @@ class GameManager extends IGameSystem {
             gameState: this.gameState,
             context: 'COMPLETE_RESET'
         });
-        
-        console.log('🎮 [GAME MANAGER] Reset to initial state completed - game.gameStarted emitted for system reset');
     }
 
     /**
@@ -705,7 +686,6 @@ class GameManager extends IGameSystem {
      */
     log(...args) {
         if (this.configManager?.getSystemConfig('game')?.debugMode) {
-            console.log('[GameManager]', ...args);
         }
     }
 }

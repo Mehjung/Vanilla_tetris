@@ -137,7 +137,6 @@ export default class MetricsSystem extends IGameSystem {
         // 🐟 SAUBERE ARCHITEKTUR: NUR ein Event pro Funktion
         // Nur auf game.gameStarted hören (von GameManager emittiert)
         this.eventSystem.on('game.gameStarted', (gameData) => {
-            console.log('🎮 MetricsSystem: game.gameStarted - resetting metrics');
             this.onGameStart();
         });
 
@@ -162,8 +161,6 @@ export default class MetricsSystem extends IGameSystem {
 
         // Input events for performance tracking
         this.eventSystem.on('PLAYER_ACTION', (data) => this.trackPlayerAction(data));
-        
-        console.log('🎮 MetricsSystem: Saubere Event-Listener - nur Performance Metrics');
     }
 
     // === Game Session Management ===
@@ -202,12 +199,8 @@ export default class MetricsSystem extends IGameSystem {
         this.performance.measurements = [];
         
         this.sessionStats.gamesPlayed++;
-        
-        console.log(`🎮 [METRICS] Game started - ALL metrics reset: Score=0, Level=1, Lines=0, PPS=0, APM=0, startTime=${this.currentGame.startTime}`);
-        
         // 🐟 ARCHITEKTUR FIX: GameOrchestrator emittiert UI_UPDATE mit konsolidierten Daten
         // MetricsSystem macht KEINE separaten UI_UPDATE Events mehr
-        console.log(`🎮 [METRICS] Metrics reset complete - GameOrchestrator handles UI_UPDATE`);
     }
 
     onGameEnd(data) {
@@ -249,11 +242,9 @@ export default class MetricsSystem extends IGameSystem {
         this.currentGame.pieces++;
         this.trackPlayerAction({ type: 'piece_spawn' });
         this.updatePerformanceMetrics();
-        console.log(`📊 [METRICS] Piece spawned - Total pieces: ${this.currentGame.pieces}`);
     }
 
     onPieceLocked(data) {
-        console.log(`📊 [METRICS] Piece locked: ${data.piece?.type || 'unknown'}`);
         this.trackPlayerAction({ type: 'piece_lock', timestamp: Date.now() });
         this.updatePerformanceMetrics();
     }
@@ -262,10 +253,6 @@ export default class MetricsSystem extends IGameSystem {
         // 🐟 BUGFIX: LineClearCoordinator sendet 'lines' als Array und 'count' als Number!
         const { lines, count, isTSpin, isMini, isPerfectClear } = data;
         const linesCleared = count || lines?.length || 0; // count ist die Anzahl, lines ist das Array
-        
-        console.log(`📊 [NEW METRICS SYSTEM] Line clear: ${linesCleared} lines cleared (T-Spin: ${isTSpin}, Perfect: ${isPerfectClear})`);
-        console.log(`📊 [BUGFIX] Event data - lines (array):`, lines, 'count (number):', count);
-        
         // 🐟 FIX: Verwende count (number) statt lines (array) für Addition
         this.currentGame.lines += linesCleared;
         
@@ -274,7 +261,6 @@ export default class MetricsSystem extends IGameSystem {
             case 1: 
                 if (isTSpin) {
                     this.lineClearStats.tSpins.single++;
-                    console.log(`📊 [NEW METRICS SYSTEM] T-Spin Single recorded`);
                 } else {
                     this.lineClearStats.singles++;
                 }
@@ -282,7 +268,6 @@ export default class MetricsSystem extends IGameSystem {
             case 2:
                 if (isTSpin) {
                     this.lineClearStats.tSpins.double++;
-                    console.log(`📊 [NEW METRICS SYSTEM] T-Spin Double recorded`);
                 } else {
                     this.lineClearStats.doubles++;
                 }
@@ -290,14 +275,12 @@ export default class MetricsSystem extends IGameSystem {
             case 3:
                 if (isTSpin) {
                     this.lineClearStats.tSpins.triple++;
-                    console.log(`📊 [NEW METRICS SYSTEM] T-Spin Triple recorded`);
                 } else {
                     this.lineClearStats.triples++;
                 }
                 break;
             case 4:
                 this.lineClearStats.tetrises++;
-                console.log(`📊 [NEW METRICS SYSTEM] TETRIS! recorded`);
                 break;
         }
 
@@ -309,7 +292,6 @@ export default class MetricsSystem extends IGameSystem {
         // Track perfect clear
         if (isPerfectClear) {
             this.lineClearStats.perfectClears++;
-            console.log(`📊 [NEW METRICS SYSTEM] PERFECT CLEAR! recorded`);
         }
 
         // Update combo tracking
@@ -318,7 +300,6 @@ export default class MetricsSystem extends IGameSystem {
         
         // 🐟 ARCHITEKTUR FIX: GameOrchestrator emittiert UI_UPDATE mit konsolidierten Daten
         // MetricsSystem macht KEINE separaten UI_UPDATE Events mehr
-        console.log(`📊 [METRICS] Lines updated: total=${this.currentGame.lines}, added=${linesCleared} - GameOrchestrator handles UI_UPDATE`);
     }
 
     onScoreUpdate(data) {
@@ -375,15 +356,11 @@ export default class MetricsSystem extends IGameSystem {
             this.performance.efficiency = this.currentGame.pieces > 0 
                 ? this.currentGame.lines / this.currentGame.pieces 
                 : 0;
-                
-            console.log(`📊 [METRICS DEBUG] PPS: ${this.performance.pps.toFixed(2)} (gameTime: ${gameTime.toFixed(1)}s, minTime: ${minGameTime.toFixed(1)}s), APM: ${this.performance.apm}, Pieces: ${this.currentGame.pieces}`);
-            
             // 🐟 ARCHITEKTUR FIX: GameOrchestrator emittiert UI_UPDATE alle 500ms mit konsolidierten Daten
             // MetricsSystem macht KEINE separaten UI_UPDATE Events mehr
             
         } else if (!this.currentGame.startTime) {
             // 🐟 SAUBERE ARCHITEKTUR: startTime fehlt - das ist ein Problem
-            console.warn(`📊 [METRICS WARNING] No startTime set - currentGame:`, this.currentGame);
             this.performance.pps = 0;
             this.performance.apm = 0;
             this.performance.efficiency = 0;
@@ -501,7 +478,6 @@ export default class MetricsSystem extends IGameSystem {
         if (this.currentGame.startTime) {
             this.currentGame.gameTime = Date.now() - this.currentGame.startTime;
         } else {
-            console.warn(`📊 [METRICS WARNING] No startTime set - currentGame:`, this.currentGame);
         }
         
         return {
@@ -568,9 +544,7 @@ export default class MetricsSystem extends IGameSystem {
 
     log(message, data = null) {
         if (data) {
-            console.log(`[MetricsSystem] ${message}`, data);
         } else {
-            console.log(`[MetricsSystem] ${message}`);
         }
     }
 }

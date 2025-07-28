@@ -95,7 +95,6 @@ class AudioSystem extends IGameSystem {
             return true;
             
         } catch (error) {
-            console.warn('AudioSystem: Failed to initialize AudioContext:', error);
             return false;
         }
     }
@@ -135,16 +134,11 @@ class AudioSystem extends IGameSystem {
         // BEST PRACTICE: Ensure AudioContext is ready before playing
         const contextReady = await this.ensureAudioContextReady();
         if (!contextReady) {
-            console.warn(`AudioSystem: AudioContext not ready, cannot play ${soundName}`);
             return null;
         }
-
-        console.log(`🔊 [NEW AUDIO SYSTEM] Playing sound: ${soundName} (volume: ${(options.volume || 1.0) * this.volumes.sfx * this.volumes.master})`);
-
         try {
             const sound = await this.getSound(soundName);
             if (!sound) {
-                console.warn(`🔊 [NEW AUDIO SYSTEM] Sound not found: ${soundName}`);
                 return null;
             }
 
@@ -185,12 +179,9 @@ class AudioSystem extends IGameSystem {
                 soundName,
                 startTime
             };
-            
-            console.log(`🔊 [NEW AUDIO SYSTEM] Sound playing successfully: ${soundName}`);
             return playingSound;
             
         } catch (error) {
-            console.error(`❌ [NEW AUDIO SYSTEM] Failed to play sound ${soundName}:`, error);
             return null;
         }
     }
@@ -299,7 +290,6 @@ class AudioSystem extends IGameSystem {
             return true;
             
         } catch (error) {
-            console.error(`AudioSystem: Failed to play music ${musicName}:`, error);
             return false;
         }
     }
@@ -343,7 +333,6 @@ class AudioSystem extends IGameSystem {
     setMasterVolume(volume) {
         this.volumes.master = Math.max(0, Math.min(1, volume));
         this.updateAllVolumes();
-        console.log(`🔊 [NEW AUDIO SYSTEM] Master volume set to: ${Math.round(this.volumes.master * 100)}%`);
     }
 
     /**
@@ -439,7 +428,6 @@ class AudioSystem extends IGameSystem {
             await Promise.allSettled(loadPromises);
             this.log('Essential sounds preloaded');
         } catch (error) {
-            console.warn('AudioSystem: Some essential sounds failed to load:', error);
         }
     }
 
@@ -469,7 +457,6 @@ class AudioSystem extends IGameSystem {
             return sound;
             
         } catch (error) {
-            console.error(`AudioSystem: Failed to load sound ${soundName}:`, error);
             return null;
         }
     }
@@ -491,7 +478,6 @@ class AudioSystem extends IGameSystem {
             return music;
             
         } catch (error) {
-            console.error(`AudioSystem: Failed to load music ${musicName}:`, error);
             return null;
         }
     }
@@ -740,7 +726,6 @@ class AudioSystem extends IGameSystem {
      */
     log(...args) {
         if (this.configManager?.getSystemConfig('audio')?.debugMode) {
-            console.log('[AudioSystem]', ...args);
         }
     }
 }

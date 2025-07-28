@@ -36,8 +36,6 @@ export default class InputSystem extends IGameSystem {
   }
 
   async onInitialize() {
-    console.log("🎹 InputSystem: Initializing input handling...");
-
     // Get dependencies
     this.eventSystem = this.getDependency("EventSystem");
     this.storageSystem = this.getDependency("StorageSystem");
@@ -50,8 +48,6 @@ export default class InputSystem extends IGameSystem {
   }
 
   async onStart() {
-    console.log("🎹 InputSystem: Starting input processing...");
-
     // Bind keyboard events
     document.addEventListener("keydown", this.handleKeyDown);
     document.addEventListener("keyup", this.handleKeyUp);
@@ -61,8 +57,6 @@ export default class InputSystem extends IGameSystem {
   }
 
   async onStop() {
-    console.log("🎹 InputSystem: Stopping input processing...");
-
     // Remove event listeners
     document.removeEventListener("keydown", this.handleKeyDown);
     document.removeEventListener("keyup", this.handleKeyUp);
@@ -79,12 +73,7 @@ export default class InputSystem extends IGameSystem {
       // 🐟 FIX: Correct StorageSystem method name
       const settings = (await this.storageSystem?.loadSettings()) || {};
       this.keyMappings = settings.controls || this.getDefaultKeyMappings();
-      console.log("🎹 InputSystem: Key mappings loaded:", this.keyMappings);
     } catch (error) {
-      console.error(
-        "🎹 InputSystem: Failed to load key mappings, using defaults:",
-        error
-      );
       this.keyMappings = this.getDefaultKeyMappings();
     }
   }
@@ -138,7 +127,6 @@ export default class InputSystem extends IGameSystem {
 
     // 🎮 GAMING STANDARD: UI Layer Priority (< 16ms response)
     if (this.consumeUIInput(keyCode, command)) {
-      console.log("🎮 InputSystem: UI consumed input:", keyCode);
       return; // Input consumed - stop propagation
     }
 
@@ -153,8 +141,6 @@ export default class InputSystem extends IGameSystem {
   consumeUIInput(keyCode, command) {
     // 🎮 PARALLEL EVENTS: UI + Game Logic both run
     if (keyCode === "Space" && command === "SPACE_PRESSED") {
-      console.log("🎮 InputSystem: Space detected - emitting PARALLEL events");
-
       // Emit immediate UI event (< 16ms response)
       this.eventSystem?.emit("UI_INPUT_CONSUMED", {
         action: "DISMISS_WELCOME",
@@ -163,8 +149,6 @@ export default class InputSystem extends IGameSystem {
         immediate: true,
         timestamp: performance.now(),
       });
-
-      console.log("🎮 InputSystem: UI event emitted, continuing to game logic");
       return false; // ← FIX: CONTINUE to game logic (not consumed)
     }
 
@@ -177,13 +161,6 @@ export default class InputSystem extends IGameSystem {
    * Normal game input flow after UI layer
    */
   processGameInput(keyCode, command) {
-    console.log(
-      "🎮 InputSystem: Processing game input:",
-      keyCode,
-      "→",
-      command
-    );
-
     // Handle movement keys with DAS/ARR
     if (this.isMovementKey(keyCode)) {
       this.setupDAS(keyCode, command);
@@ -289,11 +266,8 @@ export default class InputSystem extends IGameSystem {
    */
   emitInputCommand(command) {
     if (!this.eventSystem) {
-      console.warn("🎹 InputSystem: EventSystem not available");
       return;
     }
-
-    console.log("🎹 InputSystem: Emitting input command:", command);
     this.eventSystem.emit("INPUT_COMMAND", { command });
   }
 
@@ -327,9 +301,7 @@ export default class InputSystem extends IGameSystem {
       const settings = (await this.storageSystem?.getSettings()) || {};
       settings.controls = this.keyMappings;
       await this.storageSystem?.saveSettings(settings);
-      console.log("🎹 InputSystem: Key mapping updated:", action, "→", keyCode);
     } catch (error) {
-      console.error("🎹 InputSystem: Failed to save key mapping:", error);
     }
   }
 
@@ -365,11 +337,5 @@ export default class InputSystem extends IGameSystem {
   }
 
   debug() {
-    console.log("🎹 InputSystem Debug:");
-    console.log("Enabled:", this.isEnabled);
-    console.log("Pressed Keys:", Array.from(this.pressedKeys));
-    console.log("Key Mappings:", this.keyMappings);
-    console.log("DAS Timers:", this.dasTimers.size);
-    console.log("ARR Timers:", this.arrTimers.size);
   }
 }

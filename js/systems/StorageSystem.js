@@ -82,8 +82,6 @@ class StorageSystem extends IGameSystem {
      * Save game state
      */
     async saveGameState(gameStateData) {
-        console.log(`💾 [NEW STORAGE SYSTEM] Saving game state: Score=${gameStateData.score || 0}, Level=${gameStateData.level || 1}, Lines=${gameStateData.lines || 0}`);
-        
         try {
             this.validateData('gameState', gameStateData);
             
@@ -96,12 +94,9 @@ class StorageSystem extends IGameSystem {
             
             await this.storageBackend.setItem(key, JSON.stringify(dataWithVersion));
             this.updateCache('gameState', dataWithVersion);
-            
-            console.log(`💾 [NEW STORAGE SYSTEM] Game state saved successfully to key: ${key}`);
             return true;
             
         } catch (error) {
-            console.error('❌ [NEW STORAGE SYSTEM] Failed to save game state:', error);
             return false;
         }
     }
@@ -110,13 +105,10 @@ class StorageSystem extends IGameSystem {
      * Load game state
      */
     async loadGameState() {
-        console.log(`💾 [NEW STORAGE SYSTEM] Loading game state...`);
-        
         try {
             // Check cache first
             const cached = this.getFromCache('gameState');
             if (cached) {
-                console.log(`💾 [NEW STORAGE SYSTEM] Game state loaded from cache: Score=${cached.score || 0}, Level=${cached.level || 1}`);
                 return cached;
             }
 
@@ -124,7 +116,6 @@ class StorageSystem extends IGameSystem {
             const data = await this.storageBackend.getItem(key);
             
             if (!data) {
-                console.log(`💾 [NEW STORAGE SYSTEM] No saved game state found`);
                 return null;
             }
 
@@ -132,12 +123,9 @@ class StorageSystem extends IGameSystem {
             this.validateData('gameState', parsedData);
             
             this.updateCache('gameState', parsedData);
-            console.log(`💾 [NEW STORAGE SYSTEM] Game state loaded from storage: Score=${parsedData.score || 0}, Level=${parsedData.level || 1}`);
-            
             return parsedData;
             
         } catch (error) {
-            console.error('❌ [NEW STORAGE SYSTEM] Failed to load game state:', error);
             return null;
         }
     }
@@ -155,7 +143,6 @@ class StorageSystem extends IGameSystem {
             return true;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to clear game state:', error);
             return false;
         }
     }
@@ -192,7 +179,6 @@ class StorageSystem extends IGameSystem {
             return sortedScores;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to get high scores:', error);
             return [];
         }
     }
@@ -221,7 +207,6 @@ class StorageSystem extends IGameSystem {
             return true;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to save high score:', error);
             return false;
         }
     }
@@ -239,7 +224,6 @@ class StorageSystem extends IGameSystem {
             return true;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to clear high scores:', error);
             return false;
         }
     }
@@ -250,8 +234,6 @@ class StorageSystem extends IGameSystem {
      * Save user settings
      */
     async saveSettings(settingsData) {
-        console.log(`💾 [NEW STORAGE SYSTEM] Saving settings:`, Object.keys(settingsData));
-        
         try {
             const dataWithVersion = {
                 version: this.version,
@@ -265,12 +247,9 @@ class StorageSystem extends IGameSystem {
             await this.storageBackend.setItem(key, JSON.stringify(dataWithVersion));
             
             this.updateCache('settings', dataWithVersion);
-            console.log(`💾 [NEW STORAGE SYSTEM] Settings saved successfully to key: ${key}`);
-            
             return true;
             
         } catch (error) {
-            console.error('❌ [NEW STORAGE SYSTEM] Failed to save settings:', error);
             return false;
         }
     }
@@ -291,7 +270,6 @@ class StorageSystem extends IGameSystem {
             
             if (!data) {
                 const defaultSettings = this.getDefaultSettings();
-                console.log('StorageSystem: No saved settings found, using defaults');
                 return defaultSettings;
             }
 
@@ -299,7 +277,6 @@ class StorageSystem extends IGameSystem {
             try {
                 parsedData = JSON.parse(data);
             } catch (parseError) {
-                console.warn('StorageSystem: Failed to parse saved settings, using defaults:', parseError);
                 return this.getDefaultSettings();
             }
             
@@ -310,33 +287,27 @@ class StorageSystem extends IGameSystem {
                     try {
                         this.validateData('settings', parsedData);
                     } catch (validationError) {
-                        console.warn('StorageSystem: Settings validation failed, using defaults:', validationError);
                         return this.getDefaultSettings();
                     }
                 } else if ('data' in parsedData) {
                     // Legacy format without version - accept it
-                    console.log('StorageSystem: Loading legacy settings format');
                     try {
                         this.validateData('settings', parsedData);
                     } catch (validationError) {
-                        console.warn('StorageSystem: Legacy settings validation failed, using defaults:', validationError);
                         return this.getDefaultSettings();
                     }
                 } else {
                     // Very old format or corrupted data - try direct validation
-                    console.log('StorageSystem: Attempting to migrate old settings format');
                     try {
                         // Wrap in expected format and validate
                         const wrappedData = { data: parsedData, version: "1", timestamp: Date.now() };
                         this.validateData('settings', wrappedData);
                         parsedData = wrappedData;
                     } catch (migrationError) {
-                        console.warn('StorageSystem: Settings migration failed, using defaults:', migrationError);
                         return this.getDefaultSettings();
                     }
                 }
             } else {
-                console.warn('StorageSystem: Invalid saved settings format, using defaults');
                 return this.getDefaultSettings();
             }
             
@@ -346,9 +317,7 @@ class StorageSystem extends IGameSystem {
             return parsedData.data;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to load settings:', error);
             const defaultSettings = this.getDefaultSettings();
-            console.log('StorageSystem: Using default settings due to error');
             return defaultSettings;
         }
     }
@@ -410,7 +379,6 @@ class StorageSystem extends IGameSystem {
             return true;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to save statistics:', error);
             return false;
         }
     }
@@ -439,7 +407,6 @@ class StorageSystem extends IGameSystem {
             return parsedData;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to load statistics:', error);
             return this.getDefaultStatistics();
         }
     }
@@ -480,7 +447,6 @@ class StorageSystem extends IGameSystem {
             return data;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to export data:', error);
             return null;
         }
     }
@@ -520,7 +486,6 @@ class StorageSystem extends IGameSystem {
             return true;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to import data:', error);
             return false;
         }
     }
@@ -543,7 +508,6 @@ class StorageSystem extends IGameSystem {
             return true;
             
         } catch (error) {
-            console.error('StorageSystem: Failed to clear all data:', error);
             return false;
         }
     }
@@ -575,8 +539,6 @@ class StorageSystem extends IGameSystem {
             removeItem: (key) => Promise.resolve(memoryStorage.delete(key)),
             clear: () => Promise.resolve(memoryStorage.clear())
         };
-        
-        console.warn('StorageSystem: Using memory storage - data will not persist');
     }
 
     /**
@@ -697,7 +659,6 @@ class StorageSystem extends IGameSystem {
             }
             
         } catch (error) {
-            console.error('StorageSystem: Data migration failed:', error);
         }
     }
 
@@ -706,7 +667,6 @@ class StorageSystem extends IGameSystem {
      */
     log(...args) {
         if (this.configManager?.getSystemConfig('storage')?.debugMode) {
-            console.log('[StorageSystem]', ...args);
         }
     }
 }

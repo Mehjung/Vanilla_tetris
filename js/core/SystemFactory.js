@@ -25,7 +25,6 @@ class SystemFactory {
      */
     registerSystem(name, SystemClass, dependencies = []) {
         if (this.registeredSystems.has(name)) {
-            console.warn(`SystemFactory: System '${name}' is already registered, skipping duplicate registration`);
             return; // Skip duplicate registration instead of throwing error
         }
 
@@ -141,7 +140,6 @@ class SystemFactory {
             // Special case: Store EventSystem as direct property for systemFactory.eventSystem access
             if (name === 'EventSystem') {
                 this.eventSystem = systemInstance;
-                console.log('SystemFactory: EventSystem stored as direct property');
             }
             
             state.status = 'ready';
@@ -151,7 +149,6 @@ class SystemFactory {
 
         } catch (error) {
             state.status = 'error';
-            console.error(`SystemFactory: Failed to create system '${name}':`, error);
             throw new Error(`System creation failed for '${name}': ${error.message}`);
         }
     }
@@ -186,7 +183,6 @@ class SystemFactory {
                     state.started = true;
                     // SystemFactory log removed
                 } catch (error) {
-                    console.error(`SystemFactory: Failed to start system '${systemName}':`, error);
                     throw error;
                 }
             }
@@ -211,7 +207,6 @@ class SystemFactory {
                     state.started = false;
                     // SystemFactory log removed
                 } catch (error) {
-                    console.error(`SystemFactory: Failed to stop system '${systemName}':`, error);
                 }
             }
         }
@@ -239,7 +234,6 @@ class SystemFactory {
                     await system.destroy();
                     // SystemFactory log removed
                 } catch (error) {
-                    console.error(`SystemFactory: Failed to destroy system '${systemName}':`, error);
                 }
             }
         }

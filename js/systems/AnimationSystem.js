@@ -96,27 +96,18 @@ export default class AnimationSystem extends IGameSystem {
      * Emits events instead of calling back into GameBoard
      */
     startLineClearAnimation(lines, context = {}) {
-        console.log(`🎬 [LINE CLEAR DEBUG] Starting line clear animation for lines: ${lines.join(', ')}`);
-        
         if (this.state.lineClearActive) {
-            console.log('🎬 [LINE CLEAR DEBUG] Line clear animation already active, queuing request');
             this.log('Line clear animation already active, queuing request');
             this.state.animationQueue.push({ lines, context });
             return;
         }
-
-        console.log(`🎬 [LINE CLEAR DEBUG] Setting lineClearActive to true`);
         this.state.lineClearActive = true;
         
         // FIXED: Store line clear data in separate state fields, not shared currentAnimation
         this.state.lineClearLines = [...lines];
         this.state.lineClearContext = { ...context };
         this.state.lineClearStartTime = Date.now();
-
-        console.log(`🎬 [LINE CLEAR DEBUG] Line clear state set - lines:`, this.state.lineClearLines);
-
         // Emit start event (GameBoard will mark cells for visual feedback)
-        console.log(`🎬 [LINE CLEAR DEBUG] Emitting ANIMATION_LINE_CLEAR_START event`);
         this.eventSystem.emit('ANIMATION_LINE_CLEAR_START', {
             lines: lines,
             count: lines.length,
@@ -125,14 +116,11 @@ export default class AnimationSystem extends IGameSystem {
         });
 
         // Schedule completion (cycle-free - no callback to GameBoard)
-        console.log(`🎬 [LINE CLEAR DEBUG] Scheduling completion in ${this.config.lineClearDuration}ms`);
         const timerId = setTimeout(() => {
-            console.log(`🎬 [LINE CLEAR DEBUG] Timer fired, calling completeLineClearAnimation`);
             this.completeLineClearAnimation();
         }, this.config.lineClearDuration);
 
         this.state.timers.set('lineClear', timerId);
-        console.log(`🎬 [LINE CLEAR DEBUG] Timer set with ID:`, timerId);
     }
 
     /**
@@ -140,37 +128,25 @@ export default class AnimationSystem extends IGameSystem {
      * Emits completion event instead of manipulating board directly
      */
     completeLineClearAnimation() {
-        console.log(`🎬 [LINE CLEAR DEBUG] completeLineClearAnimation called - lineClearActive:${this.state.lineClearActive}`);
-        
         // FIXED: Only check lineClearActive, not shared currentAnimation state
         if (!this.state.lineClearActive) {
-            console.log(`🎬 [LINE CLEAR DEBUG] Skipping completion - line clear not active`);
             return;
         }
 
         // Get line clear data from lineClearActive state, not shared currentAnimation
         const lines = this.state.lineClearLines || [];
-        console.log(`🎬 [LINE CLEAR DEBUG] Completing line clear animation for lines: ${lines.join(', ')}`);
-
         // Emit completion event (GameBoardCore will handle the actual line removal)
-        console.log(`🎬 [LINE CLEAR DEBUG] Emitting ANIMATION_LINE_CLEAR_COMPLETE event`);
         this.eventSystem.emit('ANIMATION_LINE_CLEAR_COMPLETE', {
             lines: lines,
             count: lines.length,
             context: this.state.lineClearContext || {},
             duration: this.config.lineClearDuration
         });
-
-        console.log(`🎬 [LINE CLEAR DEBUG] Animation completion event emitted`);
-
         // Clear animation state
-        console.log(`🎬 [LINE CLEAR DEBUG] Clearing animation state`);
         this.state.lineClearActive = false;
         this.state.lineClearLines = null;
         this.state.lineClearContext = null;
         this.state.timers.delete('lineClear');
-        console.log(`🎬 [LINE CLEAR DEBUG] Animation state cleared - lineClearActive:${this.state.lineClearActive}`);
-
         // Process queued animations
         this.processAnimationQueue();
     }
@@ -183,24 +159,28 @@ export default class AnimationSystem extends IGameSystem {
      * @param {Object} context - Additional context data
      */
     startHardDropAnimation(piece, startY, targetY, context = {}) {
-        console.log(`🎬 [HARD DROP DEBUG] startHardDropAnimation called with piece:${piece?.type}, startY:${startY}, targetY:${targetY}`);
-        
         if (!piece || targetY <= startY) {
-            console.log('🎬 [HARD DROP DEBUG] Invalid parameters - animation cancelled');
+            console.log('AnimationSystem: Invalid hard drop animation parameters');
             this.log('Invalid hard drop animation parameters');
             return false;
         }
-
-        console.log(`🎬 [HARD DROP ANIMATION] Starting animation: ${startY} → ${targetY}`);
         
-        // Block other animations during hard drop
+        // CRITICAL FIX: Prevent race condition - Block other animations during hard drop
         if (this.state.hardDropActive) {
-            console.log('🎬 [HARD DROP DEBUG] Animation already active - ignoring request');
+            console.log('AnimationSystem: Hard drop animation already active, ignoring request');
             this.log('Hard drop animation already active, ignoring request');
             return false;
         }
-
-        console.log(`🎬 [HARD DROP DEBUG] Setting animation state to active`);
+        
+        // ADDITIONAL VALIDATION: Ensure piece exists and is valid
+        if (!piece.type || !piece.getCurrentShape) {
+            console.log('AnimationSystem: Invalid piece object for hard drop animation');
+            this.log('Invalid piece object for hard drop animation');
+            return false;
+        }
+        
+        console.log(`AnimationSystem: Starting hard drop animation for ${piece.type} (Y${startY} → Y${targetY})`);
+        
         this.state.hardDropActive = true;
         this.state.currentAnimation = {
             type: 'hardDrop',
@@ -214,11 +194,8 @@ export default class AnimationSystem extends IGameSystem {
             progress: 0,
             context: context
         };
-
-        console.log(`🎬 [HARD DROP DEBUG] Animation state configured:`, this.state.currentAnimation);
-
+        
         // Emit start event for rendering system
-        console.log(`🎬 [HARD DROP DEBUG] Emitting HARD_DROP_ANIMATION_START event`);
         this.eventSystem.emit('HARD_DROP_ANIMATION_START', {
             piece: piece,
             startY: startY,
@@ -229,10 +206,7 @@ export default class AnimationSystem extends IGameSystem {
         });
 
         // Start animation frame updates
-        console.log(`🎬 [HARD DROP DEBUG] Starting animation loop`);
         this.startHardDropAnimationLoop();
-        
-        console.log(`🎬 [HARD DROP ANIMATION] Animation started with duration ${this.config.hardDropDuration}ms`);
         return true;
     }
 
@@ -240,14 +214,12 @@ export default class AnimationSystem extends IGameSystem {
      * Animation loop for hard drop - updates piece position frame by frame
      */
     startHardDropAnimationLoop() {
-        console.log(`🎬 [HARD DROP DEBUG] Animation loop starting`);
         let frameCount = 0;
         
         const updateAnimation = (timestamp) => {
             frameCount++;
             
             if (!this.state.hardDropActive || !this.state.currentAnimation) {
-                console.log(`🎬 [HARD DROP DEBUG] Animation loop stopped - hardDropActive:${this.state.hardDropActive}, currentAnimation:${!!this.state.currentAnimation}`);
                 return;
             }
 
@@ -267,7 +239,6 @@ export default class AnimationSystem extends IGameSystem {
 
             // Debug log every 10 frames or at key progress points
             if (frameCount % 10 === 0 || progress >= 1.0 || progress === 0) {
-                console.log(`🎬 [HARD DROP DEBUG] Frame ${frameCount}: progress=${progress.toFixed(2)}, currentY=${currentY.toFixed(2)}, elapsed=${elapsed}ms`);
             }
 
             // Emit update event for renderer
@@ -282,7 +253,6 @@ export default class AnimationSystem extends IGameSystem {
 
             // Check if animation complete
             if (progress >= 1.0) {
-                console.log(`🎬 [HARD DROP DEBUG] Animation complete after ${frameCount} frames`);
                 this.completeHardDropAnimation();
             } else {
                 // Schedule next frame
@@ -291,7 +261,6 @@ export default class AnimationSystem extends IGameSystem {
         };
 
         // Start the animation loop
-        console.log(`🎬 [HARD DROP DEBUG] Requesting first animation frame`);
         this.state.animationFrameId = requestAnimationFrame(updateAnimation);
     }
 
@@ -299,41 +268,36 @@ export default class AnimationSystem extends IGameSystem {
      * Complete hard drop animation and trigger piece locking
      */
     completeHardDropAnimation() {
-        console.log(`🎬 [HARD DROP DEBUG] completeHardDropAnimation called - hardDropActive:${this.state.hardDropActive}, currentAnimation:${!!this.state.currentAnimation}`);
-        
         if (!this.state.hardDropActive || !this.state.currentAnimation) {
-            console.log(`🎬 [HARD DROP DEBUG] Animation completion skipped - invalid state`);
             return;
         }
 
         const animation = this.state.currentAnimation;
-        console.log(`🎬 [HARD DROP ANIMATION] Completing animation for piece at Y: ${animation.targetY}`);
-
+        const duration = performance.now() - animation.startTime;
+        
+        console.log(`AnimationSystem: Completing hard drop animation for ${animation.piece.type} (duration: ${duration.toFixed(1)}ms)`);
+        
         // Cancel animation frame if active
         if (this.state.animationFrameId) {
-            console.log(`🎬 [HARD DROP DEBUG] Cancelling animation frame ID: ${this.state.animationFrameId}`);
             cancelAnimationFrame(this.state.animationFrameId);
             this.state.animationFrameId = null;
         }
 
         // Emit completion event (PieceSystem will handle actual piece locking)
-        console.log(`🎬 [HARD DROP DEBUG] Emitting HARD_DROP_ANIMATION_COMPLETE event`);
         this.eventSystem.emit('HARD_DROP_ANIMATION_COMPLETE', {
             piece: animation.piece,
             finalY: animation.targetY,
             dropDistance: animation.dropDistance,
-            duration: performance.now() - animation.startTime,
+            duration: duration,
             context: animation.context
         });
-
-        console.log(`🎬 [HARD DROP ANIMATION] Animation completed, piece ready for locking`);
-
-        // Clear animation state
-        console.log(`🎬 [HARD DROP DEBUG] Clearing animation state`);
+        
+        // CRITICAL FIX: Ensure proper state cleanup to prevent race conditions
         this.state.hardDropActive = false;
         this.state.currentAnimation = null;
-        console.log(`🎬 [HARD DROP DEBUG] Animation state cleared - hardDropActive:${this.state.hardDropActive}`);
-
+        
+        console.log('AnimationSystem: Hard drop animation state cleared');
+        
         // Process any queued animations
         this.processAnimationQueue();
     }
@@ -444,9 +408,7 @@ export default class AnimationSystem extends IGameSystem {
 
     log(message, data = null) {
         if (data) {
-            console.log(`[AnimationSystem] ${message}`, data);
         } else {
-            console.log(`[AnimationSystem] ${message}`);
         }
     }
 }

@@ -38,8 +38,6 @@ export default class LineClearCoordinator extends IGameSystem {
     }
 
     async onInitialize() {
-        console.log('LineClearCoordinator: Initializing line clear coordination');
-        
         // Get dependencies
         this.animationSystem = this.getDependency('AnimationSystem');
         this.gameBoardCore = this.getDependency('GameBoardCore');
@@ -52,22 +50,16 @@ export default class LineClearCoordinator extends IGameSystem {
     }
 
     async onStart() {
-        console.log('LineClearCoordinator: Starting line clear coordination');
-        
         // Reset any active clears
         this.resetState();
     }
 
     async onStop() {
-        console.log('LineClearCoordinator: Stopping line clear coordination');
-        
         // Cancel any active animations
         this.cancelActiveClear();
     }
 
     async onDestroy() {
-        console.log('LineClearCoordinator: Destroying line clear coordinator');
-        
         // Clean up state
         this.resetState();
     }
@@ -81,17 +73,12 @@ export default class LineClearCoordinator extends IGameSystem {
      */
     async startLineClear(lines, options = {}) {
         if (!this.isReady()) {
-            console.warn('LineClearCoordinator: Not ready, cannot start line clear');
             return false;
         }
 
         if (this.activeClear) {
-            console.warn('LineClearCoordinator: Line clear already in progress');
             return false;
         }
-
-        console.log(`LineClearCoordinator: Starting clear for lines:`, lines);
-
         // Create clear operation
         this.activeClear = {
             id: Date.now(),
@@ -115,12 +102,10 @@ export default class LineClearCoordinator extends IGameSystem {
             const success = await this.startClearAnimation();
             
             if (!success) {
-                console.error('LineClearCoordinator: Animation start failed');
                 this.cancelActiveClear();
                 return false;
             }
         } catch (error) {
-            console.error('LineClearCoordinator: Animation start error:', error);
             this.cancelActiveClear();
             return false;
         }
@@ -142,9 +127,6 @@ export default class LineClearCoordinator extends IGameSystem {
         if (completedLines.length === 0) {
             return false;
         }
-
-        console.log(`LineClearCoordinator: Found ${completedLines.length} completed lines`);
-
         // Determine clear type and bonus scoring
         const clearOptions = this.analyzeClearType(completedLines);
 
@@ -159,9 +141,6 @@ export default class LineClearCoordinator extends IGameSystem {
         if (!this.activeClear) {
             return;
         }
-
-        console.log('LineClearCoordinator: Cancelling active line clear');
-
         // Stop animation
         if (this.activeClear.animationId && this.animationSystem) {
             this.animationSystem.stopAnimation(this.activeClear.animationId);
@@ -177,15 +156,11 @@ export default class LineClearCoordinator extends IGameSystem {
     // === Animation Coordination ===
 
     async startClearAnimation() {
-        console.log('LineClearCoordinator: Starting clear animation...');
-        
         if (!this.activeClear) {
-            console.error('LineClearCoordinator: No active clear for animation');
             return false;
         }
         
         if (!this.animationSystem) {
-            console.error('LineClearCoordinator: AnimationSystem not available');
             return false;
         }
 
@@ -193,8 +168,6 @@ export default class LineClearCoordinator extends IGameSystem {
         clear.phase = 'animating';
 
         try {
-            console.log('LineClearCoordinator: Calling AnimationSystem.startLineClearAnimation with lines:', clear.lines);
-            
             // Start animation with AnimationSystem (Legacy-compatible)
             this.animationSystem.startLineClearAnimation(clear.lines, {
                 clearId: clear.id,
@@ -203,11 +176,9 @@ export default class LineClearCoordinator extends IGameSystem {
             });
             
             clear.animationId = `line-clear-${clear.id}`;
-            console.log('LineClearCoordinator: Animation start successful');
             return true;
 
         } catch (error) {
-            console.error('LineClearCoordinator: Animation start failed:', error);
             return false;
         }
     }
@@ -223,7 +194,6 @@ export default class LineClearCoordinator extends IGameSystem {
 
 
     onAnimationCancelled() {
-        console.log('LineClearCoordinator: Animation was cancelled');
         this.cancelActiveClear();
     }
 
@@ -232,26 +202,14 @@ export default class LineClearCoordinator extends IGameSystem {
     // === Animation Event Handlers ===
     
     onAnimationComplete(data) {
-        console.log(`🎬 [LINE CLEAR DEBUG] LineClearCoordinator.onAnimationComplete called with data:`, data);
-        console.log(`🎬 [LINE CLEAR DEBUG] activeClear exists: ${!!this.activeClear}`);
-        
         if (!this.activeClear) {
-            console.log(`🎬 [LINE CLEAR DEBUG] No activeClear - exiting`);
             return;
         }
-        
-        console.log(`🎬 [LINE CLEAR DEBUG] Completing line clear for lines: ${this.activeClear.lines.join(', ')}`);
-        console.log(`🎬 [LINE CLEAR DEBUG] gameBoardCore available: ${!!this.gameBoardCore}`);
-        
         // Remove lines from board (Legacy-compatible)
         if (this.gameBoardCore) {
-            console.log(`🎬 [LINE CLEAR DEBUG] Calling gameBoardCore.removeLines with:`, this.activeClear.lines);
             const removeResult = this.gameBoardCore.removeLines(this.activeClear.lines);
-            console.log(`🎬 [LINE CLEAR DEBUG] removeLines result:`, removeResult);
-            
             if (removeResult.success) {
                 // Emit completion event for scoring system
-                console.log(`🎆 [LINE CLEAR COORDINATOR] Emitting LINES_CLEARED event for ${this.activeClear.count} lines`);
                 if (this.eventSystem) {
                     this.eventSystem.emit('LINES_CLEARED', {
                         lines: this.activeClear.lines,
@@ -260,19 +218,13 @@ export default class LineClearCoordinator extends IGameSystem {
                         clearType: this.activeClear.type
                     });
                 } else {
-                    console.error('❌ LineClearCoordinator: EventSystem not available for LINES_CLEARED event!');
                 }
-                
-                console.log(`🎬 [LINE CLEAR DEBUG] Line clear completed successfully`);
             } else {
-                console.error(`🎬 [LINE CLEAR DEBUG] removeLines failed:`, removeResult);
             }
         } else {
-            console.error(`🎬 [LINE CLEAR DEBUG] gameBoardCore not available!`);
         }
         
         // Reset state
-        console.log(`🎬 [LINE CLEAR DEBUG] Resetting activeClear state`);
         this.activeClear = null;
     }
 
@@ -283,17 +235,13 @@ export default class LineClearCoordinator extends IGameSystem {
         
         // Listen for completed lines detection from GameBoardCore (Best Practice)
         this.eventSystem.on('COMPLETED_LINES_DETECTED', (data) => {
-            console.log('LineClearCoordinator: Completed lines detected:', data.lines);
             this.startLineClear(data.lines, { context: data.context });
         });
         
         // Listen for animation completion events
         this.eventSystem.on('ANIMATION_LINE_CLEAR_COMPLETE', (data) => {
-            console.log('LineClearCoordinator: Animation completed for lines:', data.lines);
             this.onAnimationComplete(data);
         });
-        
-        console.log('LineClearCoordinator: Event listeners setup complete');
     }
 
     calculatePoints(clear) {
@@ -380,9 +328,5 @@ export default class LineClearCoordinator extends IGameSystem {
     }
 
     debug() {
-        console.log('LineClearCoordinator Debug:');
-        console.log('Active clear:', this.activeClear);
-        console.log('Clear history count:', this.clearHistory.length);
-        console.log('Animation config:', this.animationConfig);
     }
 }

@@ -97,7 +97,6 @@ class IGameSystem {
      */
     async onInitialize() {
         // Default: do nothing
-        console.log(`${this.systemName}: Initialized with dependencies:`, this.dependencies);
     }
 
     /**
@@ -106,7 +105,6 @@ class IGameSystem {
      */
     async onStart() {
         // Default: do nothing
-        console.log(`${this.systemName}: Started`);
     }
 
     /**
@@ -115,7 +113,6 @@ class IGameSystem {
      */
     async onStop() {
         // Default: do nothing
-        console.log(`${this.systemName}: Stopped`);
     }
 
     /**
@@ -124,7 +121,6 @@ class IGameSystem {
      */
     async onDestroy() {
         // Default: do nothing
-        console.log(`${this.systemName}: Destroyed`);
     }
 
     // Utility methods
@@ -157,7 +153,6 @@ class IGameSystem {
         try {
             return await this.systemFactory.getSystem(systemName);
         } catch (error) {
-            console.warn(`${this.systemName}: Could not get optional system '${systemName}':`, error);
             return null;
         }
     }

@@ -24,14 +24,11 @@ class ThemeApplier extends IGameSystem {
     }
 
     async onInitialize() {
-        console.log('🎨 ThemeApplier: Initializing theme system...');
-        
         this.initializeDefaultThemes();
         this.loadThemeFromStorage();
     }
 
     async onStart() {
-        console.log('🎨 ThemeApplier: Theme system started');
     }
 
     async onDestroy() {
@@ -281,7 +278,6 @@ class ThemeApplier extends IGameSystem {
                 this.currentTheme = stored;
             }
         } catch (error) {
-            console.warn('ThemeApplier: Could not load theme from storage:', error);
         }
     }
 
@@ -289,7 +285,6 @@ class ThemeApplier extends IGameSystem {
         try {
             localStorage.setItem('tetris_theme', this.currentTheme);
         } catch (error) {
-            console.warn('ThemeApplier: Could not save theme to storage:', error);
         }
     }
 
@@ -297,7 +292,6 @@ class ThemeApplier extends IGameSystem {
 
     async setTheme(themeName) {
         if (!this.themes[themeName]) {
-            console.warn('ThemeApplier: Unknown theme:', themeName);
             return false;
         }
 
@@ -308,21 +302,16 @@ class ThemeApplier extends IGameSystem {
         this.saveThemeToStorage();
         
         // PHASE 4 MARKER: Only visible if Phase 4 ThemeApplier is active
-        console.log('🎨 [PHASE 4 ACTIVE] ThemeApplier: Theme changed from', oldTheme, 'to', themeName);
-        
         // Notify listeners IMMEDIATELY (for instant toast)
         this.notifyThemeChange(oldTheme, themeName);
         
         // CSS-Theme-Datei laden (parallel, non-blocking for UX)
         this.loadThemeCSS(themeName).then(cssLoaded => {
             if (!cssLoaded) {
-                console.error(`ThemeApplier: Failed to load CSS for theme: ${themeName}, but theme was still set`);
                 // Note: We don't revert the theme because CSS is likely working anyway (cached/preloaded)
             } else {
-                console.log(`ThemeApplier: CSS successfully loaded for theme: ${themeName}`);
             }
         }).catch(error => {
-            console.error(`ThemeApplier: Error loading CSS for theme: ${themeName}`, error);
             // Note: We don't revert because CSS is likely working anyway
         });
         
@@ -346,7 +335,6 @@ class ThemeApplier extends IGameSystem {
                 themeLink.id = 'theme-css';
                 themeLink.rel = 'stylesheet';
                 document.head.appendChild(themeLink);
-                console.log('🎨 ThemeApplier: Created new theme-css link element');
             }
             
             // Neue CSS-Datei-URL generieren
@@ -354,7 +342,6 @@ class ThemeApplier extends IGameSystem {
             
             // Prüfen ob bereits die richtige CSS-Datei geladen ist
             if (themeLink.href.endsWith(newHref)) {
-                console.log(`🎨 ThemeApplier: Theme CSS '${themeName}' already loaded`);
                 return true;
             }
             
@@ -371,7 +358,6 @@ class ThemeApplier extends IGameSystem {
                     if (resolved) return;
                     resolved = true;
                     cleanup();
-                    console.log(`🎨 ThemeApplier: Successfully loaded theme CSS: ${themeName}`);
                     resolve(true);
                 };
                 
@@ -379,7 +365,6 @@ class ThemeApplier extends IGameSystem {
                     if (resolved) return;
                     resolved = true;
                     cleanup();
-                    console.error(`🎨 ThemeApplier: Failed to load theme CSS: ${themeName}`);
                     resolve(false); // Resolve with false instead of reject
                 };
                 
@@ -388,7 +373,6 @@ class ThemeApplier extends IGameSystem {
                     if (resolved) return;
                     resolved = true;
                     cleanup();
-                    console.warn(`🎨 ThemeApplier: CSS loading timeout for ${themeName}, assuming success`);
                     resolve(true); // Assume success on timeout
                 }, 2000);
                 
@@ -397,12 +381,10 @@ class ThemeApplier extends IGameSystem {
                 themeLink.addEventListener('error', onError);
                 
                 // CSS-Datei laden (triggert load/error events)
-                console.log(`🎨 ThemeApplier: Loading CSS: ${newHref}`);
                 themeLink.href = newHref;
             });
             
         } catch (error) {
-            console.error('🎨 ThemeApplier: Error loading theme CSS:', error);
             return false;
         }
     }
@@ -537,7 +519,6 @@ class ThemeApplier extends IGameSystem {
             try {
                 listener(newTheme, oldTheme);
             } catch (error) {
-                console.error('ThemeApplier: Error in theme change listener:', error);
             }
         }
     }
@@ -567,7 +548,6 @@ class ThemeApplier extends IGameSystem {
                 return theme.name.toLowerCase();
             }
         } catch (error) {
-            console.error('ThemeApplier: Error importing theme:', error);
         }
         return null;
     }

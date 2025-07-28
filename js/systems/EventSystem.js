@@ -16,15 +16,12 @@ export default class EventSystem extends IGameSystem {
         // Create standalone EventSystem (Best Practice: No Legacy Dependency)
         this.listeners = new Map(); // eventType -> Set of callbacks
         this.maxListeners = 100;
-        console.log('EventSystem: Standalone EventSystem initialized');
     }
 
     async onStart() {
-        console.log('EventSystem: Started');
     }
 
     async onStop() {
-        console.log('EventSystem: Stopped');
     }
 
     // Standalone EventSystem methods (Best Practice: No Legacy Dependency)
@@ -35,11 +32,9 @@ export default class EventSystem extends IGameSystem {
         
         const listeners = this.listeners.get(eventType);
         if (listeners.size >= this.maxListeners) {
-            console.warn(`EventSystem: Max listeners (${this.maxListeners}) reached for event: ${eventType}`);
         }
         
         listeners.add(callback);
-        console.log(`EventSystem: Added listener for ${eventType} (total: ${listeners.size})`);
         return callback; // Return callback as ID for removal
     }
 
@@ -67,21 +62,15 @@ export default class EventSystem extends IGameSystem {
     }
 
     emit(eventType, data = null) {
-        console.log(`EventSystem: Emitting ${eventType} with data:`, data);
-        
         if (!this.listeners.has(eventType)) {
-            console.log(`EventSystem: No listeners for ${eventType}`);
             return true;
         }
         
         const listeners = this.listeners.get(eventType);
-        console.log(`EventSystem: Calling ${listeners.size} listeners for ${eventType}`);
-        
         for (const callback of listeners) {
             try {
                 callback(data);
             } catch (error) {
-                console.error(`EventSystem: Error in listener for ${eventType}:`, error);
             }
         }
         
@@ -95,16 +84,12 @@ export default class EventSystem extends IGameSystem {
 
     // Additional utility methods
     debug() {
-        console.log('EventSystem Debug:');
-        console.log('Registered events:', Array.from(this.listeners.keys()));
         for (const [eventType, listeners] of this.listeners) {
-            console.log(`  ${eventType}: ${listeners.size} listeners`);
         }
     }
 
     clear() {
         this.listeners.clear();
-        console.log('EventSystem: All listeners cleared');
     }
 
     getListenerCount(eventType) {

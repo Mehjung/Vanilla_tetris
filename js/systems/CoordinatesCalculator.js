@@ -69,15 +69,12 @@ class CoordinatesCalculator extends IGameSystem {
     }
 
     async onInitialize() {
-        console.log('📐 CoordinatesCalculator: Initializing coordinate system...');
-        
         this.loadConfiguration();
         this.calculateDimensions();
         this.setupViewport();
     }
 
     async onStart() {
-        console.log('📐 CoordinatesCalculator: Coordinate system started');
     }
 
     async onDestroy() {

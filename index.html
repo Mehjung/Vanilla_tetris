@@ -437,7 +437,7 @@
       // Initialize Clean Tetris Game when DOM is ready
       document.addEventListener("DOMContentLoaded", async () => {
         try {
-          console.log("🚀 Starting Clean Tetris Architecture...");
+          ("");
 
           const bootstrap = new TetrisBootstrap();
           const gameApplication = await bootstrap.bootstrap();
@@ -445,7 +445,7 @@
           // Expose clean game API
           window.tetrisGame = gameApplication;
 
-          console.log("✅ Clean Tetris Architecture initialized successfully!");
+          ("");
         } catch (error) {
           console.error(
             "❌ Failed to initialize Clean Tetris Architecture:",

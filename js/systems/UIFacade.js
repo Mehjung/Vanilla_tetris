@@ -30,8 +30,6 @@ export default class UIFacade extends IGameSystem {
     }
 
     async onInitialize() {
-        console.log('UIFacade: Initializing UI coordination system');
-        
         // Get dependencies (following existing architecture pattern)
         this.notificationManager = this.getDependency('NotificationManager');
         this.themeApplier = this.getDependency('ThemeApplier');
@@ -57,22 +55,16 @@ export default class UIFacade extends IGameSystem {
     }
 
     async onStart() {
-        console.log('UIFacade: Starting UI coordination');
-        
         // Ensure UI is in correct initial state
         this.refreshAllUI();
     }
 
     async onStop() {
-        console.log('UIFacade: Stopping UI coordination');
-        
         // Cleanup any active UI updates
         this.clearActiveUpdates();
     }
 
     async onDestroy() {
-        console.log('UIFacade: Destroying UI facade');
-        
         // Remove all event listeners
         this.removeAllEventListeners();
         
@@ -89,8 +81,6 @@ export default class UIFacade extends IGameSystem {
     updateGameStats(gameData) {
         // 🔧 CLEAN ARCHITECTURE: Change Detection für Performance
         if (this.hasGameDataChanged(gameData)) {
-            console.log('🎯 UIFacade: Game data changed, updating UI:', gameData);
-            
             // Trigger notification for significant changes BEFORE updating stored data
             this.checkForNotifications(gameData);
 
@@ -115,7 +105,6 @@ export default class UIFacade extends IGameSystem {
                 this.updateMetricsDisplay(gameData.metrics);
             }
         } else {
-            console.log('🎯 UIFacade: No changes detected, skipping UI update');
         }
     }
 
@@ -145,11 +134,6 @@ export default class UIFacade extends IGameSystem {
         const hasChanged = coreStatsChanged || metricsChanged;
         
         if (hasChanged) {
-            console.log('🔄 UIFacade: Changes detected -', 
-                'Score:', this.currentGameData.score, '→', newGameData.score,
-                'Level:', this.currentGameData.level, '→', newGameData.level,
-                'Lines:', this.currentGameData.lines, '→', newGameData.lines
-            );
         }
         
         return hasChanged;
@@ -196,7 +180,6 @@ export default class UIFacade extends IGameSystem {
      */
     showNotification(type, title, message = '', duration = 3000) {
         if (!this.notificationManager) {
-            console.warn('UIFacade: NotificationManager not available');
             return;
         }
 
@@ -226,25 +209,18 @@ export default class UIFacade extends IGameSystem {
      */
     updateNextPieces(nextPieces) {
         if (!nextPieces) {
-            console.debug('UIFacade: Cannot update next pieces - not ready or no data');
             return;
         }
-
-        console.log('🎮 [UI FACADE] Updating next pieces via CanvasRenderer delegation:', nextPieces);
-
         // BEST PRACTICE: Delegate rendering to CanvasRenderer (proper separation of concerns)
         try {
             const canvasRenderer = this.systemFactory?.getSystem('CanvasRenderer');
             if (canvasRenderer && canvasRenderer.updateNextPiecePreviews) {
                 canvasRenderer.updateNextPiecePreviews(nextPieces);
-                console.log('🎮 [UI FACADE] Successfully delegated next pieces rendering to CanvasRenderer');
             } else {
-                console.warn('🎮 [UI FACADE] CanvasRenderer not available or missing updateNextPiecePreviews method');
                 // FALLBACK: Update text representation only
                 this.updateNextPiecesText(nextPieces);
             }
         } catch (error) {
-            console.error('🎮 [UI FACADE] Error delegating to CanvasRenderer:', error);
             // FALLBACK: Update text representation only
             this.updateNextPiecesText(nextPieces);
         }
@@ -261,7 +237,6 @@ export default class UIFacade extends IGameSystem {
             if (element && nextPieces[i]) {
                 // SAFE: Set data attribute for CanvasRenderer to pick up later
                 element.setAttribute('data-piece-type', nextPieces[i]);
-                console.log(`🎮 [UI FACADE] Set ${elementId} data-piece-type: ${nextPieces[i]}`);
             }
         }
     }
@@ -369,7 +344,6 @@ export default class UIFacade extends IGameSystem {
             const seconds = timeSeconds % 60;
             const timeString = `${minutes}:${seconds.toString().padStart(2, '0')}`;
             this.uiElements.time.textContent = timeString;
-            console.log(`🕒 [UI TIME DEBUG] GameTime: ${metrics.gameTime}ms → Display: ${timeString}`);
         }
         
         // Update efficiency if available
@@ -377,8 +351,6 @@ export default class UIFacade extends IGameSystem {
             const efficiency = Math.round((metrics.performance.efficiency || 0) * 100);
             this.uiElements.efficiency.textContent = efficiency + '%';
         }
-        
-        console.log('🎯 [UI FACADE] Updated metrics display - PPS:', metrics.performance?.pps, 'APM:', metrics.performance?.apm, 'Time:', metrics.gameTime);
     }
 
     // === Private Helper Methods ===
@@ -407,27 +379,23 @@ export default class UIFacade extends IGameSystem {
             .map(([key]) => key);
             
         if (missing.length > 0) {
-            console.warn('UIFacade: Missing required UI elements:', missing);
         }
     }
 
     initializeUIState() {
         // 🔧 CLEAN ARCHITECTURE: No hard-coded values, wait for actual game state
         this.currentGameData = null; // Will be set by first UI_UPDATE event
-        console.log('🎯 UIFacade: UI state initialized, waiting for game state updates');
     }
 
     setupEventListeners() {
         // Listen for UI updates from GameOrchestrator (COORDINATED architecture)
         if (this.eventSystem) {
             this.eventSystem.on('UI_UPDATE', (gameData) => {
-                console.log('🎮 [UI FACADE] UI_UPDATE received:', gameData);
                 this.updateGameStats(gameData);
             });
 
             // LEGACY: Also listen to old GAME_STATE_UPDATE for compatibility
             this.eventSystem.on('GAME_STATE_UPDATE', (gameData) => {
-                console.log('🎮 [UI FACADE] GAME_STATE_UPDATE received:', gameData);
                 this.updateGameStats(gameData);
             });
             
@@ -437,8 +405,6 @@ export default class UIFacade extends IGameSystem {
             // REMOVED: Game state events to eliminate race conditions
             // UIFacade should NOT listen to game state events directly
             // GameOrchestrator will coordinate UI updates sequentially
-            
-            console.log('UIFacade: Direct event listeners registered (Clean Architecture)');
         }
 
         // Settings button click
@@ -470,7 +436,6 @@ export default class UIFacade extends IGameSystem {
     setupThemeButtonHandler() {
         const themeBtn = document.getElementById('theme-btn');
         if (!themeBtn) {
-            console.warn('UIFacade: Theme button not found (#theme-btn)');
             return;
         }
 
@@ -484,25 +449,17 @@ export default class UIFacade extends IGameSystem {
 
         // LOKALER HANDLER (folgt Settings Button Pattern)
         const themeClickHandler = async () => {
-            console.log('🎨 UIFacade: Theme button clicked');
-            
             try {
                 // Nächstes Theme ermitteln (persistenter Index)
                 this.currentThemeIndex = (this.currentThemeIndex + 1) % availableThemes.length;
                 const nextTheme = availableThemes[this.currentThemeIndex];
-                
-                console.log(`🎨 UIFacade: Switching to theme: ${nextTheme}`);
-                
                 // SAUBERE ARCHITEKTUR: Event-basierte Kommunikation (keine zirkuläre Dependencies)
                 if (this.eventSystem) {
-                    console.log(`🎨 UIFacade: Emitting THEME_CHANGE_REQUESTED event for: ${nextTheme}`);
                     this.eventSystem.emit('THEME_CHANGE_REQUESTED', { theme: nextTheme });
                 } else {
-                    console.error('🎨 UIFacade: EventSystem not available for theme change request');
                 }
                 
             } catch (error) {
-                console.error('🎨 UIFacade: Error in theme button handler:', error);
             }
         };
 
@@ -513,8 +470,6 @@ export default class UIFacade extends IGameSystem {
             event: 'click',
             handler: themeClickHandler
         });
-
-        console.log('🎨 UIFacade: Theme button handler setup completed');
     }
 
     /**
@@ -524,25 +479,19 @@ export default class UIFacade extends IGameSystem {
     setupSoundButtonHandler() {
         const soundBtn = document.getElementById('sound-btn');
         if (!soundBtn) {
-            console.warn('UIFacade: Sound button not found (#sound-btn)');
             return;
         }
 
         // LOKALER HANDLER (folgt Theme Button Pattern)
         const soundClickHandler = async () => {
-            console.log('🔊 UIFacade: Sound button clicked');
-            
             try {
                 // SAUBERE ARCHITEKTUR: Event-basierte Kommunikation
                 if (this.eventSystem) {
-                    console.log('🔊 UIFacade: Emitting SOUND_TOGGLE_REQUESTED event');
                     this.eventSystem.emit('SOUND_TOGGLE_REQUESTED', {});
                 } else {
-                    console.error('🔊 UIFacade: EventSystem not available for sound toggle request');
                 }
                 
             } catch (error) {
-                console.error('🔊 UIFacade: Error in sound button handler:', error);
             }
         };
 
@@ -553,8 +502,6 @@ export default class UIFacade extends IGameSystem {
             event: 'click',
             handler: soundClickHandler
         });
-
-        console.log('🔊 UIFacade: Sound button handler setup completed');
     }
 
     /**
@@ -564,7 +511,6 @@ export default class UIFacade extends IGameSystem {
     setupFullscreenButtonHandler() {
         const fullscreenBtn = document.getElementById('fullscreen-btn');
         if (!fullscreenBtn) {
-            console.warn('UIFacade: Fullscreen button not found (#fullscreen-btn)');
             return;
         }
 
@@ -577,7 +523,6 @@ export default class UIFacade extends IGameSystem {
             fullscreenBtn.style.opacity = '0.5';
             fullscreenBtn.style.cursor = 'not-allowed';
             fullscreenBtn.title = 'Fullscreen not supported in this browser';
-            console.warn('UIFacade: Fullscreen API not supported, button disabled');
             return;
         }
 
@@ -588,19 +533,14 @@ export default class UIFacade extends IGameSystem {
 
         // LOKALER HANDLER (folgt Theme/Sound Button Pattern)
         const fullscreenClickHandler = async () => {
-            console.log('⛶ UIFacade: Fullscreen button clicked');
-            
             try {
                 // SAUBERE ARCHITEKTUR: Event-basierte Kommunikation
                 if (this.eventSystem) {
-                    console.log('⛶ UIFacade: Emitting FULLSCREEN_TOGGLE_REQUESTED event');
                     this.eventSystem.emit('FULLSCREEN_TOGGLE_REQUESTED', {});
                 } else {
-                    console.error('⛶ UIFacade: EventSystem not available for fullscreen toggle request');
                 }
                 
             } catch (error) {
-                console.error('⛶ UIFacade: Error in fullscreen button handler:', error);
             }
         };
 
@@ -611,8 +551,6 @@ export default class UIFacade extends IGameSystem {
             event: 'click',
             handler: fullscreenClickHandler
         });
-
-        console.log('⛶ UIFacade: Fullscreen button handler setup completed');
     }
 
     /**
@@ -623,15 +561,11 @@ export default class UIFacade extends IGameSystem {
      */
     handleFullscreenChange() {
         const isCurrentlyFullscreen = !!document.fullscreenElement;
-        console.log('⛶ UIFacade: Fullscreen state changed to:', isCurrentlyFullscreen);
-        
         // Toggle CSS class for fullscreen UI enhancements
         if (isCurrentlyFullscreen) {
             document.body.classList.add('fullscreen-mode');
-            console.log('⛶ UIFacade: Added fullscreen-mode CSS class');
         } else {
             document.body.classList.remove('fullscreen-mode');
-            console.log('⛶ UIFacade: Removed fullscreen-mode CSS class');
         }
         
         // Update button icon to reflect current state
@@ -718,7 +652,6 @@ export default class UIFacade extends IGameSystem {
     handleWindowResize() {
         // Handle window resize events
         // This might coordinate with renderer for canvas sizing
-        console.log('UIFacade: Handling window resize');
     }
 
     clearActiveUpdates() {

@@ -43,8 +43,6 @@ class CanvasRenderer extends IGameSystem {
     }
 
     async onInitialize() {
-        console.log('🎨 CanvasRenderer: Initializing pure rendering system...');
-        
         // 🐟 SAUBERE ARCHITEKTUR: EventSystem via SystemFactory holen
         this.eventSystem = this.systemFactory.eventSystem;
         if (!this.eventSystem) {
@@ -62,7 +60,6 @@ class CanvasRenderer extends IGameSystem {
         if (!this.canvas) {
             // In test environment, create a mock canvas if none exists
             if (typeof process !== 'undefined' && process.env.NODE_ENV === 'test') {
-                console.warn('CanvasRenderer: Using mock canvas for testing');
                 this.canvas = {
                     width: 400,
                     height: 800,
@@ -101,13 +98,11 @@ class CanvasRenderer extends IGameSystem {
      */
     setupEventListeners() {
         if (!this.eventSystem) {
-            console.warn('CanvasRenderer: No EventSystem available for listeners');
             return;
         }
         
         // 🐟 SAUBERE ARCHITEKTUR: NUR ein Event für Game Start
         this.eventSystem.on('game.gameStarted', (gameData) => {
-            console.log('🎨 CanvasRenderer: game.gameStarted - clearing all displays');
             this.updateHoldPiecePreview(null);     // Clear hold piece
             this.updateNextPiecePreviews([]);     // Clear next pieces
             this.clearCurrentPiece();             // Clear current piece - proper method name
@@ -115,7 +110,6 @@ class CanvasRenderer extends IGameSystem {
         
         // 🐟 SAUBERE ARCHITEKTUR: PIECE_SPAWNED für Next Pieces Updates
         this.eventSystem.on('PIECE_SPAWNED', (data) => {
-            console.log('🎨 CanvasRenderer: PIECE_SPAWNED - updating next pieces display');
             if (data.nextPieces) {
                 this.updateNextPiecePreviews(data.nextPieces);
             }
@@ -123,7 +117,6 @@ class CanvasRenderer extends IGameSystem {
         
         // 🐟 SAUBERE ARCHITEKTUR: PIECE_HOLD für Hold Piece Updates
         this.eventSystem.on('PIECE_HOLD', (data) => {
-            console.log('🎨 CanvasRenderer: PIECE_HOLD - updating hold piece display');
             if (data && data.heldPiece !== undefined) {
                 this.updateHoldPiecePreview(data.heldPiece);
             }
@@ -131,7 +124,6 @@ class CanvasRenderer extends IGameSystem {
         
         // 🎬 HARD DROP ANIMATION: Event listeners for animated rendering
         this.eventSystem.on('HARD_DROP_ANIMATION_START', (data) => {
-            console.log('🎨 CanvasRenderer: Hard drop animation started');
             this.hardDropAnimation = {
                 active: true,
                 piece: data.piece,
@@ -151,7 +143,6 @@ class CanvasRenderer extends IGameSystem {
         });
         
         this.eventSystem.on('HARD_DROP_ANIMATION_COMPLETE', (data) => {
-            console.log('🎨 CanvasRenderer: Hard drop animation completed');
             this.hardDropAnimation = {
                 active: false,
                 piece: null,
@@ -163,7 +154,6 @@ class CanvasRenderer extends IGameSystem {
         });
         
         this.eventSystem.on('HARD_DROP_ANIMATION_CANCELLED', (data) => {
-            console.log('🎨 CanvasRenderer: Hard drop animation cancelled');
             this.hardDropAnimation = {
                 active: false,
                 piece: null,
@@ -173,17 +163,13 @@ class CanvasRenderer extends IGameSystem {
                 progress: 0
             };
         });
-        
-        console.log('🎨 CanvasRenderer: Saubere Event-Listener setup');
     }
 
     async onStart() {
-        console.log('🎨 CanvasRenderer: Ready for manual rendering');
         this.isRendering = true;
     }
 
     async onStop() {
-        console.log('🎨 CanvasRenderer: Stopped rendering loop');
         this.isRendering = false;
         
         if (this.animationFrameId) {
@@ -258,7 +244,6 @@ class CanvasRenderer extends IGameSystem {
             try {
                 this.executeRenderOperation(operation);
             } catch (error) {
-                console.error('CanvasRenderer: Error executing render operation:', error, operation);
             }
         }
         
@@ -289,7 +274,6 @@ class CanvasRenderer extends IGameSystem {
                 this.drawPath(data);
                 break;
             default:
-                console.warn('CanvasRenderer: Unknown render operation type:', type);
         }
     }
 
@@ -522,7 +506,6 @@ class CanvasRenderer extends IGameSystem {
     // Main render method for GameOrchestrator
     render() {
         if (!this.ctx) {
-            console.warn('CanvasRenderer: Canvas not initialized, skipping render');
             return;
         }
 
@@ -541,7 +524,6 @@ class CanvasRenderer extends IGameSystem {
             }
             
         } catch (error) {
-            console.error('CanvasRenderer: Error during rendering:', error);
         }
         
         // Update render stats
@@ -723,19 +705,14 @@ class CanvasRenderer extends IGameSystem {
      */
     updateNextPiecePreviews(nextPieces) {
         if (!nextPieces) return;
-
-        console.log('🎨 [CANVAS RENDERER] Updating next piece previews:', nextPieces);
-
         // 🐟 SRP-FIX: Empty array sollte alle next pieces clearen
         if (nextPieces.length === 0) {
-            console.log('🎨 [CANVAS RENDERER] Clearing all next piece canvases (empty array)');
             for (let i = 1; i <= 3; i++) {
                 const elementId = `next-${i}`;
                 const canvas = document.getElementById(elementId);
                 if (canvas) {
                     const ctx = canvas.getContext('2d');
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
-                    console.log(`🎨 [CANVAS RENDERER] Cleared ${elementId} canvas`);
                 }
             }
             return;
@@ -764,7 +741,6 @@ class CanvasRenderer extends IGameSystem {
             
             if (canvas && nextPieces[i]) {
                 this.renderPiecePreview(canvas, nextPieces[i], pieceShapes, pieceColors);
-                console.log(`🎨 [CANVAS RENDERER] Updated ${elementId} with piece: ${nextPieces[i]}`);
             }
         }
         
@@ -775,7 +751,6 @@ class CanvasRenderer extends IGameSystem {
             if (canvas) {
                 const ctx = canvas.getContext('2d');
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
-                console.log(`🎨 [CANVAS RENDERER] Cleared unused ${elementId} canvas`);
             }
         }
     }
@@ -785,8 +760,6 @@ class CanvasRenderer extends IGameSystem {
      * BEST PRACTICE: Centralized Canvas rendering - consistent with Next Pieces
      */
     updateHoldPiecePreview(heldPiece) {
-        console.log('🎨 [CANVAS RENDERER] Updating hold piece preview:', heldPiece);
-
         // Piece shapes for preview rendering (reuse from Next Pieces)
         const pieceShapes = {
             'I': [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
@@ -808,15 +781,12 @@ class CanvasRenderer extends IGameSystem {
         if (holdCanvas) {
             if (heldPiece) {
                 this.renderPiecePreview(holdCanvas, heldPiece, pieceShapes, pieceColors);
-                console.log(`🎨 [CANVAS RENDERER] Updated hold-canvas with piece: ${heldPiece}`);
             } else {
                 // Clear hold canvas when no piece is held
                 const ctx = holdCanvas.getContext('2d');
                 ctx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
-                console.log('🎨 [CANVAS RENDERER] Cleared hold-canvas (no piece held)');
             }
         } else {
-            console.warn('🎨 [CANVAS RENDERER] hold-canvas element not found');
         }
     }
 
@@ -828,7 +798,6 @@ class CanvasRenderer extends IGameSystem {
         // Clear current piece from main game canvas
         if (this.ctx && this.canvas) {
             // This will be handled by the main render loop clearing
-            console.log('🎨 CanvasRenderer: Current piece cleared');
         }
     }
 

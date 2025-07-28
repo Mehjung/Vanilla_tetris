@@ -36,9 +36,6 @@ export default class GameBoardCore extends IGameSystem {
         this.animationSystem = this.dependentSystems.AnimationSystem;
         this.metricsSystem = this.dependentSystems.MetricsSystem;
         this.eventSystem = this.systemFactory.eventSystem;
-        
-        console.log('GameBoardCore: Dependencies initialized');
-
         // Initialize board state
         this.initializeBoardState();
         this.setupEventListeners();
@@ -162,8 +159,6 @@ export default class GameBoardCore extends IGameSystem {
         
         // DEBUG: Log collision details when position is invalid
         if (!result && piece && position) {
-            console.log(`🔍 [COLLISION DEBUG] Position (${position.x}, ${position.y}) invalid for ${piece.type}`);
-            
             // Check which cells are causing collision
             const shape = piece.getCurrentShape();
             for (let row = 0; row < shape.length; row++) {
@@ -175,7 +170,6 @@ export default class GameBoardCore extends IGameSystem {
                         if (boardY >= 0 && boardY < this.height && boardX >= 0 && boardX < this.width) {
                             const cell = this.grid[boardY][boardX];
                             if (cell.type === this.CELL_TYPE.FILLED) {
-                                console.log(`🔍 [COLLISION DEBUG] Collision at board pos (${boardX}, ${boardY}) - Cell:`, cell);
                             }
                         }
                     }
@@ -435,13 +429,9 @@ export default class GameBoardCore extends IGameSystem {
      */
     lockPiece(piece, providedPosition = null) {
         const position = providedPosition || { x: piece.x, y: piece.y };
-        
-        console.log(`🎲 [NEW GAME BOARD CORE] Locking ${piece.type} piece at position (${position.x}, ${position.y})`);
-        
         // Final position check
         const isValid = this.isValidPosition ? this.isValidPosition(piece, position) : this.checkPiecePosition(piece, position);
         if (!isValid) {
-            console.log('GameBoardCore: Attempting to lock piece at invalid position');
             return { success: false, reason: 'invalid_position' };
         }
 
@@ -470,14 +460,9 @@ export default class GameBoardCore extends IGameSystem {
                 }
             }
         }
-        
-        console.log(`🎲 [NEW GAME BOARD CORE] Locked ${piece.type} piece with ${lockedCells.length} cells`);
-
         // Check for completed lines and notify via event (CRITICAL: This was missing!)
         const completedLines = this.checkForCompletedLines();
         if (completedLines.length > 0) {
-            console.log(`🎲 [NEW GAME BOARD CORE] Found ${completedLines.length} completed lines: [${completedLines.join(', ')}] - Notifying LineClearCoordinator`);
-            
             // Emit event for LineClearCoordinator to handle
             this.eventSystem.emit('COMPLETED_LINES_DETECTED', {
                 lines: completedLines,
@@ -499,13 +484,8 @@ export default class GameBoardCore extends IGameSystem {
                 linesFound: completedLines.length,
                 timestamp: timestamp
             });
-            console.log(`GameBoardCore: PIECE_LOCKED event emitted for ${piece.type} piece`);
         } else {
-            console.error('GameBoardCore: EventSystem not available for PIECE_LOCKED event');
         }
-
-        console.log(`🎲 [NEW GAME BOARD CORE] Piece locked successfully`);
-        
         return { 
             success: true, 
             lockedCells,
@@ -559,8 +539,6 @@ export default class GameBoardCore extends IGameSystem {
                 this.grid[lineIndex][col].type = this.CELL_TYPE.CLEARING;
             }
         }
-        
-        console.log(`GameBoardCore: Marked line ${lineIndex} for clearing`);
     }
 
     /**
@@ -575,8 +553,6 @@ export default class GameBoardCore extends IGameSystem {
                 this.grid[lineIndex][col].type = this.CELL_TYPE.FILLED;
             }
         }
-        
-        console.log(`GameBoardCore: Reset visual state for line ${lineIndex}`);
     }
 
 
@@ -585,9 +561,6 @@ export default class GameBoardCore extends IGameSystem {
      */
     removeLines(lines) {
         if (!lines || lines.length === 0) return;
-        
-        console.log(`GameBoardCore: Removing ${lines.length} lines:`, lines);
-        
         // Create new grid without cleared lines (Legacy pattern)
         const newGrid = [];
         
@@ -662,9 +635,7 @@ export default class GameBoardCore extends IGameSystem {
 
     log(message, data = null) {
         if (data) {
-            console.log(`[GameBoardCore] ${message}`, data);
         } else {
-            console.log(`[GameBoardCore] ${message}`);
         }
     }
 }

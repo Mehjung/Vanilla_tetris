@@ -63,8 +63,6 @@ export default class NotificationManager extends IGameSystem {
   }
 
   async onInitialize() {
-    console.log("NotificationManager: Initializing notification system");
-
     // Create notification container
     this.createNotificationContainer();
 
@@ -73,8 +71,6 @@ export default class NotificationManager extends IGameSystem {
   }
 
   async onStart() {
-    console.log("NotificationManager: Starting notification management");
-
     // Inject notification styles
     this.injectNotificationStyles();
 
@@ -90,15 +86,11 @@ export default class NotificationManager extends IGameSystem {
   }
 
   async onStop() {
-    console.log("NotificationManager: Stopping notification management");
-
     // Clear pending notifications
     this.clearAllNotifications();
   }
 
   async onDestroy() {
-    console.log("NotificationManager: Destroying notification manager");
-
     // Remove notification container
     if (this.notificationContainer && this.notificationContainer.parentNode) {
       this.notificationContainer.parentNode.removeChild(
@@ -123,14 +115,12 @@ export default class NotificationManager extends IGameSystem {
    */
   show(type, title, message = "", duration = null, options = {}) {
     if (!this.isReady()) {
-      console.warn("NotificationManager: Not ready, queuing notification");
       // Could queue for later if needed
       return null;
     }
 
     // Validate type
     if (!this.notificationTypes[type]) {
-      console.warn(`NotificationManager: Unknown type '${type}', using 'info'`);
       type = "info";
     }
 
@@ -155,15 +145,6 @@ export default class NotificationManager extends IGameSystem {
     // Add to container
     if (this.notificationContainer) {
       this.notificationContainer.appendChild(notification.element);
-      console.log(
-        "🔍 DEBUG: Element added to container. Container children:",
-        this.notificationContainer.children.length
-      );
-      console.log(
-        "🔍 DEBUG: Container style:",
-        this.notificationContainer.style.cssText
-      );
-      console.log("🔍 DEBUG: Element classes:", notification.element.className);
     }
 
     // Track notification
@@ -176,113 +157,102 @@ export default class NotificationManager extends IGameSystem {
     setTimeout(() => {
       if (notification.element) {
         notification.element.classList.add("show");
-        console.log(
-          '🔍 DEBUG: Added "show" class. Final classes:',
-          notification.element.className
-        );
-        console.log(
-          "🔍 DEBUG: Element visible?",
-          notification.element.offsetHeight > 0
-        );
       }
     }, 10);
 
     // Auto-remove after duration
     // 🐟 FIX: Check persistent flag instead of duration
-        // 🐟 FIX: Persistent flag has priority over duration
-        if (notification.options.persistent) {
-            console.log('🔍 DEBUG: Persistent notification - no auto-remove');
-        } else {
-            // Use default duration if duration is 0 or invalid
-            const actualDuration = finalDuration > 0 ? finalDuration : config.defaultDuration;
-            console.log('🔍 DEBUG: Auto-remove scheduled for', actualDuration, 'ms');
-            setTimeout(() => {
-                console.log('🔍 DEBUG: Auto-removing notification', notification.id);
-                this.remove(notification.id);
-            }, actualDuration);
+    // 🐟 FIX: Persistent flag has priority over duration
+    if (notification.options.persistent) {
+    } else {
+      // Use default duration if duration is 0 or invalid
+      const actualDuration =
+        finalDuration > 0 ? finalDuration : config.defaultDuration;
+      setTimeout(() => {
+        this.remove(notification.id);
+      }, actualDuration);
+    }
+    return notification.id;
+  }
+
+  /**
+   * Removes a notification by ID
+   */
+  remove(notificationId) {
+    const notification = this.notifications.find(
+      (n) => n.id === notificationId
+    );
+    if (!notification) {
+      return;
+    }
+
+    // Start hide animation
+    if (notification.element) {
+      notification.element.classList.remove("show");
+      notification.element.classList.add("hiding");
+
+      // Remove from DOM after animation
+      setTimeout(() => {
+        if (notification.element && notification.element.parentNode) {
+          notification.element.parentNode.removeChild(notification.element);
         }
-
-        console.log(`NotificationManager: Showing ${type} notification:`, title);
-        return notification.id;
+      }, 300);
     }
 
-    /**
-     * Removes a notification by ID
-     */
-    remove(notificationId) {
-        const notification = this.notifications.find(n => n.id === notificationId);
-        if (!notification) {
-            return;
-        }
-
-        // Start hide animation
-        if (notification.element) {
-            notification.element.classList.remove('show');
-            notification.element.classList.add('hiding');
-
-            // Remove from DOM after animation
-            setTimeout(() => {
-                if (notification.element && notification.element.parentNode) {
-                    notification.element.parentNode.removeChild(notification.element);
-                }
-            }, 300);
-        }
-
-        // Remove from tracking
-        const index = this.notifications.indexOf(notification);
-        if (index > -1) {
-            this.notifications.splice(index, 1);
-        }
-
-        console.log(`NotificationManager: Removed notification ${notificationId}`);
+    // Remove from tracking
+    const index = this.notifications.indexOf(notification);
+    if (index > -1) {
+      this.notifications.splice(index, 1);
     }
+  }
 
-    /**
-     * Clears all notifications
-     */
-    clearAllNotifications() {
-        const notificationIds = this.notifications.map(n => n.id);
-        notificationIds.forEach(id => this.remove(id));
-    }
+  /**
+   * Clears all notifications
+   */
+  clearAllNotifications() {
+    const notificationIds = this.notifications.map((n) => n.id);
+    notificationIds.forEach((id) => this.remove(id));
+  }
 
-    // === Specialized Notification Methods ===
+  // === Specialized Notification Methods ===
 
-    /**
-     * Shows score-related notification
-     */
-    showScore(points, multiplier = 1) {
-        const title = multiplier > 1 ? 
-            `+${points.toLocaleString()} (x${multiplier})` : 
-            `+${points.toLocaleString()}`;
-            
-        return this.show('score', title, '', 1500);
-    }
+  /**
+   * Shows score-related notification
+   */
+  showScore(points, multiplier = 1) {
+    const title =
+      multiplier > 1
+        ? `+${points.toLocaleString()} (x${multiplier})`
+        : `+${points.toLocaleString()}`;
 
-    /**
-     * Shows level up notification
-     */
-    showLevelUp(level) {
-        return this.show('success', 'Level Up!', `Level ${level} reached`, 3000, {
-            special: 'level-up'
-        });
-    }
+    return this.show("score", title, "", 1500);
+  }
 
-    /**
-     * Shows line clear notification
-     */
-    showLinesClear(count) {
-        const messages = {
-            1: 'Single!',
-            2: 'Double!',
-            3: 'Triple!',
-            4: 'Tetris!'
-        };
+  /**
+   * Shows level up notification
+   */
+  showLevelUp(level) {
+    return this.show("success", "Level Up!", `Level ${level} reached`, 3000, {
+      special: "level-up",
+    });
+  }
 
-        const title = messages[count] || `${count} lines!`;
-        const notificationType = count === 4 ? 'achievement' : 'success';
-        
-        return this.show(notificationType, title, '', 2000);
-    }
+  /**
+   * Shows line clear notification
+   */
+  showLinesClear(count) {
+    const messages = {
+      1: "Single!",
+      2: "Double!",
+      3: "Triple!",
+      4: "Tetris!",
+    };
+
+    const title = messages[count] || `${count} lines!`;
+    const notificationType = count === 4 ? "achievement" : "success";
+
+    return this.show(notificationType, title, "", 2000);
+  }
 
   /**
    * Shows combo notification
@@ -323,8 +293,6 @@ export default class NotificationManager extends IGameSystem {
    * Shows welcome message for game start
    */
   showWelcomeMessage() {
-    console.log("🔍 DEBUG: showWelcomeMessage called on NotificationManager");
-    console.log("🔍 DEBUG: Container exists?", !!this.notificationContainer);
     // Show welcome notification
     const welcomeId = this.show(
       "info",
@@ -337,9 +305,6 @@ export default class NotificationManager extends IGameSystem {
         persistent: false,
       }
     );
-
-    console.log("🔍 DEBUG: show() returned ID:", welcomeId);
-    console.log("NotificationManager: Welcome message displayed");
     return welcomeId;
   }
 
@@ -354,7 +319,6 @@ export default class NotificationManager extends IGameSystem {
 
     if (welcomeNotification) {
       this.remove(welcomeNotification.id);
-      console.log("NotificationManager: Welcome message hidden");
     }
   }
 
@@ -363,8 +327,6 @@ export default class NotificationManager extends IGameSystem {
    * BEST PRACTICE: Modal UI in NotificationManager, Game Logic in GameOrchestrator
    */
   showGameOverModal(gameStats = {}) {
-    console.log("🎮 [NOTIFICATION MANAGER] Showing Game Over Modal");
-
     // Remove any existing modal
     this.hideGameOverModal();
 
@@ -474,9 +436,6 @@ export default class NotificationManager extends IGameSystem {
 
     // New Game button click handler
     newGameBtn.addEventListener("click", () => {
-      console.log(
-        "🎮 [GAME OVER MODAL] New Game clicked - triggering clean reset"
-      );
       this.triggerNewGame();
     });
 
@@ -491,8 +450,6 @@ export default class NotificationManager extends IGameSystem {
 
     // Inject modal animations if not exists
     this.injectModalStyles();
-
-    console.log("🎮 [NOTIFICATION MANAGER] Game Over Modal displayed");
     return overlay;
   }
 
@@ -509,7 +466,6 @@ export default class NotificationManager extends IGameSystem {
           existingModal.parentNode.removeChild(existingModal);
         }
       }, 300);
-      console.log("🎮 [NOTIFICATION MANAGER] Game Over Modal hidden");
     }
   }
 
@@ -531,20 +487,9 @@ export default class NotificationManager extends IGameSystem {
           timestamp: Date.now(),
           resetType: "FULL_RESET", // Wie F5 refresh
         });
-        console.log(
-          "🎮 [NOTIFICATION MANAGER] NEW_GAME_REQUESTED event emitted"
-        );
       } else {
-        console.error(
-          "🎮 [NOTIFICATION MANAGER] EventSystem not available for New Game request"
-        );
       }
-    } catch (error) {
-      console.error(
-        "🎮 [NOTIFICATION MANAGER] Error triggering new game:",
-        error
-      );
-    }
+    } catch (error) {}
   }
 
   /**
@@ -581,7 +526,6 @@ export default class NotificationManager extends IGameSystem {
         `;
 
     document.body.appendChild(this.notificationContainer);
-    console.log("NotificationManager: Created notification container");
   }
 
   createNotificationElement(notification, config) {
@@ -709,30 +653,22 @@ export default class NotificationManager extends IGameSystem {
   setupEventListeners() {
     // 🎮 GAMING STANDARD: UI Input Consumption Events
     if (this.systemFactory?.eventSystem) {
-      console.log('🎮 NotificationManager: Setting up UI input listeners');
-      
       // Listen for immediate UI responses (< 16ms)
-      this.systemFactory.eventSystem.on('UI_INPUT_CONSUMED', (data) => {
-        console.log('🎮 NotificationManager: UI input consumed:', data.action, 'at', data.timestamp);
-        
+      this.systemFactory.eventSystem.on("UI_INPUT_CONSUMED", (data) => {
         // Immediate UI responses based on action
         switch (data.action) {
-          case 'DISMISS_WELCOME':
+          case "DISMISS_WELCOME":
             this.handleImmediateWelcomeDismiss(data);
             break;
-          
+
           // Future immediate UI actions can be added here
           // case 'CLOSE_MODAL': this.handleModalClose(data); break;
-          
+
           default:
-            console.warn('🎮 NotificationManager: Unknown UI action:', data.action);
         }
       });
     } else {
-      console.warn('🎮 NotificationManager: EventSystem not available for UI input listeners');
     }
-    
-    console.log("NotificationManager: Event listeners setup complete");
   }
 
   /**
@@ -741,31 +677,23 @@ export default class NotificationManager extends IGameSystem {
    */
   handleImmediateWelcomeDismiss(data) {
     const startTime = performance.now();
-    
-    console.log('🎮 NotificationManager: Immediate welcome dismiss triggered');
-    
     // Find and immediately hide welcome notification
     const welcomeNotification = this.notifications.find(
       (n) => n.options && n.options.special === "welcome"
     );
 
     if (welcomeNotification) {
-      console.log('🎮 NotificationManager: Found welcome notification, dismissing immediately');
-      
       // Immediate removal (no animation delay for UI responsiveness)
       this.remove(welcomeNotification.id);
-      
+
       const responseTime = performance.now() - startTime;
-      console.log(`🎮 NotificationManager: Welcome dismissed in ${responseTime.toFixed(2)}ms`);
-      
       // Emit confirmation for other systems
-      this.systemFactory?.eventSystem?.emit('WELCOME_DISMISSED', {
-        method: 'immediate',
+      this.systemFactory?.eventSystem?.emit("WELCOME_DISMISSED", {
+        method: "immediate",
         responseTime: responseTime,
-        triggeredBy: data.keyCode
+        triggeredBy: data.keyCode,
       });
     } else {
-      console.log('🎮 NotificationManager: No welcome notification found to dismiss');
     }
   }
 
@@ -858,18 +786,5 @@ export default class NotificationManager extends IGameSystem {
     };
   }
 
-  debug() {
-    console.log("NotificationManager Debug:");
-    console.log("Active notifications:", this.notifications.length);
-    console.log("Container element:", this.notificationContainer);
-    console.log(
-      "Notifications:",
-      this.notifications.map((n) => ({
-        id: n.id,
-        type: n.type,
-        title: n.title,
-        age: Date.now() - n.timestamp,
-      }))
-    );
-  }
+  debug() {}
 }
