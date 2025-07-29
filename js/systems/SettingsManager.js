@@ -106,6 +106,9 @@ export default class SettingsManager extends IGameSystem {
             // Setup event listeners (UI only)
             this.setupEventListeners();
             
+            // Setup Settings Event Listeners for UI Panel Updates
+            this.setupSettingsEventListeners();
+            
             // Setup Settings UI integration (Frontend)
             this.setupSettingsUIListeners();
 
@@ -114,6 +117,10 @@ export default class SettingsManager extends IGameSystem {
             
             // Load settings into UI
             this.loadAllSettingsIntoUI();
+            
+            // Initialize next pieces panel based on current setting
+            const currentNextPieces = this.currentSettings.gameplay?.nextPieces || 3;
+            this.updateNextPiecesPanel(currentNextPieces);
 
             this.log('SettingsManager initialized successfully (Pure UI Component)');
         } catch (error) {
@@ -216,6 +223,109 @@ export default class SettingsManager extends IGameSystem {
             this.error('Failed to setup event listeners:', error);
             throw error;
         }
+    }
+
+    /**
+     * Setup Settings Event Listeners for UI Panel Updates
+     */
+    setupSettingsEventListeners() {
+        if (!this.eventSystem) return;
+        
+        // Listen for next pieces count changes to update panel size
+        this.eventSystem.on('SETTING_CHANGED', (data) => {
+            if (data.category === 'gameplay' && data.setting === 'nextPieces') {
+                this.updateNextPiecesPanel(data.value);
+            }
+        });
+    }
+
+    /**
+     * Update Next Pieces Panel based on count setting
+     * GAMING UX: Dynamic panel sizing for optimal space utilization
+     */
+    updateNextPiecesPanel(count) {
+        try {
+            const nextSection = document.querySelector('.next-section');
+            const nextPiecesContainer = document.querySelector('.next-pieces');
+            
+            if (!nextSection || !nextPiecesContainer) {
+                this.warn('Next pieces panel elements not found');
+                return;
+            }
+            
+            // Get all next piece canvas elements
+            const nextCanvases = [
+                document.getElementById('next-1'),
+                document.getElementById('next-2'), 
+                document.getElementById('next-3')
+            ];
+            
+            // Update visibility and panel styling based on count
+            switch (count) {
+                case 0:
+                    // Show empty placeholder panel
+                    nextCanvases.forEach(canvas => {
+                        if (canvas) canvas.style.display = 'none';
+                    });
+                    this.updatePanelSize(nextSection, 'empty');
+                    break;
+                    
+                case 1:
+                    // Show only first canvas
+                    nextCanvases[0] && (nextCanvases[0].style.display = 'block');
+                    nextCanvases[1] && (nextCanvases[1].style.display = 'none');
+                    nextCanvases[2] && (nextCanvases[2].style.display = 'none');
+                    this.updatePanelSize(nextSection, 'single');
+                    break;
+                    
+                case 2:
+                    // Show first two canvases
+                    nextCanvases[0] && (nextCanvases[0].style.display = 'block');
+                    nextCanvases[1] && (nextCanvases[1].style.display = 'block');  
+                    nextCanvases[2] && (nextCanvases[2].style.display = 'none');
+                    this.updatePanelSize(nextSection, 'double');
+                    break;
+                    
+                case 3:
+                default:
+                    // Show all three canvases (default)
+                    nextCanvases.forEach(canvas => {
+                        if (canvas) canvas.style.display = 'block';
+                    });
+                    this.updatePanelSize(nextSection, 'triple');
+                    break;
+            }
+            
+            this.log(`Next pieces panel updated for ${count} pieces`);
+            
+        } catch (error) {
+            this.error('Failed to update next pieces panel:', error);
+        }
+    }
+    
+    /**
+     * Update panel size based on content
+     * GAMING UX: CSS custom properties for consistent theming
+     */
+    updatePanelSize(panelElement, sizeMode) {
+        if (!panelElement) return;
+        
+        // Remove existing size classes
+        panelElement.classList.remove('next-empty', 'next-single', 'next-double', 'next-triple');
+        
+        // Add appropriate size class
+        panelElement.classList.add(`next-${sizeMode}`);
+        
+        // Update panel height dynamically using CSS variables
+        const sizeMap = {
+            'empty': '120px',   // Minimal height for "No Preview" message
+            'single': '180px',  // Height for one canvas + proper spacing
+            'double': '240px',  // Height for two canvases + proper spacing 
+            'triple': '300px'   // Height for three canvases + proper spacing (default)
+        };
+        
+        const newHeight = sizeMap[sizeMode] || sizeMap.triple;
+        panelElement.style.setProperty('--dynamic-panel-height', newHeight);
     }
 
     /**

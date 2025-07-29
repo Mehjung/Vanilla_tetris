@@ -115,6 +115,14 @@ class CanvasRenderer extends IGameSystem {
             }
         });
         
+        // 🎯 CLEAN ARCHITECTURE: PIECE_PREVIEW_UPDATED for Next Pieces count changes
+        this.eventSystem.on('PIECE_PREVIEW_UPDATED', (data) => {
+            if (data.nextPieces) {
+                this.updateNextPiecePreviews(data.nextPieces);
+                console.log(`[CanvasRenderer] Next pieces updated: ${data.previewCount} pieces`);
+            }
+        });
+        
         // 🐟 SAUBERE ARCHITEKTUR: PIECE_HOLD für Hold Piece Updates
         this.eventSystem.on('PIECE_HOLD', (data) => {
             if (data && data.heldPiece !== undefined) {
@@ -778,11 +786,13 @@ class CanvasRenderer extends IGameSystem {
         
         const ctx = holdCanvas.getContext('2d');
         
-        // GAMING BEST PRACTICE: Direct synchronous check for hold enabled status
+        // GAMING UX: Direct synchronous check for hold enabled status
         const holdEnabled = this.pieceSystem?.holdSystem?.holdEnabled !== false;
         
         if (heldPiece) {
-            // Has piece: render piece first (regardless of enabled state)
+            // Has piece: show canvas and render piece (normal or cooldown state)
+            holdCanvas.style.display = 'block';
+            
             const pieceShapes = {
                 'I': [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
                 'O': [[1, 1], [1, 1]],
@@ -800,85 +810,58 @@ class CanvasRenderer extends IGameSystem {
             
             this.renderPiecePreview(holdCanvas, heldPiece, pieceShapes, pieceColors);
             
-            // CRITICAL FIX: If disabled, render X OVER the piece (not instead of)
+            // GAMING UX: If disabled, apply cooldown overlay (not replacement)
             if (!holdEnabled) {
-                this.renderDisabledOverlay(ctx, holdCanvas);
+                this.renderCooldownOverlay(ctx, holdCanvas);
             }
         } else {
-            // No piece: clear canvas first
-            ctx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
-            
-            // If disabled, show disabled state (grayed background + X)
-            if (!holdEnabled) {
-                this.renderHoldDisabled(ctx, holdCanvas);
+            // No piece: check hold enabled status
+            if (holdEnabled) {
+                // Enabled + no piece: show empty canvas (normal state)
+                holdCanvas.style.display = 'block';
+                ctx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+            } else {
+                // CONSISTENCY: Disabled + no piece = hide canvas (like next pieces 0)
+                holdCanvas.style.display = 'none';
             }
-            // If enabled + no piece: leave empty (normal state)
         }
     }
 
     /**
      * Render disabled hold state with X overlay (Gaming UX Standard)
      */
-    renderHoldDisabled(ctx, canvas) {
-        // Clear canvas first
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    renderCooldownEmpty(ctx, canvas) {
+        // CONSISTENCY: Same treatment as piece cooldown overlay
         
-        // GAMING UX: Semi-transparent background to show "disabled" state
-        ctx.fillStyle = 'rgba(100, 100, 100, 0.3)';
+        // DESIGN SYSTEM: Get CSS variables  
+        const rootStyles = getComputedStyle(document.documentElement);
+        const textMuted = rootStyles.getPropertyValue('--color-text-muted').trim() || '#808080';
+        
+        // CONSISTENCY: Same dark overlay as piece cooldown (not different background)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'; // SAME as renderCooldownOverlay
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         
-        // Render prominent X to indicate disabled
-        const centerX = canvas.width / 2;
-        const centerY = canvas.height / 2;
-        const size = Math.min(canvas.width, canvas.height) * 0.6; // 60% of canvas size
+        // CONSISTENCY: Same border treatment
+        ctx.strokeStyle = textMuted;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]); // Same dashed pattern as overlay
+        ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
+        ctx.setLineDash([]); // Reset
         
-        ctx.strokeStyle = '#ff4444'; // Red X color
-        ctx.lineWidth = 4;
-        ctx.lineCap = 'round';
-        
-        // Draw X (two diagonal lines)
-        ctx.beginPath();
-        // Top-left to bottom-right
-        ctx.moveTo(centerX - size/2, centerY - size/2);
-        ctx.lineTo(centerX + size/2, centerY + size/2);
-        // Top-right to bottom-left  
-        ctx.moveTo(centerX + size/2, centerY - size/2);
-        ctx.lineTo(centerX - size/2, centerY + size/2);
-        ctx.stroke();
-        
-        // Optional: Add border to show this is the hold area
-        ctx.strokeStyle = '#666666';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+        // RESULT: Identical visual treatment whether piece exists or not
     }
 
     /**
      * Render disabled overlay (X only) over existing content
      */
-    renderDisabledOverlay(ctx, canvas) {
-        // DON'T clear canvas - render X OVER existing piece
+    renderCooldownOverlay(ctx, canvas) {
+        // GAMING UX: Cooldown overlay - piece stays visible but grayed out
         
-        const centerX = canvas.width / 2;
-        const centerY = canvas.height / 2;
-        const size = Math.min(canvas.width, canvas.height) * 0.6; // 60% of canvas size
-        
-        // VISUAL FEEDBACK: Semi-transparent background behind X for visibility
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'; // Dark overlay for contrast
+        // GAMING STANDARD: Dark transparent overlay (like ability cooldown)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'; // Strong darkening effect
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         
-        ctx.strokeStyle = '#ff4444'; // Red X color
-        ctx.lineWidth = 4;
-        ctx.lineCap = 'round';
-        
-        // Draw X (two diagonal lines)
-        ctx.beginPath();
-        // Top-left to bottom-right
-        ctx.moveTo(centerX - size/2, centerY - size/2);
-        ctx.lineTo(centerX + size/2, centerY + size/2);
-        // Top-right to bottom-left  
-        ctx.moveTo(centerX + size/2, centerY - size/2);
-        ctx.lineTo(centerX - size/2, centerY + size/2);
-        ctx.stroke();
+        // GAMING AESTHETIC: Clean minimal overlay - no borders, piece is clearly "on cooldown"
     }
 
     
