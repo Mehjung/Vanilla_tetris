@@ -38,7 +38,9 @@
       "Bash(touch:*)",
       "Bash(npm test:*)",
       "mcp__playwright__browser_wait_for",
-      "mcp__playwright__browser_close"
+      "mcp__playwright__browser_close",
+      "Bash(cd:*)",
+      "mcp__playwright__browser_console_messages"
     ],
     "deny": []
   },

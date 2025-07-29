@@ -17,6 +17,9 @@ import IGameSystem from '../interfaces/IGameSystem.js';
 export default class MetricsSystem extends IGameSystem {
     constructor() {
         super('MetricsSystem', ['StorageSystem']);
+        
+        // Settings API integration
+        this.fpsDisplayEnabled = false; // Default disabled
     }
 
     async onInitialize() {
@@ -161,6 +164,76 @@ export default class MetricsSystem extends IGameSystem {
 
         // Input events for performance tracking
         this.eventSystem.on('PLAYER_ACTION', (data) => this.trackPlayerAction(data));
+
+        // Listen for graphics settings changes (Clean Architecture)
+        this.eventSystem.on('SETTING_CHANGED', (data) => {
+            if (data.category === 'graphics') {
+                this.handleGraphicsSettingChanged(data);
+            }
+        });
+    }
+
+    /**
+     * Handle graphics setting changes (Clean Architecture - Business Logic Owner)
+     */
+    handleGraphicsSettingChanged(data) {
+        try {
+            const { setting, value } = data;
+            console.log(`[MetricsSystem] Graphics setting changed: ${setting} = ${value}`);
+            
+            // Validate input data (P2: VALIDATE_ALL)
+            if (!setting || typeof setting !== 'string') {
+                console.error('[MetricsSystem] Invalid setting name:', setting);
+                return;
+            }
+            
+            // Handle specific metrics settings
+            switch (setting) {
+                case 'fpsDisplay':
+                    this.setFPSDisplayEnabled(Boolean(value));
+                    break;
+                default:
+                    // Other graphics settings handled by other systems
+                    console.log(`[MetricsSystem] Graphics setting '${setting}' not handled by MetricsSystem`);
+            }
+            
+        } catch (error) {
+            console.error('[MetricsSystem] Error handling graphics setting change:', error);
+        }
+    }
+
+    // === Settings API Methods (Clean Architecture) ===
+
+    /**
+     * Enable/disable FPS display overlay
+     */
+    setFPSDisplayEnabled(enabled) {
+        this.fpsDisplayEnabled = Boolean(enabled);
+        
+        // Update FPS display visibility
+        this.updateFPSDisplay();
+        
+        console.log(`[MetricsSystem] FPS display ${enabled ? 'enabled' : 'disabled'}`);
+        
+        // Emit event for UI update
+        if (this.eventSystem) {
+            this.eventSystem.emit('FPS_DISPLAY_UPDATED', {
+                enabled: enabled
+            });
+        }
+    }
+
+    /**
+     * Update FPS display visibility
+     */
+    updateFPSDisplay() {
+        // FPS display implementation would go here
+        // For now, just log the state change
+        if (this.fpsDisplayEnabled) {
+            console.log('[MetricsSystem] FPS display should be visible');
+        } else {
+            console.log('[MetricsSystem] FPS display should be hidden');
+        }
     }
 
     // === Game Session Management ===

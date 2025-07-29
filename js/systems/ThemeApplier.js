@@ -24,8 +24,59 @@ class ThemeApplier extends IGameSystem {
     }
 
     async onInitialize() {
+        // Get EventSystem for settings integration
+        this.eventSystem = this.systemFactory?.eventSystem;
+        
         this.initializeDefaultThemes();
         this.loadThemeFromStorage();
+        
+        // Setup settings event listeners (Clean Architecture)
+        this.setupSettingsEventListeners();
+    }
+
+    /**
+     * Setup settings event listeners (Clean Architecture)
+     */
+    setupSettingsEventListeners() {
+        if (!this.eventSystem) return;
+
+        // Listen for graphics settings changes
+        this.eventSystem.on('SETTING_CHANGED', (data) => {
+            if (data.category === 'graphics') {
+                this.handleGraphicsSettingChanged(data);
+            }
+        });
+    }
+
+    /**
+     * Handle graphics setting changes (Clean Architecture - Business Logic Owner)
+     */
+    handleGraphicsSettingChanged(data) {
+        try {
+            const { setting, value } = data;
+            console.log(`[ThemeApplier] Graphics setting changed: ${setting} = ${value}`);
+            
+            // Validate input data (P2: VALIDATE_ALL)
+            if (!setting || typeof setting !== 'string') {
+                console.error('[ThemeApplier] Invalid setting name:', setting);
+                return;
+            }
+            
+            // Handle specific graphics settings
+            switch (setting) {
+                case 'theme':
+                    if (typeof value === 'string') {
+                        this.setTheme(value);
+                    }
+                    break;
+                default:
+                    // Other graphics settings handled by other systems
+                    console.log(`[ThemeApplier] Graphics setting '${setting}' not handled by ThemeApplier`);
+            }
+            
+        } catch (error) {
+            console.error('[ThemeApplier] Error handling graphics setting change:', error);
+        }
     }
 
     async onStart() {

@@ -65,7 +65,7 @@ export default class SettingsManager extends IGameSystem {
                 rotateClockwise: { type: 'key', default: 'ArrowUp', validate: this.validateKey },
                 rotateCounterClockwise: { type: 'key', default: 'KeyS', validate: this.validateKey },
                 hold: { type: 'key', default: 'KeyC', validate: this.validateKey },
-                pause: { type: 'key', default: 'KeyP', validate: this.validateKey }
+                pause: { type: 'key', default: 'KeyP', validate: this.validateKey } // DESIGN CHANGE: Space is system key
             },
             gameplay: {
                 nextPieces: { type: 'number', default: 3, min: 0, max: 3, validate: this.validateRange },
@@ -424,12 +424,109 @@ export default class SettingsManager extends IGameSystem {
     }
 
     /**
-     * Apply settings to game systems
+     * Apply settings to game systems via event-driven architecture
      */
     applySettings(settings) {
-        // Apply settings to respective systems
-        // This will be expanded in later phases
-        this.log('Settings applied:', settings);
+        // Emit setting changed events for each category
+        Object.keys(settings).forEach(category => {
+            const categorySettings = settings[category];
+            Object.keys(categorySettings).forEach(setting => {
+                this.emitSettingChanged(category, setting, categorySettings[setting]);
+            });
+        });
+        
+        this.log('Settings applied via event-driven architecture:', settings);
+    }
+
+    /**
+     * Emit SETTING_CHANGED event for clean architecture integration
+     * This allows each system to handle its own settings without coupling
+     */
+    emitSettingChanged(category, setting, value) {
+        if (!this.eventSystem) {
+            this.warn('EventSystem not available for setting change:', category, setting);
+            return;
+        }
+
+        const eventData = {
+            category,
+            setting, 
+            value,
+            timestamp: Date.now(),
+            source: 'SettingsManager'
+        };
+
+        this.eventSystem.emit('SETTING_CHANGED', eventData);
+        this.log(`Setting changed event emitted: ${category}.${setting} = ${value}`);
+    }
+
+    /**
+     * Handle individual setting changes (called by UI interactions)
+     */
+    async handleSettingChange(category, setting, value) {
+        try {
+            // Validate setting change
+            if (!this.validateSettingChange(category, setting, value)) {
+                this.warn('Invalid setting change rejected:', category, setting, value);
+                return false;
+            }
+
+            // Update current settings
+            if (!this.currentSettings[category]) {
+                this.currentSettings[category] = {};
+            }
+            this.currentSettings[category][setting] = value;
+
+            // Emit event to target systems
+            this.emitSettingChanged(category, setting, value);
+
+            // Save to storage (immediate persistence - gaming standard)
+            await this.saveSettingToStorage(category, setting, value);
+
+            this.log(`Setting updated: ${category}.${setting} = ${value}`);
+            return true;
+
+        } catch (error) {
+            this.error('Failed to handle setting change:', error);
+            return false;
+        }
+    }
+
+    /**
+     * Validate setting change against schema
+     */
+    validateSettingChange(category, setting, value) {
+        const schema = this.settingsSchema[category]?.[setting];
+        if (!schema) {
+            this.warn('Unknown setting:', category, setting);
+            return false;
+        }
+
+        // Use existing validation methods
+        return schema.validate ? schema.validate(value, schema) : true;
+    }
+
+    /**
+     * Save individual setting to storage (immediate persistence)
+     */
+    async saveSettingToStorage(category, setting, value) {
+        try {
+            // Get current settings from storage
+            const currentStorageSettings = await this.storageSystem.loadSettings() || {};
+            
+            // Update specific setting
+            if (!currentStorageSettings[category]) {
+                currentStorageSettings[category] = {};
+            }
+            currentStorageSettings[category][setting] = value;
+
+            // Save immediately (gaming standard)
+            await this.storageSystem.saveSettings(currentStorageSettings);
+            this.log(`Setting persisted: ${category}.${setting}`);
+
+        } catch (error) {
+            this.error('Failed to persist setting:', error);
+        }
     }
 
     /**

@@ -242,10 +242,12 @@ class HoldSystem {
         this.heldPiece = null;
         this.canHold = true;
         this.holdCount = 0;
+        this.holdEnabled = true; // Settings API integration
     }
 
     canHoldPiece() {
-        return this.canHold;
+        // Check both the setting and the current hold state
+        return this.holdEnabled !== false && this.canHold;
     }
 
     holdPiece(currentPiece) {
@@ -347,6 +349,13 @@ export default class PieceSystem extends IGameSystem {
             this.eventSystem.on('HARD_DROP_ANIMATION_COMPLETE', (data) => {
                 this.handleHardDropAnimationComplete(data);
             });
+
+            // Listen for gameplay settings changes (Clean Architecture)
+            this.eventSystem.on('SETTING_CHANGED', (data) => {
+                if (data.category === 'gameplay') {
+                    this.handleGameplaySettingChanged(data);
+                }
+            });
         }
     }
 
@@ -382,6 +391,44 @@ export default class PieceSystem extends IGameSystem {
         
         // Lock the piece immediately
         this.lockCurrentPiece();
+    }
+
+    /**
+     * Handle gameplay setting changes (Clean Architecture - Business Logic Owner)
+     */
+    handleGameplaySettingChanged(data) {
+        try {
+            const { setting, value } = data;
+            console.log(`[PieceSystem] Gameplay setting changed: ${setting} = ${value}`);
+            
+            // Validate input data (P2: VALIDATE_ALL)
+            if (!setting || typeof setting !== 'string') {
+                console.error('[PieceSystem] Invalid setting name:', setting);
+                return;
+            }
+            
+            // Handle specific gameplay settings
+            switch (setting) {
+                case 'nextPieces':
+                    this.setPreviewCount(parseInt(value) || 0);
+                    break;
+                case 'holdEnabled':
+                    this.setHoldEnabled(Boolean(value));
+                    break;
+                case 'shadowPiece':
+                    // Ghost piece is handled by CanvasRenderer, just log for now
+                    console.log(`[PieceSystem] Ghost piece setting: ${value}`);
+                    break;
+                case 'lockDelay':
+                    this.setLockDelay(parseInt(value) || 500);
+                    break;
+                default:
+                    console.warn(`[PieceSystem] Unknown gameplay setting: ${setting}`);
+            }
+            
+        } catch (error) {
+            console.error('[PieceSystem] Error handling gameplay setting change:', error);
+        }
     }
 
     // === Game Loop Integration (Pure Architecture) ===
@@ -939,6 +986,62 @@ export default class PieceSystem extends IGameSystem {
 
     getStats() {
         return { ...this.pieceStats };
+    }
+
+    // === Settings API Methods (Clean Architecture) ===
+
+    /**
+     * Set preview count for next pieces (0-3)
+     */
+    setPreviewCount(count) {
+        const validCount = Math.max(0, Math.min(3, count));
+        this.generator.previewCount = validCount;
+        
+        // Regenerate preview pieces if needed
+        this.generator.generateInitialPieces();
+        
+        console.log(`[PieceSystem] Preview count set to: ${validCount}`);
+        
+        // Emit event for UI update
+        if (this.eventSystem) {
+            this.eventSystem.emit('PIECE_PREVIEW_UPDATED', {
+                previewCount: validCount,
+                nextPieces: this.generator.getPreviewPieces()
+            });
+        }
+    }
+
+    /**
+     * Enable/disable hold system
+     */
+    setHoldEnabled(enabled) {
+        // Store the setting in the hold system
+        this.holdSystem.holdEnabled = Boolean(enabled);
+        
+        // If disabling hold, clear the held piece
+        if (!enabled && this.holdSystem.heldPiece) {
+            this.holdSystem.heldPiece = null;
+        }
+        
+        console.log(`[PieceSystem] Hold system ${enabled ? 'enabled' : 'disabled'}`);
+        
+        // Emit event for UI update
+        if (this.eventSystem) {
+            this.eventSystem.emit('HOLD_SYSTEM_UPDATED', {
+                enabled: enabled,
+                heldPiece: this.holdSystem.getHeldPiece()
+            });
+        }
+    }
+
+    /**
+     * Set lock delay in milliseconds (100-1000ms range)
+     */
+    setLockDelay(milliseconds) {
+        const validDelay = Math.max(100, Math.min(1000, milliseconds));
+        this.lockDelay = validDelay;
+        
+        console.log(`[PieceSystem] Lock delay set to: ${validDelay}ms`);
     }
 
     // === Status and Debug ===

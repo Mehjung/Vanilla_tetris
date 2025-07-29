@@ -73,13 +73,27 @@ export default class InputSystem extends IGameSystem {
       // 🐟 FIX: Correct StorageSystem method name
       const settings = (await this.storageSystem?.loadSettings()) || {};
       
-      // 🎯 FIX: Merge defaults with stored controls to ensure ESC mapping
+      // 🎯 FIX: Start with correct defaults
       const defaults = this.getDefaultKeyMappings();
-      const storedControls = settings.controls || {};
       
-      // Merge: defaults as base, stored controls as overrides
-      this.keyMappings = { ...defaults, ...storedControls };
+      // 🎯 CRITICAL FIX: Convert stored controls format (action->key) to keyMappings format (key->command)
+      const storedControls = settings.controls || {};
+      const convertedControls = {};
+      
+      // Convert stored controls from SettingsManager format to InputSystem format
+      Object.entries(storedControls).forEach(([action, keyCode]) => {
+        const command = this.getCommandForAction(action);
+        if (command && keyCode) {
+          convertedControls[keyCode] = command;
+        }
+      });
+      
+      // Merge: defaults as base, converted stored controls as overrides
+      this.keyMappings = { ...defaults, ...convertedControls };
+      
+      console.log('[InputSystem] Key mappings loaded:', this.keyMappings);
     } catch (error) {
+      console.error('[InputSystem] Error loading key mappings:', error);
       this.keyMappings = this.getDefaultKeyMappings();
     }
   }
@@ -101,10 +115,11 @@ export default class InputSystem extends IGameSystem {
 
       // Actions
       KeyC: "HOLD_PIECE",
-      Space: "SPACE_PRESSED", // Context-sensitive
-
-      // System
-      Escape: "TOGGLE_SETTINGS",
+      KeyP: "PAUSE_GAME", // DESIGN CHANGE: Default pause key is P
+      
+      // System Keys (non-configurable)
+      Space: "SPACE_PRESSED", // System key for game start/welcome dismiss
+      Escape: "TOGGLE_SETTINGS", // System key for settings
     };
   }
 
@@ -290,36 +305,170 @@ export default class InputSystem extends IGameSystem {
    * Update key mapping
    */
   async updateKeyMapping(action, keyCode) {
-    // Find current key for this action and remove it
-    for (const [key, cmd] of Object.entries(this.keyMappings)) {
-      if (cmd === action) {
-        delete this.keyMappings[key];
-        break;
-      }
-    }
-
-    // Set new mapping
-    this.keyMappings[keyCode] = action;
-
-    // Save to storage
     try {
-      const settings = (await this.storageSystem?.getSettings()) || {};
-      settings.controls = this.keyMappings;
+      // Find current key for this action and remove it
+      for (const [key, cmd] of Object.entries(this.keyMappings)) {
+        if (cmd === action) {
+          delete this.keyMappings[key];
+          break;
+        }
+      }
+
+      // Set new mapping
+      this.keyMappings[keyCode] = action;
+
+      // Save to storage using correct API
+      const settings = (await this.storageSystem?.loadSettings()) || {};
+      settings.controls = this.convertToStorageFormat(this.keyMappings);
       await this.storageSystem?.saveSettings(settings);
+      
+      console.log(`[InputSystem] Key mapping updated: ${action} -> ${keyCode}`);
     } catch (error) {
+      console.error('[InputSystem] Error updating key mapping:', error);
     }
   }
 
   /**
-   * Setup system event listeners
+   * Setup system event listeners (Clean Architecture)
    */
   setupEventListeners() {
     if (!this.eventSystem) return;
 
-    // Listen for settings changes
-    this.eventSystem.on("SETTINGS_UPDATED", () => {
-      this.loadKeyMappings();
+    // Listen for settings changes via new event-driven architecture
+    this.eventSystem.on("SETTING_CHANGED", (data) => {
+      if (data.category === 'controls') {
+        this.handleControlSettingChanged(data);
+      }
     });
+  }
+
+  /**
+   * Handle control setting changes (Clean Architecture - Business Logic Owner)
+   */
+  async handleControlSettingChanged(data) {
+    try {
+      const { setting, value } = data;
+      console.log(`[InputSystem] Control setting changed: ${setting} = ${value}`);
+      
+      // Validate input data (P2: VALIDATE_ALL)
+      if (!setting || typeof setting !== 'string') {
+        console.error('[InputSystem] Invalid setting name:', setting);
+        return;
+      }
+      
+      if (!value || typeof value !== 'string') {
+        console.error('[InputSystem] Invalid key value:', value);
+        return;
+      }
+      
+      // Get command for action with validation
+      const command = this.getCommandForAction(setting);
+      if (!command) {
+        console.error(`[InputSystem] Unknown action: ${setting}`);
+        return;
+      }
+      
+      // Update key mapping using existing method
+      await this.updateKeyMapping(command, value);
+      console.log(`[InputSystem] Successfully updated ${setting} to ${value}`);
+      
+    } catch (error) {
+      console.error('[InputSystem] Error handling control setting change:', error);
+    }
+  }
+
+  /**
+   * Get command name for action (maps UI actions to internal commands)
+   */
+  getCommandForAction(action) {
+    const actionToCommand = {
+      'moveLeft': 'MOVE_LEFT',
+      'moveRight': 'MOVE_RIGHT', 
+      'softDrop': 'SOFT_DROP',
+      'hardDrop': 'HARD_DROP',
+      'rotateClockwise': 'ROTATE_CW',
+      'rotateCounterClockwise': 'ROTATE_CCW',
+      'hold': 'HOLD_PIECE',
+      'pause': 'PAUSE_GAME' // CORRECT: Use existing PAUSE_GAME command
+    };
+    
+    return actionToCommand[action];
+  }
+
+  /**
+   * Get current key binding for action (API for Settings UI)
+   */
+  getKeyBindingForAction(action) {
+    const command = this.getCommandForAction(action);
+    return Object.keys(this.keyMappings).find(key => this.keyMappings[key] === command);
+  }
+
+  /**
+   * Validate key binding for conflicts (API for Settings UI)
+   */
+  validateKeyBinding(keyCode, excludeAction = null) {
+    const existingCommand = this.keyMappings[keyCode];
+    if (existingCommand && excludeAction !== existingCommand) {
+      return {
+        valid: false,
+        conflict: existingCommand,
+        keyCode: keyCode
+      };
+    }
+
+    return { valid: true, conflict: null, keyCode: keyCode };
+  }
+
+  /**
+   * Reset controls to defaults (API for Settings UI)
+   */
+  async resetToDefaults() {
+    try {
+      this.keyMappings = this.getDefaultKeyMappings();
+      
+      // Save to storage using existing method structure
+      const settings = (await this.storageSystem?.loadSettings()) || {};
+      settings.controls = this.convertToStorageFormat(this.keyMappings);
+      await this.storageSystem?.saveSettings(settings);
+      
+      console.log('[InputSystem] Controls reset to defaults');
+      return true;
+    } catch (error) {
+      console.error('[InputSystem] Error resetting to defaults:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Convert keyMappings to storage format
+   */
+  convertToStorageFormat(keyMappings) {
+    const storageFormat = {};
+    Object.entries(keyMappings).forEach(([keyCode, command]) => {
+      const action = this.getActionForCommand(command);
+      if (action) {
+        storageFormat[action] = keyCode;
+      }
+    });
+    return storageFormat;
+  }
+
+  /**
+   * Get action for command (reverse lookup)
+   */
+  getActionForCommand(command) {
+    const commandToAction = {
+      'MOVE_LEFT': 'moveLeft',
+      'MOVE_RIGHT': 'moveRight',
+      'SOFT_DROP': 'softDrop', 
+      'HARD_DROP': 'hardDrop',
+      'ROTATE_CW': 'rotateClockwise',
+      'ROTATE_CCW': 'rotateCounterClockwise',
+      'HOLD_PIECE': 'hold',
+      'PAUSE_GAME': 'pause' // CORRECT: Use existing PAUSE_GAME command
+    };
+    
+    return commandToAction[command];
   }
 
   /**

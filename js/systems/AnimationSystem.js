@@ -16,6 +16,9 @@ import IGameSystem from '../interfaces/IGameSystem.js';
 export default class AnimationSystem extends IGameSystem {
     constructor() {
         super('AnimationSystem', []);
+        
+        // Settings API integration
+        this.screenShakeEnabled = true; // Default enabled
     }
 
     async onInitialize() {
@@ -89,6 +92,103 @@ export default class AnimationSystem extends IGameSystem {
                 this.cancelAllAnimations();
             }
         });
+
+        // Listen for graphics settings changes (Clean Architecture)
+        this.eventSystem.on('SETTING_CHANGED', (data) => {
+            if (data.category === 'graphics') {
+                this.handleGraphicsSettingChanged(data);
+            }
+        });
+    }
+
+    /**
+     * Handle graphics setting changes (Clean Architecture - Business Logic Owner)
+     */
+    handleGraphicsSettingChanged(data) {
+        try {
+            const { setting, value } = data;
+            console.log(`[AnimationSystem] Graphics setting changed: ${setting} = ${value}`);
+            
+            // Validate input data (P2: VALIDATE_ALL)
+            if (!setting || typeof setting !== 'string') {
+                console.error('[AnimationSystem] Invalid setting name:', setting);
+                return;
+            }
+            
+            // Handle specific animation settings
+            switch (setting) {
+                case 'animations':
+                    this.setAnimationsEnabled(Boolean(value));
+                    break;
+                case 'particleEffects':
+                    this.setParticleEffectsEnabled(Boolean(value));
+                    break;
+                case 'screenShake':
+                    this.setScreenShakeEnabled(Boolean(value));
+                    break;
+                default:
+                    // Other graphics settings handled by other systems
+                    console.log(`[AnimationSystem] Graphics setting '${setting}' not handled by AnimationSystem`);
+            }
+            
+        } catch (error) {
+            console.error('[AnimationSystem] Error handling graphics setting change:', error);
+        }
+    }
+
+    // === Settings API Methods (Clean Architecture) ===
+
+    /**
+     * Enable/disable all animations
+     */
+    setAnimationsEnabled(enabled) {
+        this.config.animations = Boolean(enabled);
+        
+        // If disabling, cancel all current animations
+        if (!enabled) {
+            this.cancelAllAnimations();
+        }
+        
+        console.log(`[AnimationSystem] Animations ${enabled ? 'enabled' : 'disabled'}`);
+        
+        // Emit event for UI update
+        if (this.eventSystem) {
+            this.eventSystem.emit('ANIMATIONS_UPDATED', {
+                enabled: enabled
+            });
+        }
+    }
+
+    /**
+     * Enable/disable particle effects
+     */
+    setParticleEffectsEnabled(enabled) {
+        this.config.particleEffects = Boolean(enabled);
+        
+        console.log(`[AnimationSystem] Particle effects ${enabled ? 'enabled' : 'disabled'}`);
+        
+        // Emit event for UI update
+        if (this.eventSystem) {
+            this.eventSystem.emit('PARTICLE_EFFECTS_UPDATED', {
+                enabled: enabled
+            });
+        }
+    }
+
+    /**
+     * Enable/disable screen shake effects
+     */
+    setScreenShakeEnabled(enabled) {
+        this.screenShakeEnabled = Boolean(enabled);
+        
+        console.log(`[AnimationSystem] Screen shake ${enabled ? 'enabled' : 'disabled'}`);
+        
+        // Emit event for UI update
+        if (this.eventSystem) {
+            this.eventSystem.emit('SCREEN_SHAKE_UPDATED', {
+                enabled: enabled
+            });
+        }
     }
 
     /**

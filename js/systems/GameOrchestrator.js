@@ -378,32 +378,45 @@ export default class GameOrchestrator extends IGameSystem {
         }
         
         const currentGameState = this.gameManager?.getState() || 'idle';
-        // Legacy-Pattern: Space-Verhalten basierend auf aktuellem State
+        
+        // DESIGN CHANGE: Space is ONLY for game start, never pause/resume
         if (this.gameStartState === 'WAITING_FOR_START') {
             // Initial game start
             await this.executeCommand('FIRST_GAME_START');
-        } else if (currentGameState === 'playing') {
-            // Pause game
-            await this.executeCommand('PAUSE_GAME');
-        } else if (currentGameState === 'paused') {
-            // Resume game  
-            await this.executeCommand('RESUME_GAME');
         } else if (currentGameState === 'game_over') {
             // Restart game
             await this.executeCommand('RESTART_GAME');
         } else {
+            // REMOVED: Space pause/resume logic - that's the configurable pause key's job
+            // Space is a system key only for game start/restart
+            console.log('[GameOrchestrator] Space pressed but game already running - use configured pause key');
         }
         
         return true;
     }
 
     async pauseGame() {
-        // COORDINATED: Update game state, then UI, then events
-        this.gameManager.pauseGame(); // Not async in GameManager
-        this.uiFacade?.updateGameState('paused');
-        this.eventSystem?.emit('GAME_PAUSE');
-        this.notificationManager?.showStatus('Game Paused', 'info');
-        return true;
+        // GAMING STANDARD: P key should toggle pause/resume like Space
+        const currentGameState = this.gameManager?.getState() || 'idle';
+        
+        if (currentGameState === 'playing') {
+            // Pause game
+            this.gameManager.pauseGame(); // Not async in GameManager
+            this.uiFacade?.updateGameState('paused');
+            this.eventSystem?.emit('GAME_PAUSE');
+            this.notificationManager?.showStatus('Game Paused', 'info');
+            return true;
+        } else if (currentGameState === 'paused') {
+            // Resume game
+            this.gameManager.resumeGame(); // Not async in GameManager
+            this.uiFacade?.updateGameState('playing');
+            this.eventSystem?.emit('GAME_RESUME');
+            this.notificationManager?.showStatus('Game Resumed', 'success');
+            return true;
+        }
+        
+        // Invalid state for pause/resume
+        return false;
     }
 
     async resumeGame() {
