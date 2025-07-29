@@ -137,7 +137,8 @@ export default class ParticleSystem extends IGameSystem {
             this.clearAllParticles();
         }
         
-        this.log(`Particle effects ${enabled ? 'enabled' : 'disabled'}`);
+        this.log(`Particle effects ${enabled ? 'enabled' : 'disabled'} - affects: Line Clear, Piece Lock, Tetris & Perfect Clear particles`);
+        console.log(`[ParticleSystem] Particle effects ${enabled ? 'enabled' : 'disabled'} - ParticleSystem has exclusive control`);
     }
 
     /**

@@ -203,8 +203,16 @@ export default class LineClearCoordinator extends IGameSystem {
     
     onAnimationComplete(data) {
         if (!this.activeClear) {
+            console.log('[LineClearCoordinator] onAnimationComplete called but activeClear is null - BUG!');
             return;
         }
+        
+        console.log('[LineClearCoordinator] onAnimationComplete - processing line clear', {
+            lines: this.activeClear.lines,
+            count: this.activeClear.count,
+            type: this.activeClear.type,
+            skipped: data.skipped || false
+        });
         // Remove lines from board (Legacy-compatible)
         if (this.gameBoardCore) {
             const removeResult = this.gameBoardCore.removeLines(this.activeClear.lines);

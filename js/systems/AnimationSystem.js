@@ -146,19 +146,17 @@ export default class AnimationSystem extends IGameSystem {
                 return;
             }
             
-            // Handle specific animation settings
+            // Handle specific animation settings (Clean Architecture: Each system handles its own)
             switch (setting) {
                 case 'animations':
                     this.setAnimationsEnabled(Boolean(value));
-                    break;
-                case 'particleEffects':
-                    this.setParticleEffectsEnabled(Boolean(value));
                     break;
                 case 'screenShake':
                     this.setScreenShakeEnabled(Boolean(value));
                     break;
                 default:
                     // Other graphics settings handled by other systems
+                    // particleEffects -> ParticleSystem, theme -> ThemeApplier, etc.
                     console.log(`[AnimationSystem] Graphics setting '${setting}' not handled by AnimationSystem`);
             }
             
@@ -180,7 +178,8 @@ export default class AnimationSystem extends IGameSystem {
             this.cancelAllAnimations();
         }
         
-        console.log(`[AnimationSystem] Animations ${enabled ? 'enabled' : 'disabled'}`);
+        console.log(`[AnimationSystem] Animations ${enabled ? 'enabled' : 'disabled'} - affects: Line Clear, Hard Drop animations`);
+        this.log(`Animations ${enabled ? 'enabled' : 'disabled'} - Line Clear & Hard Drop animations will ${enabled ? 'play' : 'be skipped'}`);
         
         // Emit event for UI update
         if (this.eventSystem) {
@@ -190,21 +189,7 @@ export default class AnimationSystem extends IGameSystem {
         }
     }
 
-    /**
-     * Enable/disable particle effects
-     */
-    setParticleEffectsEnabled(enabled) {
-        this.config.particleEffects = Boolean(enabled);
-        
-        console.log(`[AnimationSystem] Particle effects ${enabled ? 'enabled' : 'disabled'}`);
-        
-        // Emit event for UI update
-        if (this.eventSystem) {
-            this.eventSystem.emit('PARTICLE_EFFECTS_UPDATED', {
-                enabled: enabled
-            });
-        }
-    }
+    // REMOVED: setParticleEffectsEnabled() - ParticleSystem handles its own settings (Clean Architecture)
 
     /**
      * Enable/disable screen shake effects
@@ -286,6 +271,22 @@ export default class AnimationSystem extends IGameSystem {
      * Emits events instead of calling back into GameBoard
      */
     startLineClearAnimation(lines, context = {}) {
+        // ANIMATION GUARD: Check if animations are enabled
+        if (!this.config.animations) {
+            this.log('Animations disabled, skipping line clear animation');
+            // Still emit completion event for game flow continuity (CRITICAL: Match normal event structure)
+            if (this.eventSystem) {
+                this.eventSystem.emit('ANIMATION_LINE_CLEAR_COMPLETE', {
+                    lines: lines,
+                    count: lines.length, // CRITICAL FIX: Include count for LineClearCoordinator
+                    context: context,
+                    duration: 0, // CRITICAL FIX: Duration = 0 for skipped
+                    skipped: true
+                });
+            }
+            return true; // CRITICAL FIX: Return true for successful skip (not false = failed)
+        }
+
         if (this.state.lineClearActive) {
             this.log('Line clear animation already active, queuing request');
             this.state.animationQueue.push({ lines, context });
@@ -349,6 +350,23 @@ export default class AnimationSystem extends IGameSystem {
      * @param {Object} context - Additional context data
      */
     startHardDropAnimation(piece, startY, targetY, context = {}) {
+        // ANIMATION GUARD: Check if animations are enabled
+        if (!this.config.animations) {
+            this.log('Animations disabled, skipping hard drop animation');
+            // Immediately emit completion event for game flow continuity
+            if (this.eventSystem) {
+                this.eventSystem.emit('HARD_DROP_ANIMATION_COMPLETE', {
+                    piece: piece,
+                    finalY: targetY, // CRITICAL FIX: Use correct event structure
+                    dropDistance: targetY - startY, // CRITICAL FIX: Calculate drop distance
+                    duration: 0, // CRITICAL FIX: Duration = 0 for skipped
+                    context: context,
+                    skipped: true
+                });
+            }
+            return true; // CRITICAL FIX: Return true for successful skip (not false = failed)
+        }
+
         if (!piece || targetY <= startY) {
             console.log('AnimationSystem: Invalid hard drop animation parameters');
             this.log('Invalid hard drop animation parameters');
