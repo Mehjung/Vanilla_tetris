@@ -35,7 +35,8 @@
       "mcp__serena__think_about_collected_information",
       "mcp__serena__find_referencing_symbols",
       "mcp__serena__summarize_changes",
-      "Bash(touch:*)"
+      "Bash(touch:*)",
+      "Bash(npm test:*)"
     ],
     "deny": []
   },

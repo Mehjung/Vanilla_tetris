@@ -98,6 +98,7 @@ export default class GameOrchestrator extends IGameSystem {
         this.uiFacade = this.getDependency('UIFacade');
         this.notificationManager = this.getDependency('NotificationManager');
         this.lineClearCoordinator = this.getDependency('LineClearCoordinator');
+        this.uiUpdateCoordinator = this.getDependency('UIUpdateCoordinator');
     }
 
     setupEventSystem() {
@@ -186,8 +187,8 @@ export default class GameOrchestrator extends IGameSystem {
         this.isRunning = true;
         await this.startGameLoop();
         
-        // Emit initial UI update
-        this.eventSystem?.emit('UI_UPDATE', this.getGameState());
+        // Emit initial UI update via coordinator
+        this.uiUpdateCoordinator?.scheduleUIUpdate('GameOrchestrator', this.getGameState(), 'normal');
         
         // Welcome message moved to Bootstrap after loading screen is hidden
     }
@@ -250,7 +251,7 @@ export default class GameOrchestrator extends IGameSystem {
             this.metricsUpdateTimer = (this.metricsUpdateTimer || 0) + this.deltaTime;
             if (this.metricsUpdateTimer >= 500) { // Update every 500ms
                 this.metricsUpdateTimer = 0;
-                this.eventSystem?.emit('UI_UPDATE', this.getGameState());
+                this.uiUpdateCoordinator?.scheduleUIUpdate('GameOrchestrator', this.getGameState(), 'low');
             }
         } else {
         }
@@ -443,7 +444,7 @@ export default class GameOrchestrator extends IGameSystem {
         
         // 🔧 FIX: Use actual game state instead of hard-coded values
         const currentGameState = this.getGameState();
-        this.eventSystem?.emit('UI_UPDATE', currentGameState);
+        this.uiUpdateCoordinator?.scheduleUIUpdate('GameOrchestrator', currentGameState, 'normal');
         
         // Show welcome message like initial load
         this.showWelcomeMessage();

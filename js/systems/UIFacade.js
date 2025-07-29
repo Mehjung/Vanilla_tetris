@@ -384,23 +384,20 @@ export default class UIFacade extends IGameSystem {
 
     initializeUIState() {
         // 🔧 CLEAN ARCHITECTURE: No hard-coded values, wait for actual game state
-        this.currentGameData = null; // Will be set by first UI_UPDATE event
+        this.currentGameData = null; // Will be set by UIUpdateCoordinator calls
     }
 
     setupEventListeners() {
-        // Listen for UI updates from GameOrchestrator (COORDINATED architecture)
+        // NOTE: UI_UPDATE and GAME_STATE_UPDATE event listeners removed
+        // UIUpdateCoordinator now calls updateGameStats() directly for better performance
+        // This eliminates race conditions and enables 60fps batching
+        
         if (this.eventSystem) {
-            this.eventSystem.on('UI_UPDATE', (gameData) => {
-                this.updateGameStats(gameData);
-            });
-
-            // LEGACY: Also listen to old GAME_STATE_UPDATE for compatibility
-            this.eventSystem.on('GAME_STATE_UPDATE', (gameData) => {
-                this.updateGameStats(gameData);
-            });
+            // REMOVED: this.eventSystem.on('UI_UPDATE') - handled by UIUpdateCoordinator
+            // REMOVED: this.eventSystem.on('GAME_STATE_UPDATE') - handled by UIUpdateCoordinator
             
             // REMOVED: Direct PIECE_SPAWNED listener to eliminate Canvas conflicts
-            // UIFacade will receive updates through GameOrchestrator coordination instead
+            // UIFacade will receive updates through UIUpdateCoordinator coordination instead
 
             // REMOVED: Game state events to eliminate race conditions
             // UIFacade should NOT listen to game state events directly

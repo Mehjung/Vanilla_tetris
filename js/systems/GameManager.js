@@ -59,6 +59,9 @@ class GameManager extends IGameSystem {
         this.storageSystem = this.dependentSystems.StorageSystem;
         this.eventSystem = this.systemFactory.eventSystem;
         
+        // Get UIUpdateCoordinator as optional dependency
+        this.uiUpdateCoordinator = await this.getOptionalSystem('UIUpdateCoordinator');
+        
         // Load configuration
         const gameConfig = this.configManager.getSystemConfig('game');
         this.gameState.fallSpeed = gameConfig.fallSpeed || 1000;
@@ -462,15 +465,24 @@ class GameManager extends IGameSystem {
 
     /**
      * Emit UI update with current game state
+     * Uses UIUpdateCoordinator for batching if available, falls back to event system
      */
     emitUIUpdate() {
-        this.eventSystem.emit('GAME_STATE_UPDATE', {
+        const updateData = {
             score: this.gameState.score,
             lines: this.gameState.lines,
             level: this.gameState.level,
             status: this.gameState.status,
             statistics: this.statistics
-        });
+        };
+
+        // Use UIUpdateCoordinator for batched updates if available
+        if (this.uiUpdateCoordinator && this.uiUpdateCoordinator.scheduleUIUpdate) {
+            this.uiUpdateCoordinator.scheduleUIUpdate('GameManager', updateData, 'high');
+        } else {
+            // Fallback to direct event emission
+            this.eventSystem.emit('GAME_STATE_UPDATE', updateData);
+        }
     }
 
     // === Internal Methods ===
