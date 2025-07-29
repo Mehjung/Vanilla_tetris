@@ -40,7 +40,10 @@
       "mcp__playwright__browser_wait_for",
       "mcp__playwright__browser_close",
       "Bash(cd:*)",
-      "mcp__playwright__browser_console_messages"
+      "mcp__playwright__browser_console_messages",
+      "Bash(cp:*)",
+      "Bash(npm start)",
+      "Bash(npm run:*)"
     ],
     "deny": []
   },

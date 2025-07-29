@@ -101,6 +101,9 @@ class TetrisGameApplication {
     const { default: GameOrchestrator } = await import(
       "../systems/GameOrchestrator.js"
     );
+    const { default: ParticleSystem } = await import(
+      "../systems/ParticleSystem.js"
+    );
 
     // Register all systems with dependencies
     this.systemFactory.registerSystem("EventSystem", EventSystem, []);
@@ -132,6 +135,10 @@ class TetrisGameApplication {
       "AnimationSystem",
     ]);
     this.systemFactory.registerSystem("ThemeApplier", ThemeApplier, []);
+    this.systemFactory.registerSystem("ParticleSystem", ParticleSystem, [
+      "CanvasRenderer",
+      "ThemeApplier"
+    ]);
     this.systemFactory.registerSystem(
       "CoordinatesCalculator",
       CoordinatesCalculator,
@@ -184,6 +191,7 @@ class TetrisGameApplication {
       "UIUpdateCoordinator",
       "SettingsManager",
       "InputSystem",
+      "ParticleSystem",
     ]);
   }
 
@@ -211,6 +219,7 @@ class TetrisGameApplication {
       "LineClearCoordinator",
       "UIUpdateCoordinator",
       "SettingsManager",
+      "ParticleSystem",
     ];
 
     for (const systemName of systemNames) {

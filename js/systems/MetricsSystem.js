@@ -20,6 +20,12 @@ export default class MetricsSystem extends IGameSystem {
         
         // Settings API integration
         this.fpsDisplayEnabled = false; // Default disabled
+        
+        // FPS monitoring properties
+        this.fpsMonitoringActive = false;
+        this.fpsFrameCount = 0;
+        this.fpsLastTime = 0;
+        this.fpsValues = [];
     }
 
     async onInitialize() {
@@ -227,13 +233,135 @@ export default class MetricsSystem extends IGameSystem {
      * Update FPS display visibility
      */
     updateFPSDisplay() {
-        // FPS display implementation would go here
-        // For now, just log the state change
+        const fpsElement = document.getElementById('fps-display-overlay');
+        
         if (this.fpsDisplayEnabled) {
             console.log('[MetricsSystem] FPS display should be visible');
+            
+            // Create FPS display element if it doesn't exist
+            if (!fpsElement) {
+                this.createFPSDisplayElement();
+            } else {
+                fpsElement.style.display = 'block';
+            }
+            
+            // Start FPS monitoring if not already running
+            if (!this.fpsMonitoringActive) {
+                this.startFPSMonitoring();
+            }
         } else {
             console.log('[MetricsSystem] FPS display should be hidden');
+            
+            if (fpsElement) {
+                fpsElement.style.display = 'none';
+            }
+            
+            // Stop FPS monitoring
+            this.stopFPSMonitoring();
         }
+    }
+
+    /**
+     * Create FPS display overlay element
+     */
+    createFPSDisplayElement() {
+        const fpsElement = document.createElement('div');
+        fpsElement.id = 'fps-display-overlay';
+        fpsElement.style.cssText = `
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #00ff00;
+            padding: 8px 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 4px;
+            z-index: 10000;
+            user-select: none;
+            pointer-events: none;
+            border: 1px solid rgba(0, 255, 0, 0.3);
+        `;
+        fpsElement.textContent = 'FPS: --';
+        
+        document.body.appendChild(fpsElement);
+        console.log('[MetricsSystem] FPS display element created');
+    }
+
+    /**
+     * Start FPS monitoring
+     */
+    startFPSMonitoring() {
+        if (this.fpsMonitoringActive) return;
+        
+        this.fpsMonitoringActive = true;
+        this.fpsFrameCount = 0;
+        this.fpsLastTime = performance.now();
+        this.fpsValues = [];
+        
+        const updateFPS = () => {
+            if (!this.fpsMonitoringActive) return;
+            
+            const currentTime = performance.now();
+            this.fpsFrameCount++;
+            
+            // Update FPS every 500ms
+            if (currentTime - this.fpsLastTime >= 500) {
+                const deltaTime = currentTime - this.fpsLastTime;
+                const fps = Math.round((this.fpsFrameCount * 1000) / deltaTime);
+                
+                // Store FPS values for averaging (keep last 10 readings)
+                this.fpsValues.push(fps);
+                if (this.fpsValues.length > 10) {
+                    this.fpsValues.shift();
+                }
+                
+                // Calculate average FPS
+                const avgFPS = Math.round(this.fpsValues.reduce((a, b) => a + b, 0) / this.fpsValues.length);
+                
+                // Update display
+                this.updateFPSDisplayValue(fps, avgFPS);
+                
+                // Reset counters
+                this.fpsFrameCount = 0;
+                this.fpsLastTime = currentTime;
+            }
+            
+            requestAnimationFrame(updateFPS);
+        };
+        
+        requestAnimationFrame(updateFPS);
+        console.log('[MetricsSystem] FPS monitoring started');
+    }
+
+    /**
+     * Stop FPS monitoring
+     */
+    stopFPSMonitoring() {
+        this.fpsMonitoringActive = false;
+        console.log('[MetricsSystem] FPS monitoring stopped');
+    }
+
+    /**
+     * Update FPS display value
+     */
+    updateFPSDisplayValue(currentFPS, avgFPS) {
+        const fpsElement = document.getElementById('fps-display-overlay');
+        if (!fpsElement) return;
+        
+        // Color code based on FPS performance
+        let color = '#00ff00'; // Green for good FPS (60+)
+        if (currentFPS < 30) {
+            color = '#ff0000'; // Red for poor FPS
+        } else if (currentFPS < 45) {
+            color = '#ffaa00'; // Orange for mediocre FPS
+        } else if (currentFPS < 55) {
+            color = '#ffff00'; // Yellow for decent FPS
+        }
+        
+        fpsElement.style.color = color;
+        fpsElement.textContent = `FPS: ${currentFPS} (${avgFPS})`;
     }
 
     // === Game Session Management ===

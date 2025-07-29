@@ -217,6 +217,27 @@ export default class LineClearCoordinator extends IGameSystem {
                         points: this.calculatePoints(this.activeClear),
                         clearType: this.activeClear.type
                     });
+                    
+                    // Check for Tetris achievement (4 lines cleared)
+                    if (this.activeClear.count === 4) {
+                        this.eventSystem.emit('TETRIS_ACHIEVED', {
+                            lines: this.activeClear.lines,
+                            count: this.activeClear.count,
+                            type: 'Tetris'
+                        });
+                        console.log('[LineClearCoordinator] TETRIS_ACHIEVED event emitted');
+                    }
+                    
+                    // Check for Perfect Clear (board completely empty)
+                    const filledCells = this.gameBoardCore.countFilledCells();
+                    if (filledCells === 0) {
+                        this.eventSystem.emit('PERFECT_CLEAR_ACHIEVED', {
+                            lines: this.activeClear.lines,
+                            count: this.activeClear.count,  
+                            type: 'Perfect Clear'
+                        });
+                        console.log('[LineClearCoordinator] PERFECT_CLEAR_ACHIEVED event emitted');
+                    }
                 } else {
                 }
             } else {

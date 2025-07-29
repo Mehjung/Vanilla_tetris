@@ -90,6 +90,7 @@ export default class AnimationSystem extends IGameSystem {
         this.eventSystem.on('GAME_STATE_CHANGE', (data) => {
             if (data.newState === 'paused' || data.newState === 'gameOver') {
                 this.cancelAllAnimations();
+                this.stopScreenShake(); // Stop screen shake on pause/game over
             }
         });
 
@@ -97,6 +98,36 @@ export default class AnimationSystem extends IGameSystem {
         this.eventSystem.on('SETTING_CHANGED', (data) => {
             if (data.category === 'graphics') {
                 this.handleGraphicsSettingChanged(data);
+            }
+        });
+
+        // Listen for game events that trigger screen shake
+        this.eventSystem.on('ANIMATION_LINE_CLEAR_START', (data) => {
+            if (this.screenShakeEnabled) {
+                // Screen shake intensity based on lines cleared
+                const intensity = Math.min(2.0, data.count * 0.5);
+                this.triggerScreenShake(intensity, 150);
+            }
+        });
+
+        this.eventSystem.on('PIECE_LOCKED', (data) => {
+            if (this.screenShakeEnabled && data.isHardDrop) {
+                // Light shake for hard drops
+                this.triggerScreenShake(0.3, 100);
+            }
+        });
+
+        this.eventSystem.on('TETRIS_ACHIEVED', (data) => {
+            if (this.screenShakeEnabled) {
+                // Strong shake for tetris
+                this.triggerScreenShake(2.0, 300);
+            }
+        });
+
+        this.eventSystem.on('PERFECT_CLEAR_ACHIEVED', (data) => {
+            if (this.screenShakeEnabled) {
+                // Very strong shake for perfect clear
+                this.triggerScreenShake(2.5, 400);
             }
         });
     }
@@ -181,6 +212,11 @@ export default class AnimationSystem extends IGameSystem {
     setScreenShakeEnabled(enabled) {
         this.screenShakeEnabled = Boolean(enabled);
         
+        // If disabling, stop any active screen shake
+        if (!enabled) {
+            this.stopScreenShake();
+        }
+        
         console.log(`[AnimationSystem] Screen shake ${enabled ? 'enabled' : 'disabled'}`);
         
         // Emit event for UI update
@@ -188,6 +224,60 @@ export default class AnimationSystem extends IGameSystem {
             this.eventSystem.emit('SCREEN_SHAKE_UPDATED', {
                 enabled: enabled
             });
+        }
+    }
+
+    /**
+     * Trigger screen shake effect
+     */
+    triggerScreenShake(intensity = 1.0, duration = 200) {
+        if (!this.screenShakeEnabled) return;
+
+        const gameCanvas = document.getElementById('game-canvas');
+        if (!gameCanvas) return;
+
+        // Calculate shake parameters
+        const maxOffset = Math.min(10, intensity * 8);
+        const startTime = performance.now();
+        
+        // Store original transform to restore later
+        const originalTransform = gameCanvas.style.transform || '';
+        
+        const shakeAnimation = (currentTime) => {
+            const elapsed = currentTime - startTime;
+            const progress = elapsed / duration;
+            
+            if (progress >= 1.0) {
+                // Shake complete - restore original position
+                gameCanvas.style.transform = originalTransform;
+                return;
+            }
+            
+            // Calculate shake offset with decay
+            const decay = 1 - progress;
+            const offsetX = (Math.random() - 0.5) * maxOffset * decay;
+            const offsetY = (Math.random() - 0.5) * maxOffset * decay;
+            
+            // Apply shake transform
+            gameCanvas.style.transform = `${originalTransform} translate(${offsetX}px, ${offsetY}px)`;
+            
+            // Continue animation
+            requestAnimationFrame(shakeAnimation);
+        };
+        
+        // Start shake animation
+        requestAnimationFrame(shakeAnimation);
+        
+        console.log(`[AnimationSystem] Screen shake triggered (intensity: ${intensity}, duration: ${duration}ms)`);
+    }
+
+    /**
+     * Stop any active screen shake
+     */
+    stopScreenShake() {
+        const gameCanvas = document.getElementById('game-canvas');
+        if (gameCanvas) {
+            gameCanvas.style.transform = '';
         }
     }
 
