@@ -105,9 +105,15 @@ export default class SettingsManager extends IGameSystem {
 
             // Setup event listeners (UI only)
             this.setupEventListeners();
+            
+            // Setup Settings UI integration (Frontend)
+            this.setupSettingsUIListeners();
 
             // Apply initial settings
             this.applySettings(this.currentSettings);
+            
+            // Load settings into UI
+            this.loadAllSettingsIntoUI();
 
             this.log('SettingsManager initialized successfully (Pure UI Component)');
         } catch (error) {
@@ -209,6 +215,472 @@ export default class SettingsManager extends IGameSystem {
         } catch (error) {
             this.error('Failed to setup event listeners:', error);
             throw error;
+        }
+    }
+
+    /**
+     * Setup Settings UI Event Listeners - Frontend Integration
+     */
+    setupSettingsUIListeners() {
+        try {
+            // Controls Tab: Key binding interface
+            this.setupControlsTabListeners();
+            
+            // Gameplay Tab: Checkboxes and radio buttons
+            this.setupGameplayTabListeners();
+            
+            // Graphics Tab: Theme selector and toggles
+            this.setupGraphicsTabListeners();
+            
+            this.log('Settings UI listeners initialized');
+        } catch (error) {
+            this.error('Failed to setup settings UI listeners:', error);
+        }
+    }
+
+    /**
+     * Controls Tab: Key Binding Interface
+     */
+    setupControlsTabListeners() {
+        // Get all key binding buttons
+        const keyBindButtons = document.querySelectorAll('.key-bind');
+        
+        keyBindButtons.forEach(button => {
+            const action = button.dataset.action;
+            if (!action) return;
+            
+            // Click to start key capture
+            button.addEventListener('click', (e) => {
+                e.preventDefault();
+                this.startKeyCapture(button, action);
+            });
+        });
+        
+        // Reset to defaults button (if exists)
+        const resetButton = document.getElementById('reset-controls');
+        if (resetButton) {
+            resetButton.addEventListener('click', () => {
+                this.resetControlsToDefaults();
+            });
+        }
+    }
+
+    /**
+     * Start key capture mode for control binding
+     */
+    startKeyCapture(button, action) {
+        // Visual feedback: capturing mode
+        button.textContent = 'Press key...';
+        button.classList.add('capturing');
+        button.disabled = true;
+        
+        // Store original values for cancellation
+        const originalText = button.getAttribute('data-original-key') || button.textContent;
+        
+        // Key capture handler
+        const captureHandler = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            const keyCode = event.code;
+            
+            // Cancel on Escape
+            if (keyCode === 'Escape') {
+                this.cancelKeyCapture(button, originalText);
+                document.removeEventListener('keydown', captureHandler, true);
+                return;
+            }
+            
+            // Validate key and check for conflicts
+            this.processKeyCaptureResult(button, action, keyCode, originalText);
+            document.removeEventListener('keydown', captureHandler, true);
+        };
+        
+        // Capture next keydown (using capture phase for priority)
+        document.addEventListener('keydown', captureHandler, true);
+        
+        // Auto-cancel after 10 seconds
+        setTimeout(() => {
+            if (button.classList.contains('capturing')) {
+                this.cancelKeyCapture(button, originalText);
+                document.removeEventListener('keydown', captureHandler, true);
+            }
+        }, 10000);
+    }
+
+    /**
+     * Process captured key and update binding
+     */
+    async processKeyCaptureResult(button, action, keyCode, originalText) {
+        try {
+            // Check for conflicts using InputSystem API
+            const inputSystem = this.systemFactory.getSystem('InputSystem');
+            if (!inputSystem) {
+                throw new Error('InputSystem not available');
+            }
+            
+            const validation = inputSystem.validateKeyBinding(keyCode, action);
+            
+            if (!validation.valid) {
+                // Show conflict error
+                this.showKeyConflictError(button, keyCode, validation.conflict, originalText);
+                return;
+            }
+            
+            // Update setting through SettingsManager
+            const success = await this.handleSettingChange('controls', action, keyCode);
+            
+            if (success) {
+                // Update UI with new key
+                const keyDisplay = this.formatKeyForDisplay(keyCode);
+                button.textContent = keyDisplay;
+                button.setAttribute('data-original-key', keyDisplay);
+                button.classList.remove('capturing');
+                button.classList.add('updated');
+                button.disabled = false;
+                
+                // Brief success animation
+                setTimeout(() => {
+                    button.classList.remove('updated');
+                }, 1000);
+                
+                this.log(`Key binding updated: ${action} -> ${keyCode}`);
+            } else {
+                throw new Error('Failed to save key binding');
+            }
+            
+        } catch (error) {
+            this.error('Key capture failed:', error);
+            this.cancelKeyCapture(button, originalText);
+        }
+    }
+
+    /**
+     * Cancel key capture and restore original state
+     */
+    cancelKeyCapture(button, originalText) {
+        button.textContent = originalText;
+        button.classList.remove('capturing');
+        button.disabled = false;
+    }
+
+    /**
+     * Show key conflict error with user-friendly message
+     */
+    showKeyConflictError(button, keyCode, conflictCommand, originalText) {
+        const keyDisplay = this.formatKeyForDisplay(keyCode);
+        button.textContent = `${keyDisplay} conflicts!`;
+        button.classList.remove('capturing');
+        button.classList.add('error');
+        
+        // Show error temporarily then restore original
+        setTimeout(() => {
+            button.textContent = originalText;
+            button.classList.remove('error');
+            button.disabled = false;
+        }, 2000);
+        
+        // Optional: Show notification about conflict
+        if (this.notificationManager) {
+            this.notificationManager.showError(`Key ${keyDisplay} is already assigned to ${conflictCommand}`);
+        }
+    }
+
+    /**
+     * Format key code for user-friendly display
+     */
+    formatKeyForDisplay(keyCode) {
+        const keyMap = {
+            'Space': 'Space',
+            'ArrowLeft': '←',
+            'ArrowRight': '→', 
+            'ArrowUp': '↑',
+            'ArrowDown': '↓',
+            'KeyA': 'A',
+            'KeyB': 'B',
+            'KeyC': 'C',
+            'KeyD': 'D',
+            'KeyE': 'E',
+            'KeyF': 'F',
+            'KeyG': 'G',
+            'KeyH': 'H',
+            'KeyI': 'I',
+            'KeyJ': 'J',
+            'KeyK': 'K',
+            'KeyL': 'L',
+            'KeyM': 'M',
+            'KeyN': 'N',
+            'KeyO': 'O',
+            'KeyP': 'P',
+            'KeyQ': 'Q',
+            'KeyR': 'R',
+            'KeyS': 'S',
+            'KeyT': 'T',
+            'KeyU': 'U',
+            'KeyV': 'V',
+            'KeyW': 'W',
+            'KeyX': 'X',
+            'KeyY': 'Y',
+            'KeyZ': 'Z',
+            'Escape': 'ESC',
+            'Enter': 'Enter',
+            'ShiftLeft': 'L-Shift',
+            'ShiftRight': 'R-Shift'
+        };
+        
+        return keyMap[keyCode] || keyCode.replace('Key', '').replace('Digit', '');
+    }
+
+    /**
+     * Reset all controls to defaults
+     */
+    async resetControlsToDefaults() {
+        try {
+            const inputSystem = this.systemFactory.getSystem('InputSystem');
+            if (!inputSystem) {
+                throw new Error('InputSystem not available');
+            }
+            
+            const success = await inputSystem.resetToDefaults();
+            
+            if (success) {
+                // Refresh all key binding buttons
+                this.loadControlsSettings();
+                
+                if (this.notificationManager) {
+                    this.notificationManager.showStatus('Controls reset to defaults', 'success');
+                }
+            } else {
+                throw new Error('Failed to reset controls');
+            }
+            
+        } catch (error) {
+            this.error('Failed to reset controls:', error);
+            if (this.notificationManager) {
+                this.notificationManager.showError('Failed to reset controls');
+            }
+        }
+    }
+
+    /**
+     * Load current control settings into UI
+     */
+    loadControlsSettings() {
+        try {
+            const inputSystem = this.systemFactory.getSystem('InputSystem');
+            if (!inputSystem) return;
+            
+            // Update all key binding buttons with current settings
+            const keyBindButtons = document.querySelectorAll('.key-bind');
+            keyBindButtons.forEach(button => {
+                const action = button.dataset.action;
+                if (!action) return;
+                
+                const currentKey = inputSystem.getKeyBindingForAction(action);
+                if (currentKey) {
+                    const keyDisplay = this.formatKeyForDisplay(currentKey);
+                    button.textContent = keyDisplay;
+                    button.setAttribute('data-original-key', keyDisplay);
+                }
+            });
+            
+        } catch (error) {
+            this.error('Failed to load controls settings:', error);
+        }
+    }
+
+    /**
+     * Gameplay Tab: Checkboxes and Radio Buttons
+     */
+    setupGameplayTabListeners() {
+        try {
+            // Ghost Piece (shadowPiece setting)
+            const ghostPieceCheckbox = document.getElementById('ghost-piece');
+            if (ghostPieceCheckbox) {
+                ghostPieceCheckbox.addEventListener('change', (e) => {
+                    this.handleSettingChange('gameplay', 'shadowPiece', e.target.checked);
+                });
+            }
+            
+            // Hold Enabled
+            const holdEnabledCheckbox = document.getElementById('hold-enabled');
+            if (holdEnabledCheckbox) {
+                holdEnabledCheckbox.addEventListener('change', (e) => {
+                    this.handleSettingChange('gameplay', 'holdEnabled', e.target.checked);
+                });
+            }
+            
+            // Next Pieces (radio buttons)
+            const nextPiecesRadios = document.querySelectorAll('input[name="next-pieces"]');
+            nextPiecesRadios.forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        const count = parseInt(e.target.value);
+                        this.handleSettingChange('gameplay', 'nextPieces', count);
+                    }
+                });
+            });
+            
+            // Lock Delay (slider/input)
+            const lockDelayInput = document.getElementById('lock-delay');
+            if (lockDelayInput) {
+                lockDelayInput.addEventListener('change', (e) => {
+                    const delay = parseInt(e.target.value);
+                    this.handleSettingChange('gameplay', 'lockDelay', delay);
+                });
+            }
+            
+        } catch (error) {
+            this.error('Failed to setup gameplay tab listeners:', error);
+        }
+    }
+
+    /**
+     * Graphics Tab: Theme Selector and Toggles
+     */
+    setupGraphicsTabListeners() {
+        try {
+            // Theme Selector
+            const themeSelect = document.getElementById('theme-select');
+            if (themeSelect) {
+                themeSelect.addEventListener('change', (e) => {
+                    this.handleSettingChange('graphics', 'theme', e.target.value);
+                });
+            }
+            
+            // Particle Effects
+            const particleEffectsCheckbox = document.getElementById('particle-effects');
+            if (particleEffectsCheckbox) {
+                particleEffectsCheckbox.addEventListener('change', (e) => {
+                    this.handleSettingChange('graphics', 'particleEffects', e.target.checked);
+                });
+            }
+            
+            // Screen Shake
+            const screenShakeCheckbox = document.getElementById('screen-shake');
+            if (screenShakeCheckbox) {
+                screenShakeCheckbox.addEventListener('change', (e) => {
+                    this.handleSettingChange('graphics', 'screenShake', e.target.checked);
+                });
+            }
+            
+            // Animations
+            const animationsCheckbox = document.getElementById('animations');
+            if (animationsCheckbox) {
+                animationsCheckbox.addEventListener('change', (e) => {
+                    this.handleSettingChange('graphics', 'animations', e.target.checked);
+                });
+            }
+            
+            // FPS Display
+            const fpsDisplayCheckbox = document.getElementById('fps-display');
+            if (fpsDisplayCheckbox) {
+                fpsDisplayCheckbox.addEventListener('change', (e) => {
+                    this.handleSettingChange('graphics', 'fpsDisplay', e.target.checked);
+                });
+            }
+            
+        } catch (error) {
+            this.error('Failed to setup graphics tab listeners:', error);
+        }
+    }
+
+    /**
+     * Load current settings into all UI tabs
+     */
+    loadAllSettingsIntoUI() {
+        try {
+            // Load controls settings
+            this.loadControlsSettings();
+            
+            // Load gameplay settings
+            this.loadGameplaySettings();
+            
+            // Load graphics settings  
+            this.loadGraphicsSettings();
+            
+            this.log('All settings loaded into UI');
+        } catch (error) {
+            this.error('Failed to load settings into UI:', error);
+        }
+    }
+
+    /**
+     * Load gameplay settings into UI
+     */
+    loadGameplaySettings() {
+        try {
+            const gameplaySettings = this.currentSettings.gameplay || {};
+            
+            // Ghost Piece
+            const ghostPieceCheckbox = document.getElementById('ghost-piece');
+            if (ghostPieceCheckbox) {
+                ghostPieceCheckbox.checked = gameplaySettings.shadowPiece !== false;
+            }
+            
+            // Hold Enabled
+            const holdEnabledCheckbox = document.getElementById('hold-enabled');
+            if (holdEnabledCheckbox) {
+                holdEnabledCheckbox.checked = gameplaySettings.holdEnabled !== false;
+            }
+            
+            // Next Pieces
+            const nextPiecesCount = gameplaySettings.nextPieces || 3;
+            const nextPiecesRadio = document.querySelector(`input[name="next-pieces"][value="${nextPiecesCount}"]`);
+            if (nextPiecesRadio) {
+                nextPiecesRadio.checked = true;
+            }
+            
+            // Lock Delay
+            const lockDelayInput = document.getElementById('lock-delay');
+            if (lockDelayInput) {
+                lockDelayInput.value = gameplaySettings.lockDelay || 500;
+            }
+            
+        } catch (error) {
+            this.error('Failed to load gameplay settings:', error);
+        }
+    }
+
+    /**
+     * Load graphics settings into UI
+     */
+    loadGraphicsSettings() {
+        try {
+            const graphicsSettings = this.currentSettings.graphics || {};
+            
+            // Theme
+            const themeSelect = document.getElementById('theme-select');
+            if (themeSelect) {
+                themeSelect.value = graphicsSettings.theme || 'classic';
+            }
+            
+            // Particle Effects
+            const particleEffectsCheckbox = document.getElementById('particle-effects');
+            if (particleEffectsCheckbox) {
+                particleEffectsCheckbox.checked = graphicsSettings.particleEffects !== false;
+            }
+            
+            // Screen Shake
+            const screenShakeCheckbox = document.getElementById('screen-shake');
+            if (screenShakeCheckbox) {
+                screenShakeCheckbox.checked = graphicsSettings.screenShake !== false;
+            }
+            
+            // Animations
+            const animationsCheckbox = document.getElementById('animations');
+            if (animationsCheckbox) {
+                animationsCheckbox.checked = graphicsSettings.animations !== false;
+            }
+            
+            // FPS Display
+            const fpsDisplayCheckbox = document.getElementById('fps-display');
+            if (fpsDisplayCheckbox) {
+                fpsDisplayCheckbox.checked = graphicsSettings.fpsDisplay === true;
+            }
+            
+        } catch (error) {
+            this.error('Failed to load graphics settings:', error);
         }
     }
 

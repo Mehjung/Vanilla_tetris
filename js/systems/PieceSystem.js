@@ -317,6 +317,9 @@ export default class PieceSystem extends IGameSystem {
         // Spawn position
         this.spawnPosition = { x: 4, y: 0 };
         
+        // Settings (Gaming Industry Standard: Direct property access)
+        this.shadowPieceEnabled = true; // Default: enabled
+        
         // Performance tracking
         this.pieceStats = {
             piecesSpawned: 0,
@@ -396,28 +399,23 @@ export default class PieceSystem extends IGameSystem {
     /**
      * Handle gameplay setting changes (Clean Architecture - Business Logic Owner)
      */
-    handleGameplaySettingChanged(data) {
+    async handleGameplaySettingChanged(data) {
         try {
             const { setting, value } = data;
             console.log(`[PieceSystem] Gameplay setting changed: ${setting} = ${value}`);
             
-            // Validate input data (P2: VALIDATE_ALL)
-            if (!setting || typeof setting !== 'string') {
-                console.error('[PieceSystem] Invalid setting name:', setting);
-                return;
-            }
-            
-            // Handle specific gameplay settings
+            // Apply setting to appropriate PieceSystem component
             switch (setting) {
                 case 'nextPieces':
-                    this.setPreviewCount(parseInt(value) || 0);
+                    this.setPreviewCount(parseInt(value) || 3);
                     break;
                 case 'holdEnabled':
                     this.setHoldEnabled(Boolean(value));
                     break;
                 case 'shadowPiece':
-                    // Ghost piece is handled by CanvasRenderer, just log for now
-                    console.log(`[PieceSystem] Ghost piece setting: ${value}`);
+                    // Store shadow piece setting (used by CanvasRenderer)
+                    this.shadowPieceEnabled = Boolean(value);
+                    console.log(`[PieceSystem] Shadow piece ${this.shadowPieceEnabled ? 'enabled' : 'disabled'}`);
                     break;
                 case 'lockDelay':
                     this.setLockDelay(parseInt(value) || 500);

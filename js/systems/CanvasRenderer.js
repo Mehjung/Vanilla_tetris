@@ -627,8 +627,11 @@ class CanvasRenderer extends IGameSystem {
     }
 
     renderGhostPiece() {
-        if (!this.pieceSystem) return;
-
+        // GAMING BEST PRACTICE: Direct synchronous check for 60fps performance
+        if (!this.pieceSystem?.shadowPieceEnabled) {
+            return; // Ghost piece disabled via settings
+        }
+        
         // FIXED: Only hide ghost piece during active hard drop animation
         // Allow ghost piece during line clears and other animations
         if (this.hardDropAnimation && this.hardDropAnimation.active) {
