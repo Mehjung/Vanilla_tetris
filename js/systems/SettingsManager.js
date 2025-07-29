@@ -16,8 +16,6 @@ export default class SettingsManager extends IGameSystem {
         this.modalState = SettingsManager.MODAL_STATES.CLOSED;
         this.isModalOpen = false;
         this.activeTab = 'gameplay';
-        this.wasGamePaused = false;
-        this.previousGameState = null;
 
         // DOM element references (lazy-loaded)
         this.modalElement = null;
@@ -34,15 +32,11 @@ export default class SettingsManager extends IGameSystem {
         this.debounceTimer = null;
         this.debounceDelay = 150; // Prevent setting spam
 
-        // System references (set during initialization)
+        // System references (only UI-related dependencies)
         this.uiFacade = null;
         this.configManager = null;
         this.storageSystem = null;
         this.uiUpdateCoordinator = null;
-        this.gameOrchestrator = null;
-        this.gameManager = null;
-        this.inputSystem = null;
-        this.eventSystem = null;
     }
     /**
      * Settings modal state enumeration
@@ -94,16 +88,13 @@ export default class SettingsManager extends IGameSystem {
      */
     async onInitialize() {
         try {
-            // Get required dependencies
+            // Get required UI dependencies only (Clean Architecture)
             this.uiFacade = this.getDependency('UIFacade');
             this.configManager = this.getDependency('ConfigManager');
             this.storageSystem = this.getDependency('StorageSystem');
             this.uiUpdateCoordinator = this.getDependency('UIUpdateCoordinator');
 
-            // Get optional dependencies through SystemFactory
-            this.gameOrchestrator = await this.getOptionalSystem('GameOrchestrator');
-            this.gameManager = await this.getOptionalSystem('GameManager');
-            this.inputSystem = await this.getOptionalSystem('InputSystem');
+            // Get EventSystem for Clean Architecture communication
             this.eventSystem = this.systemFactory.eventSystem;
 
             // Initialize DOM elements
@@ -112,13 +103,13 @@ export default class SettingsManager extends IGameSystem {
             // Load settings from storage
             await this.loadSettings();
 
-            // Setup event listeners
+            // Setup event listeners (UI only)
             this.setupEventListeners();
 
             // Apply initial settings
             this.applySettings(this.currentSettings);
 
-            this.log('SettingsManager initialized successfully');
+            this.log('SettingsManager initialized successfully (Pure UI Component)');
         } catch (error) {
             this.error('Failed to initialize SettingsManager:', error);
             throw error;
@@ -181,34 +172,39 @@ export default class SettingsManager extends IGameSystem {
      */
     setupEventListeners() {
         try {
-            // Settings button listeners
+            // Settings button listeners - EMIT EVENTS (Clean Architecture)
             const settingsBtn = document.getElementById('settings-btn');
             const pauseSettingsBtn = document.getElementById('settings-pause-btn');
             const closeBtn = document.getElementById('close-settings');
 
             if (settingsBtn) {
-                settingsBtn.addEventListener('click', () => this.openModal());
+                settingsBtn.addEventListener('click', () => {
+                    // Clean Architecture: Emit event → GameOrchestrator handles
+                    this.eventSystem?.emit('SETTINGS_BUTTON_CLICKED', { source: 'header-button' });
+                });
             }
             if (pauseSettingsBtn) {
-                pauseSettingsBtn.addEventListener('click', () => this.openModal());
+                pauseSettingsBtn.addEventListener('click', () => {
+                    // Clean Architecture: Emit event → GameOrchestrator handles  
+                    this.eventSystem?.emit('SETTINGS_BUTTON_CLICKED', { source: 'pause-button' });
+                });
             }
             if (closeBtn) {
-                closeBtn.addEventListener('click', () => this.closeModal());
+                closeBtn.addEventListener('click', () => {
+                    // Clean Architecture: Emit event → GameOrchestrator handles
+                    this.eventSystem?.emit('SETTINGS_CLOSE_REQUESTED', { source: 'close-button' });
+                });
             }
 
-            // Tab navigation listeners
+            // Tab navigation listeners (Pure UI - OK to handle directly)
             this.tabElements.forEach((tabData, tabName) => {
                 if (tabData.button) {
                     tabData.button.addEventListener('click', () => this.switchTab(tabName));
                 }
             });
 
-            // NOTE: Settings commands are handled by GameOrchestrator (Clean Architecture)
-            // GameOrchestrator listens to INPUT_COMMAND and calls our public methods
-            // This maintains proper separation of concerns and command pattern consistency
-
-            // REMOVED: Backdrop click listener - only X button and ESC should close modal
-            // Clean implementation: Modal stays open until explicit close action
+            // NOTE: All settings commands now routed through GameOrchestrator (Clean Architecture)
+            // GameOrchestrator validates game state and calls SettingsManager methods appropriately
 
         } catch (error) {
             this.error('Failed to setup event listeners:', error);
@@ -251,13 +247,7 @@ export default class SettingsManager extends IGameSystem {
             // Set modal state to opening
             this.modalState = SettingsManager.MODAL_STATES.OPENING;
 
-            // Capture current game state for smart resume
-            this.captureGameState();
-
-            // Auto-pause game if it's running
-            await this.pauseGameForSettings();
-
-            // Show modal with animation
+            // Show modal with animation (Pure UI responsibility)
             this.showModalWithAnimation();
 
             // Update modal state to open after animation
@@ -275,6 +265,7 @@ export default class SettingsManager extends IGameSystem {
             this.log('Settings modal opened as centralized overlay');
         } catch (error) {
             this.modalState = SettingsManager.MODAL_STATES.CLOSED;
+            this.isModalOpen = false; // Reset on error
             this.error('Failed to open settings modal:', error);
         }
     }
@@ -289,11 +280,8 @@ export default class SettingsManager extends IGameSystem {
             // Set modal state to closing
             this.modalState = SettingsManager.MODAL_STATES.CLOSING;
 
-            // Hide modal with animation
+            // Hide modal with animation (Pure UI responsibility)
             this.hideModalWithAnimation();
-
-            // Smart resume game based on previous state
-            await this.resumeGameFromSettings();
 
             // Update modal state to closed after animation
             setTimeout(() => {
@@ -310,80 +298,13 @@ export default class SettingsManager extends IGameSystem {
             this.log('Settings modal closed from centralized overlay');
         } catch (error) {
             this.modalState = SettingsManager.MODAL_STATES.OPEN;
+            this.isModalOpen = true; // Reset on error
             this.error('Failed to close settings modal:', error);
         }
     }
 
-    /**
-     * Capture current game state for smart resume
-     */
-    captureGameState() {
-        if (this.gameManager) {
-            // Capture detailed game state for smart pause/resume logic
-            const currentState = this.gameManager.getState();
-            this.wasGamePaused = (currentState === 'paused');
-            this.previousGameState = {
-                status: currentState,
-                isPaused: this.wasGamePaused,
-                timestamp: Date.now()
-            };
-            this.log('Game state captured for smart pause/resume:', this.previousGameState);
-        } else {
-            this.warn('GameManager not available for state capture');
-            this.wasGamePaused = false;
-            this.previousGameState = null;
-        }
-    }
 
-    /**
-     * Pause game when opening settings (if not already paused)
-     */
-    async pauseGameForSettings() {
-        if (!this.gameOrchestrator || !this.gameManager) {
-            this.warn('GameOrchestrator or GameManager not available for pause');
-            return;
-        }
 
-        try {
-            const currentState = this.gameManager.getState();
-            
-            // Smart pause logic: Only pause if game is actively playing
-            if (!this.wasGamePaused && currentState === 'playing') {
-                await this.gameOrchestrator.executeCommand('PAUSE_GAME');
-                this.log('Game auto-paused for settings (was playing)');
-            } else {
-                this.log(`Game not paused for settings (state: ${currentState}, was already paused: ${this.wasGamePaused})`);
-            }
-        } catch (error) {
-            this.error('Failed to pause game for settings:', error);
-        }
-    }
-
-    /**
-     * Resume game when closing settings (smart resume logic)
-     */
-    async resumeGameFromSettings() {
-        if (!this.gameOrchestrator || !this.gameManager) {
-            this.warn('GameOrchestrator or GameManager not available for resume');
-            return;
-        }
-
-        try {
-            const currentState = this.gameManager.getState();
-            
-            // Smart resume logic: Only resume if we paused it AND it's currently paused
-            if (!this.wasGamePaused && currentState === 'paused') {
-                await this.gameOrchestrator.executeCommand('RESUME_GAME');
-                this.log('Game auto-resumed from settings (was playing before)');
-            } else if (this.wasGamePaused && currentState === 'paused') {
-                this.log('Game remains paused (was already paused before settings)');
-            } else {
-                this.log(`Game state preserved (current: ${currentState}, was paused: ${this.wasGamePaused})`);
-            }
-        } catch (error) {
-            this.error('Failed to resume game from settings:', error);
-        }
-    }
 
     /**
      * Show modal with smooth animation
@@ -458,7 +379,8 @@ export default class SettingsManager extends IGameSystem {
      */
     async loadSettings() {
         try {
-            const storedSettings = await this.storageSystem.getItem('gameSettings') || {};
+            // Use StorageSystem's loadSettings method (correct API)
+            const storedSettings = await this.storageSystem.loadSettings() || {};
             this.currentSettings = this.mergeWithDefaults(storedSettings);
             this.log('Settings loaded:', this.currentSettings);
         } catch (error) {

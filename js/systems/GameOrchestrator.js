@@ -58,6 +58,12 @@ export default class GameOrchestrator extends IGameSystem {
         // Game Start State
         this.gameStartState = 'WAITING_FOR_START'; // WAITING_FOR_START, PLAYING
         this.welcomeMessageId = null;
+        
+        // Settings state tracking (Gaming Best Practice)
+        this.settingsState = {
+            wasGamePausedBeforeSettings: false,
+            gameStateBeforeSettings: null
+        };
     }
 
     async onInitialize() {
@@ -186,6 +192,15 @@ export default class GameOrchestrator extends IGameSystem {
         // Listen for Fullscreen State Changes (ESC key, external changes)
         this.eventSystem.on('FULLSCREEN_STATE_CHANGED', (data) => {
             this.updateFullscreenButtonIcon(data.isFullscreen);
+        });
+        
+        // Listen for Settings Button Events (Clean Architecture)
+        this.eventSystem.on('SETTINGS_BUTTON_CLICKED', (data) => {
+            this.handleSettingsButtonClicked(data);
+        });
+        
+        this.eventSystem.on('SETTINGS_CLOSE_REQUESTED', (data) => {
+            this.handleSettingsCloseRequested(data);
         });
     }
 
@@ -499,8 +514,68 @@ export default class GameOrchestrator extends IGameSystem {
      * Toggle settings modal - handles TOGGLE_SETTINGS command from InputSystem
      */
     async toggleSettings() {
+        // Gaming Best Practice: Context-sensitive ESC behavior (like Space key)
+        const currentGameState = this.gameManager?.getState() || 'idle';
+        
+        // Block settings during game over (Gaming Industry Standard)
+        if (currentGameState === 'game_over') {
+            this.log('Settings blocked during game over screen');
+            return false;
+        }
+        
+        // CONTEXT-SENSITIVE LOGIC: Match Space key behavior for consistency
+        if (this.gameStartState === 'WAITING_FOR_START') {
+            // Before game starts: ESC opens settings directly (no pause needed)
+            if (this.settingsManager && !this.settingsManager.isModalOpen) {
+                await this.settingsManager.open();
+                this.log('Settings opened - game not started yet');
+                return true;
+            } else if (this.settingsManager && this.settingsManager.isModalOpen) {
+                await this.settingsManager.close();
+                this.log('Settings closed - game not started yet');
+                return true;
+            }
+        }
+        
+        // DURING GAMEPLAY: Standard toggle with pause logic
         if (this.settingsManager) {
-            await this.settingsManager.toggle();
+            if (this.settingsManager.isModalOpen) {
+                // CLOSE SETTINGS: Smart resume logic with stored state
+                await this.settingsManager.close();
+                
+                // Resume game if we paused it for settings (using stored state)
+                if (!this.settingsState.wasGamePausedBeforeSettings && currentGameState === 'paused') {
+                    this.gameManager.resumeGame(); // Direct call, no toast
+                    this.uiFacade?.updateGameState('playing');
+                    this.eventSystem?.emit('GAME_RESUME');
+                    // NO notification toast for silent resume
+                    this.log('Game silently resumed after settings close');
+                }
+                
+                // Reset settings state
+                this.settingsState.wasGamePausedBeforeSettings = false;
+                this.settingsState.gameStateBeforeSettings = null;
+                
+                this.log('Settings closed via toggle');
+            } else {
+                // OPEN SETTINGS: Smart pause logic with state capture
+                // Capture ORIGINAL state BEFORE pausing
+                this.settingsState.wasGamePausedBeforeSettings = (currentGameState === 'paused');
+                this.settingsState.gameStateBeforeSettings = currentGameState;
+                
+                if (!this.settingsState.wasGamePausedBeforeSettings && currentGameState === 'playing') {
+                    // Silent pause for settings (NO TOAST)
+                    this.gameManager.pauseGame(); // Direct call, no toast
+                    this.uiFacade?.updateGameState('paused');
+                    this.eventSystem?.emit('GAME_PAUSE');
+                    // NO notification toast for settings pause
+                    this.log('Game silently paused for settings');
+                }
+                
+                await this.settingsManager.open();
+                this.log('Settings opened via toggle');
+            }
+            
             this.log('Settings toggled via GameOrchestrator command');
         } else {
             this.warn('SettingsManager not available for toggle command');
@@ -512,7 +587,27 @@ export default class GameOrchestrator extends IGameSystem {
      * Open settings modal - handles OPEN_SETTINGS command
      */
     async openSettings() {
+        // Gaming Best Practice: Validate game state before opening settings
+        const currentGameState = this.gameManager?.getState();
+        
+        // Block settings during game over (Gaming Industry Standard)
+        if (currentGameState === 'game_over') {
+            this.log('Settings blocked during game over screen');
+            return false;
+        }
+        
         if (this.settingsManager) {
+            // Silent pause logic for settings (NO TOAST)
+            const wasGamePaused = (currentGameState === 'paused');
+            if (!wasGamePaused && currentGameState === 'playing') {
+                // Silent pause for settings (NO TOAST)
+                this.gameManager.pauseGame(); // Direct call, no toast
+                this.uiFacade?.updateGameState('paused');
+                this.eventSystem?.emit('GAME_PAUSE');
+                // NO notification toast for settings pause
+                this.log('Game silently paused for settings');
+            }
+            
             await this.settingsManager.open();
             this.log('Settings opened via GameOrchestrator command');
         } else {
@@ -526,7 +621,22 @@ export default class GameOrchestrator extends IGameSystem {
      */
     async closeSettings() {
         if (this.settingsManager) {
+            // Capture game state before closing settings
+            const currentGameState = this.gameManager?.getState();
+            const wasGamePaused = (currentGameState === 'paused');
+            
             await this.settingsManager.close();
+            
+            // Silent resume logic for settings (NO TOAST)
+            // Only resume if we auto-paused it for settings
+            if (!wasGamePaused && currentGameState === 'paused') {
+                this.gameManager.resumeGame(); // Direct call, no toast
+                this.uiFacade?.updateGameState('playing');
+                this.eventSystem?.emit('GAME_RESUME');
+                // NO notification toast for silent resume
+                this.log('Game silently resumed after settings close');
+            }
+            
             this.log('Settings closed via GameOrchestrator command');
         } else {
             this.warn('SettingsManager not available for close command');
@@ -911,6 +1021,36 @@ export default class GameOrchestrator extends IGameSystem {
         });
     }
 
+    /**
+     * Handle Settings Button Events (Clean Architecture)
+     * SettingsManager UI → Event → GameOrchestrator → Command Pattern
+     */
+    handleSettingsButtonClicked(data) {
+        // Route settings button clicks through proper Command Pattern
+        this.executeCommand('OPEN_SETTINGS').then(result => {
+            if (result) {
+                this.log(`Settings opened via ${data.source} button`);
+            } else {
+                this.warn(`Failed to open settings via ${data.source} button`);
+            }
+        }).catch(error => {
+            this.error('Settings button click handler error:', error);
+        });
+    }
+
+    handleSettingsCloseRequested(data) {
+        // Route settings close requests through proper Command Pattern
+        this.executeCommand('CLOSE_SETTINGS').then(result => {
+            if (result) {
+                this.log(`Settings closed via ${data.source}`);
+            } else {
+                this.warn(`Failed to close settings via ${data.source}`);
+            }
+        }).catch(error => {
+            this.error('Settings close request handler error:', error);
+        });
+    }
+
     spawnNextPiece() {
         if (this.pieceSystem) {
             const spawnResult = this.pieceSystem.spawnNextPiece();
@@ -969,6 +1109,21 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     debug() {
+    }
+
+    /**
+     * Logging helpers
+     */
+    log(...args) {
+        console.log(`[GameOrchestrator]`, ...args);
+    }
+
+    warn(...args) {
+        console.warn(`[GameOrchestrator]`, ...args);
+    }
+
+    error(...args) {
+        console.error(`[GameOrchestrator]`, ...args);
     }
 }
 

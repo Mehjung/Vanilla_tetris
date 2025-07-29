@@ -72,7 +72,13 @@ export default class InputSystem extends IGameSystem {
     try {
       // 🐟 FIX: Correct StorageSystem method name
       const settings = (await this.storageSystem?.loadSettings()) || {};
-      this.keyMappings = settings.controls || this.getDefaultKeyMappings();
+      
+      // 🎯 FIX: Merge defaults with stored controls to ensure ESC mapping
+      const defaults = this.getDefaultKeyMappings();
+      const storedControls = settings.controls || {};
+      
+      // Merge: defaults as base, stored controls as overrides
+      this.keyMappings = { ...defaults, ...storedControls };
     } catch (error) {
       this.keyMappings = this.getDefaultKeyMappings();
     }
@@ -113,10 +119,9 @@ export default class InputSystem extends IGameSystem {
 
     if (!command) return; // Ignore unmapped keys
 
-    // Prevent browser defaults for game keys
-    if (keyCode !== "Escape") {
-      event.preventDefault();
-    }
+    // Prevent browser defaults for all game keys including ESC
+    // ESC now handled exclusively through our game pipeline
+    event.preventDefault();
 
     // Prevent repeat events for non-movement keys
     if (this.pressedKeys.has(keyCode) && !this.isMovementKey(keyCode)) {

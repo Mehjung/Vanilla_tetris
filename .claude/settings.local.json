@@ -36,7 +36,9 @@
       "mcp__serena__find_referencing_symbols",
       "mcp__serena__summarize_changes",
       "Bash(touch:*)",
-      "Bash(npm test:*)"
+      "Bash(npm test:*)",
+      "mcp__playwright__browser_wait_for",
+      "mcp__playwright__browser_close"
     ],
     "deny": []
   },
