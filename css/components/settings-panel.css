@@ -9,18 +9,23 @@
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(0, 0, 0, 0.8);
-    backdrop-filter: blur(15px);
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(3px);
     z-index: var(--z-modal);
     display: flex;
     justify-content: center;
     align-items: center;
     opacity: 0;
-    transition: opacity var(--transition-normal);
+    transform: scale(0.95);
+    transition: opacity 200ms ease-out, transform 200ms ease-out;
+    pointer-events: none;
 }
 
-.settings-panel.show {
+/* Gaming Standard: 200ms modal transitions */
+.settings-panel.modal-visible {
     opacity: 1;
+    transform: scale(1);
+    pointer-events: all;
 }
 
 .settings-content {
@@ -32,12 +37,12 @@
     backdrop-filter: blur(20px);
     overflow: hidden;
     box-shadow: var(--shadow-xl);
-    transform: scale(0.9);
-    transition: transform var(--transition-normal);
+    transform: translateY(20px);
+    transition: transform 200ms ease-out;
 }
 
-.settings-panel.show .settings-content {
-    transform: scale(1);
+.settings-panel.modal-visible .settings-content {
+    transform: translateY(0);
 }
 
 /* Settings Header */

@@ -99,6 +99,7 @@ export default class GameOrchestrator extends IGameSystem {
         this.notificationManager = this.getDependency('NotificationManager');
         this.lineClearCoordinator = this.getDependency('LineClearCoordinator');
         this.uiUpdateCoordinator = this.getDependency('UIUpdateCoordinator');
+        this.settingsManager = this.getDependency('SettingsManager');
     }
 
     setupEventSystem() {
@@ -118,6 +119,11 @@ export default class GameOrchestrator extends IGameSystem {
         
         // Special input commands (context-sensitive)
         this.registerCommand('SPACE_PRESSED', this.handleSpacePressed.bind(this));
+        
+        // Settings commands (Clean Architecture: GameOrchestrator coordinates UI flow)
+        this.registerCommand('TOGGLE_SETTINGS', this.toggleSettings.bind(this));
+        this.registerCommand('OPEN_SETTINGS', this.openSettings.bind(this));
+        this.registerCommand('CLOSE_SETTINGS', this.closeSettings.bind(this));
         
         // Piece commands
         this.registerCommand('MOVE_LEFT', this.movePieceLeft.bind(this));
@@ -484,6 +490,47 @@ export default class GameOrchestrator extends IGameSystem {
         
         // Emit events AFTER systems are updated
         this.eventSystem?.emit('GAME_OVER');
+        return true;
+    }
+
+    // === Settings Commands (Clean Architecture) ===
+
+    /**
+     * Toggle settings modal - handles TOGGLE_SETTINGS command from InputSystem
+     */
+    async toggleSettings() {
+        if (this.settingsManager) {
+            await this.settingsManager.toggle();
+            this.log('Settings toggled via GameOrchestrator command');
+        } else {
+            this.warn('SettingsManager not available for toggle command');
+        }
+        return true;
+    }
+
+    /**
+     * Open settings modal - handles OPEN_SETTINGS command
+     */
+    async openSettings() {
+        if (this.settingsManager) {
+            await this.settingsManager.open();
+            this.log('Settings opened via GameOrchestrator command');
+        } else {
+            this.warn('SettingsManager not available for open command');
+        }
+        return true;
+    }
+
+    /**
+     * Close settings modal - handles CLOSE_SETTINGS command
+     */
+    async closeSettings() {
+        if (this.settingsManager) {
+            await this.settingsManager.close();
+            this.log('Settings closed via GameOrchestrator command');
+        } else {
+            this.warn('SettingsManager not available for close command');
+        }
         return true;
     }
 

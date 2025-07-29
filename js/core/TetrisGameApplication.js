@@ -95,6 +95,9 @@ class TetrisGameApplication {
     const { default: UIUpdateCoordinator } = await import(
       "../systems/UIUpdateCoordinator.js"
     );
+    const { default: SettingsManager } = await import(
+      "../systems/SettingsManager.js"
+    );
     const { default: GameOrchestrator } = await import(
       "../systems/GameOrchestrator.js"
     );
@@ -159,6 +162,11 @@ class TetrisGameApplication {
       UIUpdateCoordinator,
       ["UIFacade"]
     );
+    this.systemFactory.registerSystem(
+      "SettingsManager",
+      SettingsManager,
+      ["UIFacade", "ConfigManager", "StorageSystem", "UIUpdateCoordinator"]
+    );
     this.systemFactory.registerSystem("GameOrchestrator", GameOrchestrator, [
       "GameManager",
       "StorageSystem",
@@ -174,6 +182,7 @@ class TetrisGameApplication {
       "NotificationManager",
       "LineClearCoordinator",
       "UIUpdateCoordinator",
+      "SettingsManager",
       "InputSystem",
     ]);
   }
@@ -201,6 +210,7 @@ class TetrisGameApplication {
       "NotificationManager",
       "LineClearCoordinator",
       "UIUpdateCoordinator",
+      "SettingsManager",
     ];
 
     for (const systemName of systemNames) {
