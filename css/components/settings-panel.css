@@ -442,3 +442,40 @@
         font-size: 1.5rem;
     }
 }
+
+/* Gaming UX: Key binding feedback */
+.key-bind.capturing {
+    background: var(--color-accent);
+    color: white;
+    animation: pulse 1s infinite;
+}
+
+.key-bind.updated {
+    background: var(--color-primary);
+    color: white;
+    transform: scale(1.05);
+}
+
+.key-bind.capture-success {
+    background: #00ff88;
+    color: white;
+    transform: scale(1.1);
+    box-shadow: 0 0 15px rgba(0, 255, 136, 0.5);
+}
+
+.key-bind.error {
+    background: #ff4444;
+    color: white;
+    animation: shake 0.5s ease-in-out;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+}
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+}

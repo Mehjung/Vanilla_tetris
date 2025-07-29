@@ -304,28 +304,204 @@ export default class InputSystem extends IGameSystem {
   /**
    * Update key mapping
    */
-  async updateKeyMapping(action, keyCode) {
+  async updateKeyMapping(command, keyCode) {
     try {
-      // Find current key for this action and remove it
+      // Find current key for this command and remove it
       for (const [key, cmd] of Object.entries(this.keyMappings)) {
-        if (cmd === action) {
+        if (cmd === command) {
           delete this.keyMappings[key];
           break;
         }
       }
 
       // Set new mapping
-      this.keyMappings[keyCode] = action;
+      this.keyMappings[keyCode] = command;
 
-      // Save to storage using correct API
+      // CRITICAL FIX: Convert command back to action for UI updates
+      const action = this.getActionForCommand(command);
+      if (action) {
+        // CENTRAL STATE: Immediately notify all UI (no race conditions)
+        this.notifyUIOfKeyChange(action, keyCode);
+      } else {
+        console.error(`[InputSystem] Cannot find action for command: ${command}`);
+      }
+
+      // Save to storage using correct API (async, but UI already updated)
       const settings = (await this.storageSystem?.loadSettings()) || {};
       settings.controls = this.convertToStorageFormat(this.keyMappings);
       await this.storageSystem?.saveSettings(settings);
       
-      console.log(`[InputSystem] Key mapping updated: ${action} -> ${keyCode}`);
+      console.log(`[InputSystem] Key mapping updated: ${command} -> ${keyCode}`);
     } catch (error) {
       console.error('[InputSystem] Error updating key mapping:', error);
     }
+  }
+
+  /**
+   * CENTRAL CONTROL STATE: Notify all UI layers of key changes
+   * GAMING ARCHITECTURE: InputSystem as Single Source of Truth
+   */
+  notifyUIOfKeyChange(action, keyCode) {
+    try {
+      // 1. Update Settings Panel button immediately (no race conditions)
+      this.updateSettingsPanelButton(action, keyCode);
+      
+      // 2. Update Board Control Display immediately
+      this.updateBoardControlDisplay(action, keyCode);
+      
+      // 3. Emit confirmation event for other systems if needed
+      if (this.eventSystem) {
+        this.eventSystem.emit('CONTROL_BINDING_CONFIRMED', {
+          action,
+          keyCode,
+          timestamp: Date.now(),
+          source: 'InputSystem'
+        });
+      }
+      
+      console.log(`[InputSystem] UI notified of key change: ${action} -> ${keyCode}`);
+      
+    } catch (error) {
+      console.error('[InputSystem] Error notifying UI of key change:', error);
+    }
+  }
+
+  /**
+   * CENTRAL UI UPDATE: Settings Panel Button
+   * DIRECT CONTROL: No event chains, no race conditions
+   */
+  updateSettingsPanelButton(action, keyCode) {
+    try {
+      // Find the button for this action
+      const button = document.querySelector(`[data-action="${action}"]`);
+      if (!button) {
+        console.warn(`[InputSystem] Settings panel button not found for action: ${action}`);
+        return;
+      }
+      
+      // Format key for display
+      const keyDisplay = this.formatKeyForDisplay(keyCode);
+      
+      // Update button immediately
+      button.textContent = keyDisplay;
+      button.setAttribute('data-original-key', keyDisplay);
+      
+      // Visual feedback
+      button.classList.add('updated');
+      setTimeout(() => {
+        button.classList.remove('updated');
+      }, 1000);
+      
+      console.log(`[InputSystem] Settings panel button updated: ${action} -> ${keyDisplay}`);
+      
+    } catch (error) {
+      console.error('[InputSystem] Error updating settings panel button:', error);
+    }
+  }
+
+  /**
+   * CENTRAL UI UPDATE: Board Control Display  
+   * DIRECT CONTROL: Immediate visual sync
+   */
+  updateBoardControlDisplay(action, keyCode) {
+    try {
+      // Map actions to control display elements
+      const controlMapping = {
+        'moveLeft': 'control-move',
+        'moveRight': 'control-move', 
+        'softDrop': 'control-soft-drop',
+        'hardDrop': 'control-hard-drop',
+        'rotateClockwise': 'control-rotate',
+        'rotateCounterClockwise': 'control-rotate-ccw',
+        'hold': 'control-hold',
+        'pause': null // Pause key not displayed in controls panel
+      };
+      
+      const controlElementId = controlMapping[action];
+      if (!controlElementId) {
+        return; // Action not displayed in board controls
+      }
+      
+      const controlElement = document.getElementById(controlElementId);
+      if (!controlElement) {
+        console.warn(`[InputSystem] Control display element not found: ${controlElementId}`);
+        return;
+      }
+      
+      // Special handling for move controls (Left + Right combined)
+      if (action === 'moveLeft' || action === 'moveRight') {
+        this.updateCombinedMoveDisplay();
+      } else {
+        // Single key display
+        const keyDisplay = this.formatKeyForDisplay(keyCode);
+        controlElement.textContent = keyDisplay;
+        
+        // Visual feedback
+        controlElement.classList.add('updated');
+        setTimeout(() => {
+          controlElement.classList.remove('updated');
+        }, 1000);
+      }
+      
+      console.log(`[InputSystem] Board control display updated: ${action} -> ${keyCode}`);
+      
+    } catch (error) {
+      console.error('[InputSystem] Error updating board control display:', error);
+    }
+  }
+
+  /**
+   * CENTRAL UI UPDATE: Combined Move Display (Left + Right)
+   * GAMING UX: Shows both keys in compact format
+   */
+  updateCombinedMoveDisplay() {
+    try {
+      const leftKey = this.getKeyBindingForAction('moveLeft');
+      const rightKey = this.getKeyBindingForAction('moveRight');
+      
+      const controlElement = document.getElementById('control-move');
+      if (!controlElement) return;
+      
+      const leftDisplay = this.formatKeyForDisplay(leftKey);
+      const rightDisplay = this.formatKeyForDisplay(rightKey);
+      
+      // GAMING UX: Compact display for move keys
+      controlElement.textContent = `${leftDisplay} ${rightDisplay}`;
+      
+      // Visual feedback
+      controlElement.classList.add('updated');
+      setTimeout(() => {
+        controlElement.classList.remove('updated');
+      }, 1000);
+      
+    } catch (error) {
+      console.error('[InputSystem] Error updating combined move display:', error);
+    }
+  }
+
+  /**
+   * UTILITY: Format key code for user-friendly display
+   * REUSED: Same logic as SettingsManager but centralized
+   */
+  formatKeyForDisplay(keyCode) {
+    const keyMap = {
+      'Space': 'Space',
+      'ArrowLeft': '←',
+      'ArrowRight': '→', 
+      'ArrowUp': '↑',
+      'ArrowDown': '↓',
+      'KeyA': 'A', 'KeyB': 'B', 'KeyC': 'C', 'KeyD': 'D', 'KeyE': 'E',
+      'KeyF': 'F', 'KeyG': 'G', 'KeyH': 'H', 'KeyI': 'I', 'KeyJ': 'J',
+      'KeyK': 'K', 'KeyL': 'L', 'KeyM': 'M', 'KeyN': 'N', 'KeyO': 'O',
+      'KeyP': 'P', 'KeyQ': 'Q', 'KeyR': 'R', 'KeyS': 'S', 'KeyT': 'T',
+      'KeyU': 'U', 'KeyV': 'V', 'KeyW': 'W', 'KeyX': 'X', 'KeyY': 'Y', 'KeyZ': 'Z',
+      'Escape': 'ESC',
+      'Enter': 'Enter',
+      'ShiftLeft': 'L-Shift',
+      'ShiftRight': 'R-Shift'
+    };
+    
+    return keyMap[keyCode] || keyCode.replace('Key', '').replace('Digit', '');
   }
 
   /**
@@ -368,7 +544,7 @@ export default class InputSystem extends IGameSystem {
         return;
       }
       
-      // Update key mapping using existing method
+      // CRITICAL FIX: updateKeyMapping expects (COMMAND, keyCode) not (action, keyCode)
       await this.updateKeyMapping(command, value);
       console.log(`[InputSystem] Successfully updated ${setting} to ${value}`);
       
@@ -407,12 +583,55 @@ export default class InputSystem extends IGameSystem {
    * Validate key binding for conflicts (API for Settings UI)
    */
   validateKeyBinding(keyCode, excludeAction = null) {
+    // GAMING STANDARD: System key protection - never allow rebinding these
+    const systemKeys = ['Escape', 'Space', 'F1', 'F5', 'F11', 'F12', 'Tab', 'Alt', 'AltLeft', 'AltRight', 'Meta', 'MetaLeft', 'MetaRight'];
+    if (systemKeys.includes(keyCode)) {
+      return {
+        valid: false,
+        conflict: 'SYSTEM_KEY',
+        keyCode: keyCode,
+        reason: 'System keys cannot be rebound'
+      };
+    }
+    
+    // GAMING STANDARD: Only allow gaming-appropriate keys
+    const allowedKeys = [
+      // Arrow keys
+      'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+      // Letter keys A-Z
+      'KeyA', 'KeyB', 'KeyC', 'KeyD', 'KeyE', 'KeyF', 'KeyG', 'KeyH', 'KeyI', 'KeyJ',
+      'KeyK', 'KeyL', 'KeyM', 'KeyN', 'KeyO', 'KeyP', 'KeyQ', 'KeyR', 'KeyS', 'KeyT',
+      'KeyU', 'KeyV', 'KeyW', 'KeyX', 'KeyY', 'KeyZ',
+      // Number keys 0-9
+      'Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9',
+      // Shift keys (common in gaming)
+      'ShiftLeft', 'ShiftRight',
+      // Enter for confirmations
+      'Enter',
+      // Common gaming keys
+      'ControlLeft', 'ControlRight'
+    ];
+    
+    if (!allowedKeys.includes(keyCode)) {
+      return {
+        valid: false,
+        conflict: 'INVALID_KEY',
+        keyCode: keyCode,
+        reason: 'Key not suitable for gaming controls'
+      };
+    }
+    
+    // CRITICAL FIX: Convert action to command for proper comparison
+    const excludeCommand = excludeAction ? this.getCommandForAction(excludeAction) : null;
+    
+    // Check for conflicts with existing bindings (exclude current command being changed)
     const existingCommand = this.keyMappings[keyCode];
-    if (existingCommand && excludeAction !== existingCommand) {
+    if (existingCommand && excludeCommand !== existingCommand) {
       return {
         valid: false,
         conflict: existingCommand,
-        keyCode: keyCode
+        keyCode: keyCode,
+        reason: `Key already assigned to ${existingCommand}`
       };
     }
 
@@ -426,12 +645,29 @@ export default class InputSystem extends IGameSystem {
     try {
       this.keyMappings = this.getDefaultKeyMappings();
       
-      // Save to storage using existing method structure
+      // CENTRAL STATE: Immediately update ALL UI for ALL actions (no race conditions)
+      const actions = ['moveLeft', 'moveRight', 'softDrop', 'hardDrop', 'rotateClockwise', 'rotateCounterClockwise', 'hold', 'pause'];
+      actions.forEach(action => {
+        const keyCode = this.getKeyBindingForAction(action);
+        if (keyCode) {
+          this.notifyUIOfKeyChange(action, keyCode);
+        }
+      });
+      
+      // Save to storage using existing method structure (async, but UI already updated)
       const settings = (await this.storageSystem?.loadSettings()) || {};
       settings.controls = this.convertToStorageFormat(this.keyMappings);
       await this.storageSystem?.saveSettings(settings);
       
-      console.log('[InputSystem] Controls reset to defaults');
+      // Emit event for SettingsManager to show success feedback
+      if (this.eventSystem) {
+        this.eventSystem.emit('CONTROLS_RESET_COMPLETE', {
+          timestamp: Date.now(),
+          source: 'InputSystem'
+        });
+      }
+      
+      console.log('[InputSystem] Controls reset to defaults with complete UI sync');
       return true;
     } catch (error) {
       console.error('[InputSystem] Error resetting to defaults:', error);

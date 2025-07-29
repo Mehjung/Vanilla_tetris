@@ -123,6 +123,18 @@ class CanvasRenderer extends IGameSystem {
             }
         });
         
+        // 🎯 ARCHITECTURE: PRE_GAME State Management - 5th state system-triggered
+        this.eventSystem.on('GAME_STATE_CHANGED', (data) => {
+            if (data.currentState === 'WAITING_FOR_START') {
+                // PRE_GAME: Show empty next pieces panels (like settings 0-pieces but system-triggered)
+                this.showPreGameNextPieces();
+                console.log(`[CanvasRenderer] PRE_GAME state: Next pieces cleared for game load`);
+            } else if (data.currentState === 'PLAYING') {
+                // Game started: Normal next pieces rendering will be handled by PIECE_SPAWNED events
+                console.log(`[CanvasRenderer] Game started: Normal next pieces rendering active`);
+            }
+        });
+        
         // 🐟 SAUBERE ARCHITEKTUR: PIECE_HOLD für Hold Piece Updates
         this.eventSystem.on('PIECE_HOLD', (data) => {
             if (data && data.heldPiece !== undefined) {
@@ -723,6 +735,62 @@ class CanvasRenderer extends IGameSystem {
      * Updates next piece previews in separate canvases
      * BEST PRACTICE: Centralized Canvas rendering - no conflicts
      */
+    /**
+     * 🎯 ARCHITECTURE: PRE_GAME State - Show empty next pieces panels
+     * This is the 5th state: similar to settings 0-pieces but system-triggered
+     */
+    showPreGameNextPieces() {
+        try {
+            // Get current next pieces setting to know how many to show
+            const nextPiecesCount = this.configManager?.getSystemConfig('SettingsManager')?.nextPieces || 3;
+            
+            // Clear all canvases first
+            for (let i = 1; i <= 3; i++) {
+                const elementId = `next-${i}`;
+                const canvas = document.getElementById(elementId);
+                if (canvas) {
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    
+                    // Show empty border for enabled pieces only
+                    if (i <= nextPiecesCount) {
+                        this.drawEmptyPieceFrame(ctx, canvas.width, canvas.height);
+                        canvas.style.display = 'block';
+                    } else {
+                        canvas.style.display = 'none'; // Hide disabled pieces
+                    }
+                }
+            }
+            
+            console.log(`[CanvasRenderer] PRE_GAME: Showing ${nextPiecesCount} empty next piece frames`);
+        } catch (error) {
+            console.error('[CanvasRenderer] Error in showPreGameNextPieces:', error);
+            // Fallback: Clear all canvases
+            for (let i = 1; i <= 3; i++) {
+                const canvas = document.getElementById(`next-${i}`);
+                if (canvas) {
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+        }
+    }
+
+    /**
+     * 🎯 GAMING UX: Draw empty frame for PRE_GAME state
+     * Visual consistency with game piece previews
+     */
+    drawEmptyPieceFrame(ctx, width, height) {
+        // Subtle border to show the frame exists but is empty
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(1, 1, width - 2, height - 2);
+        
+        // Optional: Add subtle inner shadow effect
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+        ctx.strokeRect(0, 0, width, height);
+    }
+
     updateNextPiecePreviews(nextPieces) {
         if (!nextPieces) return;
         // 🐟 SRP-FIX: Empty array sollte alle next pieces clearen

@@ -10,6 +10,7 @@ export default class SettingsManager extends IGameSystem {
             'ConfigManager', 
             'StorageSystem', 
             'UIUpdateCoordinator'
+            // REMOVED: InputSystem dependency - using lazy loading instead to avoid circular dependency
         ]);
 
         // Modal state management with proper state tracking
@@ -26,6 +27,10 @@ export default class SettingsManager extends IGameSystem {
         this.settingsSchema = this.createSettingsSchema();
         this.currentSettings = {};
         this.pendingChanges = new Map();
+        
+        // CRITICAL FIX: Key capture state management
+        this.isCapturingKey = false;
+        this.currentCaptureButton = null;
 
         // Gaming performance
         this.transitionDuration = 200; // Gaming standard: 200ms transitions
@@ -37,7 +42,9 @@ export default class SettingsManager extends IGameSystem {
         this.configManager = null;
         this.storageSystem = null;
         this.uiUpdateCoordinator = null;
+        this.inputSystem = null; // CRITICAL FIX: Add InputSystem reference
     }
+    
     /**
      * Settings modal state enumeration
      * CLOSED: Modal not visible
@@ -93,6 +100,7 @@ export default class SettingsManager extends IGameSystem {
             this.configManager = this.getDependency('ConfigManager');
             this.storageSystem = this.getDependency('StorageSystem');
             this.uiUpdateCoordinator = this.getDependency('UIUpdateCoordinator');
+            // REMOVED: InputSystem dependency - using lazy loading instead
 
             // Get EventSystem for Clean Architecture communication
             this.eventSystem = this.systemFactory.eventSystem;
@@ -117,6 +125,9 @@ export default class SettingsManager extends IGameSystem {
             
             // Load settings into UI
             this.loadAllSettingsIntoUI();
+            
+            // DEFENSIVE: Clear any stuck capture states from previous sessions
+            this.clearStuckCaptureStates();
             
             // Initialize next pieces panel based on current setting
             const currentNextPieces = this.currentSettings.gameplay?.nextPieces || 3;
@@ -236,6 +247,14 @@ export default class SettingsManager extends IGameSystem {
             if (data.category === 'gameplay' && data.setting === 'nextPieces') {
                 this.updateNextPiecesPanel(data.value);
             }
+            // REMOVED: Control UI updates now handled by InputSystem centrally
+        });
+        
+        // Listen for controls reset completion for UI feedback
+        this.eventSystem.on('CONTROLS_RESET_COMPLETE', (data) => {
+            if (this.notificationManager) {
+                this.notificationManager.showStatus('Controls reset to defaults', 'success');
+            }
         });
     }
 
@@ -329,6 +348,180 @@ export default class SettingsManager extends IGameSystem {
     }
 
     /**
+     * LAYER 2: Update Board Control Panel Display 
+     * GAMING UX: Live control hints that sync with user settings
+     */
+    updateBoardControlDisplay(action, keyCode) {
+        try {
+            // Map actions to control display elements
+            const controlMapping = {
+                'moveLeft': 'control-move',
+                'moveRight': 'control-move', 
+                'softDrop': 'control-soft-drop',
+                'hardDrop': 'control-hard-drop',
+                'rotateClockwise': 'control-rotate',
+                'rotateCounterClockwise': 'control-rotate-ccw',
+                'hold': 'control-hold',
+                'pause': null // Pause key not displayed in controls panel
+            };
+            
+            const controlElementId = controlMapping[action];
+            if (!controlElementId) {
+                return; // Action not displayed in board controls
+            }
+            
+            const controlElement = document.getElementById(controlElementId);
+            if (!controlElement) {
+                this.warn(`Control display element not found: ${controlElementId}`);
+                return;
+            }
+            
+            // Special handling for move controls (Left + Right combined)
+            if (action === 'moveLeft' || action === 'moveRight') {
+                this.updateMoveControlDisplay();
+            } else {
+                // Single key display
+                const keyDisplay = this.formatKeyForDisplay(keyCode);
+                controlElement.textContent = keyDisplay;
+            }
+            
+            // Visual feedback for successful update
+            controlElement.classList.add('updated');
+            setTimeout(() => {
+                controlElement.classList.remove('updated');
+            }, 1000);
+            
+            this.log(`Board control display updated: ${action} -> ${keyCode}`);
+            
+        } catch (error) {
+            this.error('Failed to update board control display:', error);
+        }
+    }
+    
+    /**
+     * Update combined move control display (Left + Right arrows)
+     * GAMING UX: Shows both keys in compact format
+     */
+    updateMoveControlDisplay() {
+        try {
+            // LAZY LOADING: Get InputSystem when needed
+            const inputSystem = this.getInputSystem();
+            if (!inputSystem) {
+                this.warn('InputSystem not available for move control display update');
+                return;
+            }
+            
+            const leftKey = inputSystem.getKeyBindingForAction('moveLeft');
+            const rightKey = inputSystem.getKeyBindingForAction('moveRight');
+            
+            const controlElement = document.getElementById('control-move');
+            if (!controlElement) return;
+            
+            const leftDisplay = this.formatKeyForDisplay(leftKey);
+            const rightDisplay = this.formatKeyForDisplay(rightKey);
+            
+            // GAMING UX: Compact display for move keys
+            controlElement.textContent = `${leftDisplay} ${rightDisplay}`;
+            
+        } catch (error) {
+            this.error('Failed to update move control display:', error);
+        }
+    }
+
+    /**
+     * LAYER 2: Initialize Board Control Display on startup
+     * GAMING UX: Sync control hints with current key bindings
+     */
+    initializeBoardControlDisplay() {
+        try {
+            const inputSystem = this.getInputSystem();
+            if (!inputSystem) {
+                this.warn('InputSystem not available for board control display');
+                return;
+            }
+            
+            // Initialize all control displays
+            const controlActions = [
+                'softDrop', 'hardDrop', 'rotateClockwise', 'rotateCounterClockwise', 'hold'
+            ];
+            
+            controlActions.forEach(action => {
+                const keyCode = inputSystem.getKeyBindingForAction(action);
+                if (keyCode) {
+                    this.updateBoardControlDisplay(action, keyCode);
+                }
+            });
+            
+            // Special handling for move controls (combined display)
+            this.updateMoveControlDisplay();
+            
+            this.log('Board control display initialized');
+            
+        } catch (error) {
+            this.error('Failed to initialize board control display:', error);
+        }
+    }
+
+    /**
+     * DEFENSIVE: Validate button state before key capture
+     * GAMING UX: Prevent race conditions and invalid states
+     */
+    validateButtonForCapture(button, action) {
+        if (!button) {
+            this.error('Button element is null for action:', action);
+            return false;
+        }
+        
+        if (button.disabled && !button.classList.contains('capturing')) {
+            this.warn('Button is disabled and not in capturing state:', action);
+            return false;
+        }
+        
+        if (!button.dataset.action) {
+            this.error('Button missing data-action attribute:', button);
+            return false;
+        }
+        
+        if (button.dataset.action !== action) {
+            this.error('Button action mismatch:', button.dataset.action, 'vs', action);
+            return false;
+        }
+        
+        return true;
+    }
+    
+    /**
+     * DEFENSIVE: Clear any stuck capture states on startup/error recovery
+     * GAMING UX: Prevent permanent "Press key..." states
+     */
+    clearStuckCaptureStates() {
+        try {
+            const keyBindButtons = document.querySelectorAll('.key-bind');
+            let clearedCount = 0;
+            
+            keyBindButtons.forEach(button => {
+                if (button.classList.contains('capturing')) {
+                    const originalText = button.getAttribute('data-original-key') || 'Unknown';
+                    this.cancelKeyCapture(button, originalText);
+                    clearedCount++;
+                    this.warn(`Cleared stuck capture state for button:`, button.dataset.action);
+                }
+            });
+            
+            // Reset global state
+            this.isCapturingKey = false;
+            this.currentCaptureButton = null;
+            
+            if (clearedCount > 0) {
+                this.log(`Cleared ${clearedCount} stuck capture states`);
+            }
+            
+        } catch (error) {
+            this.error('Failed to clear stuck capture states:', error);
+        }
+    }
+
+    /**
      * Setup Settings UI Event Listeners - Frontend Integration
      */
     setupSettingsUIListeners() {
@@ -352,16 +545,37 @@ export default class SettingsManager extends IGameSystem {
      * Controls Tab: Key Binding Interface
      */
     setupControlsTabListeners() {
+        // DEFENSIVE: Clear any stuck capture states from previous sessions
+        this.clearStuckCaptureStates();
+        
         // Get all key binding buttons
         const keyBindButtons = document.querySelectorAll('.key-bind');
         
         keyBindButtons.forEach(button => {
             const action = button.dataset.action;
-            if (!action) return;
+            if (!action) {
+                this.warn('Key bind button missing data-action attribute:', button);
+                return;
+            }
             
-            // Click to start key capture
+            // Click to start key capture with validation
             button.addEventListener('click', (e) => {
                 e.preventDefault();
+                
+                // GAMING UX: Cancel capture if clicking same button again (accidental click protection)
+                if (this.isCapturingKey && this.currentCaptureButton === button) {
+                    const originalText = button.getAttribute('data-original-key') || 'Unknown';
+                    this.cancelKeyCapture(button, originalText);
+                    this.log(`Key capture cancelled by clicking same button: ${action}`);
+                    return;
+                }
+                
+                // DEFENSIVE: Validate button state before starting capture
+                if (!this.validateButtonForCapture(button, action)) {
+                    this.error('Button validation failed, aborting key capture');
+                    return;
+                }
+                
                 this.startKeyCapture(button, action);
             });
         });
@@ -373,19 +587,48 @@ export default class SettingsManager extends IGameSystem {
                 this.resetControlsToDefaults();
             });
         }
+        
+        this.log(`Controls tab listeners setup for ${keyBindButtons.length} buttons`);
     }
 
     /**
      * Start key capture mode for control binding
      */
     startKeyCapture(button, action) {
-        // Visual feedback: capturing mode
+        // GAMING UX: If another button is capturing, cancel it first (switch to new button)
+        if (this.isCapturingKey && this.currentCaptureButton !== button) {
+            const oldButton = this.currentCaptureButton;
+            const oldOriginalText = oldButton.getAttribute('data-original-key') || 'Unknown';
+            this.cancelKeyCapture(oldButton, oldOriginalText);
+            this.log('Cancelled previous key capture to start new one');
+        }
+        
+        // CRITICAL FIX: Prevent multiple simultaneous captures (should not happen now)
+        if (this.isCapturingKey) {
+            this.warn('Key capture still active after cleanup, aborting');
+            return;
+        }
+        
+        // CRITICAL FIX: Validate button has data-original-key (should be set by loadControlsSettings)
+        const originalText = button.getAttribute('data-original-key');
+        if (!originalText) {
+            this.error('Button missing data-original-key attribute:', button);
+            // Emergency fallback: use current text but warn
+            const fallbackText = button.textContent;
+            button.setAttribute('data-original-key', fallbackText);
+        }
+        
+        // Set global capture state
+        this.isCapturingKey = true;
+        this.currentCaptureButton = button;
+        
+        // Visual feedback: capturing mode (keep clickable for cancel feature)
         button.textContent = 'Press key...';
         button.classList.add('capturing');
-        button.disabled = true;
+        // DON'T disable: button.disabled = true; // Removed: must stay clickable for cancel
         
-        // Store original values for cancellation
-        const originalText = button.getAttribute('data-original-key') || button.textContent;
+        // Store original text from data attribute (now guaranteed to exist)
+        const safeOriginalText = button.getAttribute('data-original-key');
         
         // Key capture handler
         const captureHandler = (event) => {
@@ -396,13 +639,13 @@ export default class SettingsManager extends IGameSystem {
             
             // Cancel on Escape
             if (keyCode === 'Escape') {
-                this.cancelKeyCapture(button, originalText);
+                this.cancelKeyCapture(button, safeOriginalText);
                 document.removeEventListener('keydown', captureHandler, true);
                 return;
             }
             
             // Validate key and check for conflicts
-            this.processKeyCaptureResult(button, action, keyCode, originalText);
+            this.processKeyCaptureResult(button, action, keyCode, safeOriginalText);
             document.removeEventListener('keydown', captureHandler, true);
         };
         
@@ -412,10 +655,12 @@ export default class SettingsManager extends IGameSystem {
         // Auto-cancel after 10 seconds
         setTimeout(() => {
             if (button.classList.contains('capturing')) {
-                this.cancelKeyCapture(button, originalText);
+                this.cancelKeyCapture(button, safeOriginalText);
                 document.removeEventListener('keydown', captureHandler, true);
             }
         }, 10000);
+        
+        this.log(`Key capture started for action: ${action}`);
     }
 
     /**
@@ -424,7 +669,7 @@ export default class SettingsManager extends IGameSystem {
     async processKeyCaptureResult(button, action, keyCode, originalText) {
         try {
             // Check for conflicts using InputSystem API
-            const inputSystem = this.systemFactory.getSystem('InputSystem');
+            const inputSystem = this.getInputSystem();
             if (!inputSystem) {
                 throw new Error('InputSystem not available');
             }
@@ -441,6 +686,10 @@ export default class SettingsManager extends IGameSystem {
             const success = await this.handleSettingChange('controls', action, keyCode);
             
             if (success) {
+                // CRITICAL FIX: Reset capture state after successful binding
+                this.isCapturingKey = false;
+                this.currentCaptureButton = null;
+                
                 // Update UI with new key
                 const keyDisplay = this.formatKeyForDisplay(keyCode);
                 button.textContent = keyDisplay;
@@ -469,15 +718,26 @@ export default class SettingsManager extends IGameSystem {
      * Cancel key capture and restore original state
      */
     cancelKeyCapture(button, originalText) {
+        // CRITICAL FIX: Clear capture state
+        this.isCapturingKey = false;
+        this.currentCaptureButton = null;
+        
+        // Reset button state
         button.textContent = originalText;
         button.classList.remove('capturing');
         button.disabled = false;
+        
+        this.log('Key capture cancelled');
     }
 
     /**
      * Show key conflict error with user-friendly message
      */
     showKeyConflictError(button, keyCode, conflictCommand, originalText) {
+        // CRITICAL FIX: Reset capture state when showing conflict error
+        this.isCapturingKey = false;
+        this.currentCaptureButton = null;
+        
         const keyDisplay = this.formatKeyForDisplay(keyCode);
         button.textContent = `${keyDisplay} conflicts!`;
         button.classList.remove('capturing');
@@ -546,7 +806,7 @@ export default class SettingsManager extends IGameSystem {
      */
     async resetControlsToDefaults() {
         try {
-            const inputSystem = this.systemFactory.getSystem('InputSystem');
+            const inputSystem = this.getInputSystem();
             if (!inputSystem) {
                 throw new Error('InputSystem not available');
             }
@@ -577,7 +837,7 @@ export default class SettingsManager extends IGameSystem {
      */
     loadControlsSettings() {
         try {
-            const inputSystem = this.systemFactory.getSystem('InputSystem');
+            const inputSystem = this.getInputSystem();
             if (!inputSystem) return;
             
             // Update all key binding buttons with current settings
@@ -729,6 +989,9 @@ export default class SettingsManager extends IGameSystem {
         try {
             // Load controls settings
             this.loadControlsSettings();
+            
+            // LAYER 2: Initialize board control display
+            this.initializeBoardControlDisplay();
             
             // Load gameplay settings
             this.loadGameplaySettings();
@@ -1238,5 +1501,41 @@ export default class SettingsManager extends IGameSystem {
         this.tabElements.clear();
 
         this.log('SettingsManager destroyed');
+    }
+
+    /**
+     * LAZY LOADING: Get InputSystem when needed to avoid circular dependency
+     * This prevents the dependency issues during system initialization
+     */
+    async getInputSystemAsync() {
+        if (!this.inputSystem) {
+            try {
+                this.inputSystem = await this.systemFactory.getSystem('InputSystem');
+            } catch (error) {
+                this.warn('Failed to lazy load InputSystem:', error);
+                return null;
+            }
+        }
+        return this.inputSystem;
+    }
+
+    /**
+     * SYNCHRONOUS LAZY LOADING: Get InputSystem from cache (assumes it's already loaded)
+     * This is safe to use after initialization since InputSystem is loaded early
+     */
+    getInputSystem() {
+        // Check if we already have the cached reference
+        if (this.inputSystem) {
+            return this.inputSystem;
+        }
+
+        // Try to get from systemFactory's instance cache (synchronous lookup)
+        if (this.systemFactory && this.systemFactory.systemInstances.has('InputSystem')) {
+            this.inputSystem = this.systemFactory.systemInstances.get('InputSystem');
+            return this.inputSystem;
+        }
+
+        this.warn('InputSystem not available in cache - may need async loading');
+        return null;
     }
 }

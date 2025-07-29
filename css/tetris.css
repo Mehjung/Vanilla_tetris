@@ -557,6 +557,7 @@ body {
   font-family: var(--font-primary);
   font-weight: 700;
   color: var(--color-accent);
+  transition: all var(--transition-fast);
   background: rgba(255, 255, 255, 0.1);
   padding: var(--spacing-xs) var(--spacing-sm);
   border-radius: var(--radius-sm);
@@ -564,6 +565,14 @@ body {
   text-align: center;
   font-size: 0.75rem;
   flex-shrink: 0;
+}
+
+/* Gaming UX: Visual feedback for control updates */
+.control-key.updated {
+  background: var(--color-primary);
+  color: white;
+  transform: scale(1.05);
+  box-shadow: 0 0 10px var(--color-primary-glow);
 }
 
 .control-desc {

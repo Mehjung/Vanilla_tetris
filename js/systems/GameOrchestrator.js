@@ -211,6 +211,14 @@ export default class GameOrchestrator extends IGameSystem {
         // Emit initial UI update via coordinator
         this.uiUpdateCoordinator?.scheduleUIUpdate('GameOrchestrator', this.getGameState(), 'normal');
         
+        // 🎯 ARCHITECTURE: Emit initial PRE_GAME state for empty next pieces
+        this.eventSystem?.emit('GAME_STATE_CHANGED', {
+            previousState: null,
+            currentState: 'WAITING_FOR_START',
+            timestamp: Date.now(),
+            reason: 'INITIAL_LOAD'
+        });
+        
         // Welcome message moved to Bootstrap after loading screen is hidden
     }
 
@@ -348,6 +356,13 @@ export default class GameOrchestrator extends IGameSystem {
         // STEP 2: Change internal state
         this.gameStartState = 'PLAYING';
         
+        // 🎯 ARCHITECTURE: Emit game state change for PRE_GAME system
+        this.eventSystem?.emit('GAME_STATE_CHANGED', {
+            previousState: 'WAITING_FOR_START',
+            currentState: 'PLAYING',
+            timestamp: Date.now()
+        });
+        
         // STEP 3: Initialize game systems (SEQUENTIAL, no events yet)
         await this.gameManager.startNewGame();
         await this.gameBoardCore.reset();
@@ -464,6 +479,13 @@ export default class GameOrchestrator extends IGameSystem {
         // COORDINATED: Complete reset like F5 refresh
         this.gameStartState = 'WAITING_FOR_START';
         
+        // 🎯 ARCHITECTURE: Emit game state change for PRE_GAME system
+        this.eventSystem?.emit('GAME_STATE_CHANGED', {
+            previousState: 'PLAYING',
+            currentState: 'WAITING_FOR_START',
+            timestamp: Date.now()
+        });
+        
         // 🐟 SAUBERE ARCHITEKTUR: Eine Funktion = Ein Reset
         await this.gameManager.resetToInitialState(); // 🐟 SRP-FIX: Emittiert jetzt game.gameStarted für System Reset
         await this.gameBoardCore.reset();
@@ -497,6 +519,13 @@ export default class GameOrchestrator extends IGameSystem {
         // COORDINATED: Game state, then UI, then events
         await this.gameManager.endGame();
         this.gameStartState = 'WAITING_FOR_START';
+        
+        // 🎯 ARCHITECTURE: Emit game state change for PRE_GAME system
+        this.eventSystem?.emit('GAME_STATE_CHANGED', {
+            previousState: 'PLAYING',
+            currentState: 'WAITING_FOR_START',
+            timestamp: Date.now()
+        });
         
         // Update UI to game over state
         this.uiFacade?.updateGameState('game_over');
