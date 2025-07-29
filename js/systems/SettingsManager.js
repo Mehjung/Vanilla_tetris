@@ -631,12 +631,39 @@ export default class SettingsManager extends IGameSystem {
                 });
             });
             
-            // Lock Delay (slider/input)
+            // Lock Delay (slider with 50ms steps + live display)
             const lockDelayInput = document.getElementById('lock-delay');
+            const lockDelayDisplay = document.querySelector('.range-value');
+            
             if (lockDelayInput) {
+                // GAMING UX: Real-time value display on input (not just change)
+                const updateLockDelayDisplay = (value) => {
+                    // GAMING STANDARD: 50ms step quantization for consistent timing
+                    const quantizedValue = Math.round(value / 50) * 50;
+                    const clampedValue = Math.max(100, Math.min(1000, quantizedValue));
+                    
+                    // Update visual display immediately
+                    if (lockDelayDisplay) {
+                        lockDelayDisplay.textContent = `${clampedValue}ms`;
+                    }
+                    
+                    // Update slider to quantized value
+                    if (lockDelayInput.value != clampedValue) {
+                        lockDelayInput.value = clampedValue;
+                    }
+                    
+                    return clampedValue;
+                };
+                
+                // Real-time display update during dragging
+                lockDelayInput.addEventListener('input', (e) => {
+                    updateLockDelayDisplay(parseInt(e.target.value));
+                });
+                
+                // Final value commit on release/change
                 lockDelayInput.addEventListener('change', (e) => {
-                    const delay = parseInt(e.target.value);
-                    this.handleSettingChange('gameplay', 'lockDelay', delay);
+                    const finalValue = updateLockDelayDisplay(parseInt(e.target.value));
+                    this.handleSettingChange('gameplay', 'lockDelay', finalValue);
                 });
             }
             
@@ -741,10 +768,22 @@ export default class SettingsManager extends IGameSystem {
                 nextPiecesRadio.checked = true;
             }
             
-            // Lock Delay
+            // Lock Delay - GAMING UX: 50ms quantized + display sync
             const lockDelayInput = document.getElementById('lock-delay');
+            const lockDelayDisplay = document.querySelector('.range-value');
+            
             if (lockDelayInput) {
-                lockDelayInput.value = gameplaySettings.lockDelay || 500;
+                const lockDelayValue = gameplaySettings.lockDelay || 500;
+                // Apply 50ms quantization for consistency  
+                const quantizedValue = Math.round(lockDelayValue / 50) * 50;
+                const clampedValue = Math.max(100, Math.min(1000, quantizedValue));
+                
+                lockDelayInput.value = clampedValue;
+                
+                // Update display to match
+                if (lockDelayDisplay) {
+                    lockDelayDisplay.textContent = `${clampedValue}ms`;
+                }
             }
             
         } catch (error) {
