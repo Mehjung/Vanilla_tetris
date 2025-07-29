@@ -10,6 +10,53 @@
 
 import IGameSystem from '../interfaces/IGameSystem.js';
 
+/**
+ * Official NES Tetris gravity progression (frames per gridcell at 60 FPS)
+ * Source: https://tetris.wiki/Tetris_(NES) - observed and stored at $898E in ROM
+ */
+const NES_GRAVITY_FRAMES = [
+    48,  // Level 0
+    43,  // Level 1
+    38,  // Level 2
+    33,  // Level 3
+    28,  // Level 4
+    23,  // Level 5
+    18,  // Level 6
+    13,  // Level 7
+    8,   // Level 8
+    6,   // Level 9
+    5,   // Level 10-12
+    5,   // Level 11
+    5,   // Level 12
+    4,   // Level 13-15
+    4,   // Level 14
+    4,   // Level 15
+    3,   // Level 16-18
+    3,   // Level 17
+    3,   // Level 18
+    2,   // Level 19-28
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2,  // Levels 20-29
+    1    // Level 29+ (1 frame = immediate drop)
+];
+
+/**
+ * Calculate official NES Tetris fall speed for given level
+ * @param {number} level - Game level (0-based for consistency with NES)
+ * @returns {number} Fall speed in milliseconds
+ */
+function calculateNESFallSpeed(level) {
+    // Convert 1-based level to 0-based for NES table lookup
+    const nesLevel = Math.max(0, level - 1);
+    
+    // Get frames from NES table, with fallback for high levels
+    const frames = nesLevel < NES_GRAVITY_FRAMES.length 
+        ? NES_GRAVITY_FRAMES[nesLevel]
+        : 1; // Level 29+ uses 1 frame (immediate drop)
+    
+    // Convert frames to milliseconds (60 FPS = 16.67ms per frame)
+    return Math.round(frames * 16.67);
+}
+
 class GameManager extends IGameSystem {
     constructor() {
         super();
@@ -64,7 +111,8 @@ class GameManager extends IGameSystem {
         
         // Load configuration
         const gameConfig = this.configManager.getSystemConfig('game');
-        this.gameState.fallSpeed = gameConfig.fallSpeed || 1000;
+        // Use official NES Tetris fall speed for starting level (Doctor Biz fix)
+        this.gameState.fallSpeed = gameConfig.fallSpeed || calculateNESFallSpeed(this.gameState.level);
         
         // Initialize state from storage if available
         await this.loadPersistedState();
@@ -516,8 +564,8 @@ class GameManager extends IGameSystem {
             const oldLevel = this.gameState.level;
             this.gameState.level = expectedLevel;
             
-            // Increase fall speed
-            this.gameState.fallSpeed = Math.max(50, 1000 - (this.gameState.level - 1) * 50);
+            // Use official NES Tetris fall speed progression (Doctor Biz fix)
+            this.gameState.fallSpeed = calculateNESFallSpeed(this.gameState.level);
             
             this.notifyStateChange('levelUp', {
                 oldLevel,

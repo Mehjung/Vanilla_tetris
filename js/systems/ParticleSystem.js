@@ -262,12 +262,12 @@ export default class ParticleSystem extends IGameSystem {
         // Try to get themed color first
         if (this.themeApplier) {
             const themeColor = this.themeApplier.getParticleColor(effectType);
-            if (themeColor !== '#ffffff') { // Not fallback color
+            if (themeColor) { // Any valid theme color (including white)
                 return themeColor;
             }
         }
         
-        // Fall back to template colors
+        // Fall back to template colors only if no theme color available
         return templateColors[Math.floor(Math.random() * templateColors.length)];
     }
 

@@ -436,27 +436,27 @@ export default class UIFacade extends IGameSystem {
             return;
         }
 
-        // Verfügbare Themes in Cycle-Reihenfolge
-        const availableThemes = ['classic', 'dark', 'neon', 'retro', 'ice'];
-        
-        // Index als Instanz-Variable speichern (nicht lokal)
-        if (this.currentThemeIndex === undefined) {
-            this.currentThemeIndex = 0; // Startet mit classic
-        }
-
-        // LOKALER HANDLER (folgt Settings Button Pattern)
+        // SAUBERE ARCHITEKTUR: Kein eigener State, ThemeApplier ist Single Source of Truth
         const themeClickHandler = async () => {
             try {
-                // Nächstes Theme ermitteln (persistenter Index)
-                this.currentThemeIndex = (this.currentThemeIndex + 1) % availableThemes.length;
-                const nextTheme = availableThemes[this.currentThemeIndex];
+                // Get next theme from ThemeApplier (Single Source of Truth)
+                const themeApplier = await this.systemFactory?.getSystem('ThemeApplier');
+                if (!themeApplier) {
+                    console.error('[UIFacade] ThemeApplier not available for theme button');
+                    return;
+                }
+                
+                const nextTheme = themeApplier.getNextThemeInCycle();
+                
                 // SAUBERE ARCHITEKTUR: Event-basierte Kommunikation (keine zirkuläre Dependencies)
                 if (this.eventSystem) {
                     this.eventSystem.emit('THEME_CHANGE_REQUESTED', { theme: nextTheme });
                 } else {
+                    console.error('[UIFacade] EventSystem not available for theme change');
                 }
                 
             } catch (error) {
+                console.error('[UIFacade] Error in theme button handler:', error);
             }
         };
 

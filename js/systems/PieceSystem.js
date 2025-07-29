@@ -359,6 +359,11 @@ export default class PieceSystem extends IGameSystem {
                     this.handleGameplaySettingChanged(data);
                 }
             });
+
+            // Listen for level changes to update fall speed (Doctor Biz fix)
+            this.eventSystem.on('game.levelUp', (data) => {
+                this.handleLevelUp(data);
+            });
         }
     }
 
@@ -426,6 +431,27 @@ export default class PieceSystem extends IGameSystem {
             
         } catch (error) {
             console.error('[PieceSystem] Error handling gameplay setting change:', error);
+        }
+    }
+
+    /**
+     * Handle level up events to sync fall speed (Doctor Biz fix)
+     */
+    handleLevelUp(data) {
+        try {
+            const { oldLevel, newLevel, newFallSpeed } = data;
+            
+            if (typeof newFallSpeed === 'number' && newFallSpeed > 0) {
+                const oldFallSpeed = this.fallSpeed;
+                this.fallSpeed = newFallSpeed;
+                
+                console.log(`[PieceSystem] Level up! ${oldLevel} -> ${newLevel}, fall speed: ${oldFallSpeed}ms -> ${newFallSpeed}ms`);
+            } else {
+                console.warn('[PieceSystem] Invalid fall speed in level up event:', data);
+            }
+            
+        } catch (error) {
+            console.error('[PieceSystem] Error handling level up:', error);
         }
     }
 

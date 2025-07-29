@@ -130,12 +130,12 @@ class ThemeApplier extends IGameSystem {
                         text: '#ffffff',
                         border: '#333333'
                     },
-                    // Effects
+                    // Effects - Classic theme colors
                     effects: {
-                        lineClear: '#ffffff',
-                        tetris: '#ffff00',
-                        tSpin: '#ff00ff',
-                        perfectClear: '#00ffff'
+                        lineClear: '#f0f000', // Classic yellow-white
+                        tetris: '#ffff00', // Bright yellow for Tetris
+                        tSpin: '#a000f0', // Purple like T piece
+                        perfectClear: '#00f0f0' // Cyan like I piece
                     }
                 }
             },
@@ -177,10 +177,10 @@ class ThemeApplier extends IGameSystem {
                         border: '#2a2a3a'
                     },
                     effects: {
-                        lineClear: '#ffffff',
-                        tetris: '#ffff00',
-                        tSpin: '#ff00ff',
-                        perfectClear: '#00ffff'
+                        lineClear: '#4169e1', // Royal Blue for dark theme
+                        tetris: '#1e90ff', // Dodger Blue for Tetris
+                        tSpin: '#da70d6', // Orchid for T-spin
+                        perfectClear: '#32cd32' // Lime Green for perfect clear
                     }
                 }
             },
@@ -222,10 +222,10 @@ class ThemeApplier extends IGameSystem {
                         border: '#004466'
                     },
                     effects: {
-                        lineClear: '#ffffff',
-                        tetris: '#ffff00',
-                        tSpin: '#ff00ff',
-                        perfectClear: '#00ffff'
+                        lineClear: '#00ff00', // Bright neon green
+                        tetris: '#ff00ff', // Bright neon magenta  
+                        tSpin: '#ff0080', // Hot pink for T-spin
+                        perfectClear: '#00ffff' // Neon cyan
                     }
                 }
             },
@@ -267,10 +267,10 @@ class ThemeApplier extends IGameSystem {
                         border: '#8b4513'
                     },
                     effects: {
-                        lineClear: '#ffffff',
-                        tetris: '#ffff00',
-                        tSpin: '#ff00ff',
-                        perfectClear: '#00ffff'
+                        lineClear: '#ffa500', // Retro orange
+                        tetris: '#ffff00', // 80s yellow
+                        tSpin: '#ee82ee', // Retro violet
+                        perfectClear: '#40e0d0' // Turquoise
                     }
                 }
             },
@@ -444,6 +444,16 @@ class ThemeApplier extends IGameSystem {
         return this.currentTheme;
     }
 
+    /**
+     * Get next theme in cycle for theme button
+     */
+    getNextThemeInCycle() {
+        const availableThemes = ['classic', 'dark', 'neon', 'retro', 'ice'];
+        const currentIndex = availableThemes.indexOf(this.currentTheme);
+        const nextIndex = (currentIndex + 1) % availableThemes.length;
+        return availableThemes[nextIndex];
+    }
+
     getAvailableThemes() {
         return Object.keys(this.themes).map(key => ({
             id: key,
@@ -531,6 +541,9 @@ class ThemeApplier extends IGameSystem {
                 return this.getEffectColor('tSpin');
             case 'perfectClear':
                 return this.getEffectColor('perfectClear');
+            case 'pieceLock':
+                // Use lineClear color for piece lock particles (subtle effect)
+                return this.getEffectColor('lineClear');
             default:
                 return fallbackColor;
         }
