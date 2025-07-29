@@ -81,7 +81,7 @@ export default class SettingsManager extends IGameSystem {
                 lockDelay: { type: 'number', default: 500, min: 100, max: 1000, validate: this.validateRange }
             },
             graphics: {
-                theme: { type: 'string', default: 'classic', options: ['classic', 'dark', 'neon', 'ice'], validate: this.validateOptions },
+                theme: { type: 'string', default: 'classic', options: ['classic', 'dark', 'neon', 'retro', 'ice'], validate: this.validateOptions },
                 animations: { type: 'boolean', default: true, validate: this.validateBoolean },
                 particleEffects: { type: 'boolean', default: true, validate: this.validateBoolean },
                 screenShake: { type: 'boolean', default: true, validate: this.validateBoolean },
@@ -248,6 +248,18 @@ export default class SettingsManager extends IGameSystem {
                 this.updateNextPiecesPanel(data.value);
             }
             // REMOVED: Control UI updates now handled by InputSystem centrally
+        });
+        
+        // Listen for theme changes from external sources (like theme button)
+        this.eventSystem.on('THEME_CHANGE', (data) => {
+            if (data?.theme) {
+                this.updateThemeDropdownSelection(data.theme);
+                // Update internal settings to stay in sync
+                if (!this.currentSettings.graphics) {
+                    this.currentSettings.graphics = {};
+                }
+                this.currentSettings.graphics.theme = data.theme;
+            }
         });
         
         // Listen for controls reset completion for UI feedback
@@ -1093,6 +1105,21 @@ export default class SettingsManager extends IGameSystem {
             
         } catch (error) {
             this.error('Failed to load graphics settings:', error);
+        }
+    }
+
+    /**
+     * Update theme dropdown selection when theme changes externally (e.g., via theme button)
+     */
+    updateThemeDropdownSelection(themeName) {
+        try {
+            const themeSelect = document.getElementById('theme-select');
+            if (themeSelect && themeSelect.value !== themeName) {
+                themeSelect.value = themeName;
+                this.log(`Theme dropdown updated to reflect external theme change: ${themeName}`);
+            }
+        } catch (error) {
+            this.error('Failed to update theme dropdown selection:', error);
         }
     }
 

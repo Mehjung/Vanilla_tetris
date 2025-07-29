@@ -196,6 +196,14 @@
     box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.2);
 }
 
+/* Fix theme select dropdown visibility */
+.setting-group select option {
+    background: rgba(30, 30, 50, 0.95) !important;
+    color: var(--color-text-primary) !important;
+    padding: var(--spacing-sm);
+    border: none;
+}
+
 /* Radio Button Groups */
 .radio-group {
     display: flex;
