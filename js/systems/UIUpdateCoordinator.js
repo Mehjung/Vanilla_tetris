@@ -1,11 +1,11 @@
 // ABOUTME: Coordinates all UI updates through single frame-based pipeline
 // ABOUTME: Prevents race conditions and ensures 60fps consistency
 
-import IGameSystem from '../interfaces/IGameSystem.js';
+import IGameSystem from "../interfaces/IGameSystem.js";
 
 export default class UIUpdateCoordinator extends IGameSystem {
   constructor() {
-    super('UIUpdateCoordinator', ['UIFacade']);
+    super("UIUpdateCoordinator", ["UIFacade"]);
     this.updateQueue = new Set();
     this.frameScheduled = false;
     this.lastUpdateData = new Map(); // For change detection
@@ -13,7 +13,7 @@ export default class UIUpdateCoordinator extends IGameSystem {
   }
 
   async onInitialize() {
-    this.uiFacade = this.getDependency('UIFacade');
+    this.uiFacade = this.getDependency("UIFacade");
   }
 
   /**
@@ -22,15 +22,15 @@ export default class UIUpdateCoordinator extends IGameSystem {
    * @param {Object} data - Update data
    * @param {string} priority - Priority level ('high', 'normal', 'low')
    */
-  scheduleUIUpdate(source, data, priority = 'normal') {
+  scheduleUIUpdate(source, data, priority = "normal") {
     if (!this.isInitialized) {
-      console.warn('UIUpdateCoordinator not initialized, skipping update');
+      console.warn("UIUpdateCoordinator not initialized, skipping update");
       return;
     }
 
     // Create update key for deduplication
     const updateKey = `${source}:${JSON.stringify(data)}`;
-    
+
     // Check if data has changed
     const lastData = this.lastUpdateData.get(source);
     if (lastData && JSON.stringify(lastData) === JSON.stringify(data)) {
@@ -44,7 +44,7 @@ export default class UIUpdateCoordinator extends IGameSystem {
       data,
       priority,
       timestamp: performance.now(),
-      key: updateKey
+      key: updateKey,
     });
 
     // Schedule frame if not already scheduled
@@ -65,10 +65,12 @@ export default class UIUpdateCoordinator extends IGameSystem {
 
     // Convert Set to Array for sorting
     const updates = Array.from(this.updateQueue);
-    
+
     // Sort by priority: high > normal > low
     const priorityOrder = { high: 3, normal: 2, low: 1 };
-    updates.sort((a, b) => priorityOrder[b.priority] - priorityOrder[a.priority]);
+    updates.sort(
+      (a, b) => priorityOrder[b.priority] - priorityOrder[a.priority]
+    );
 
     // Consolidate all data into single update
     const consolidatedData = this.consolidateUpdateData(updates);
@@ -88,9 +90,9 @@ export default class UIUpdateCoordinator extends IGameSystem {
    */
   consolidateUpdateData(updates) {
     const consolidated = {};
-    
+
     // Process in priority order - higher priority overwrites lower
-    updates.forEach(update => {
+    updates.forEach((update) => {
       Object.assign(consolidated, update.data);
     });
 
@@ -115,7 +117,7 @@ export default class UIUpdateCoordinator extends IGameSystem {
     return {
       queueSize: this.updateQueue.size,
       frameScheduled: this.frameScheduled,
-      sourcesTracked: this.lastUpdateData.size
+      sourcesTracked: this.lastUpdateData.size,
     };
   }
 
