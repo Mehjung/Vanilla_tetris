@@ -122,6 +122,15 @@ class CanvasRenderer extends IGameSystem {
             }
         });
         
+        // 🔧 GAMING BEST PRACTICE: Listen to SETTING_CHANGED for hold system updates
+        this.eventSystem.on('SETTING_CHANGED', (data) => {
+            if (data.category === 'gameplay' && data.setting === 'holdEnabled') {
+                // Get current held piece from PieceSystem and trigger visual update
+                const currentHeldPiece = this.pieceSystem?.getHeldPiece();
+                this.updateHoldPiecePreview(currentHeldPiece);
+            }
+        });
+        
         // 🎬 HARD DROP ANIMATION: Event listeners for animated rendering
         this.eventSystem.on('HARD_DROP_ANIMATION_START', (data) => {
             this.hardDropAnimation = {
@@ -763,34 +772,113 @@ class CanvasRenderer extends IGameSystem {
      * BEST PRACTICE: Centralized Canvas rendering - consistent with Next Pieces
      */
     updateHoldPiecePreview(heldPiece) {
-        // Piece shapes for preview rendering (reuse from Next Pieces)
-        const pieceShapes = {
-            'I': [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
-            'O': [[1, 1], [1, 1]],
-            'T': [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
-            'S': [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
-            'Z': [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
-            'J': [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
-            'L': [[0, 0, 1], [1, 1, 1], [0, 0, 0]]
-        };
-        
-        const pieceColors = {
-            'I': '#00f5ff', 'O': '#ffff00', 'T': '#a000f0',
-            'S': '#00f000', 'Z': '#f00000', 'J': '#0000f0', 'L': '#ff8000'
-        };
-
         // Update hold canvas
         const holdCanvas = document.getElementById('hold-canvas');
-        if (holdCanvas) {
-            if (heldPiece) {
-                this.renderPiecePreview(holdCanvas, heldPiece, pieceShapes, pieceColors);
-            } else {
-                // Clear hold canvas when no piece is held
-                const ctx = holdCanvas.getContext('2d');
-                ctx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+        if (!holdCanvas) return;
+        
+        const ctx = holdCanvas.getContext('2d');
+        
+        // GAMING BEST PRACTICE: Direct synchronous check for hold enabled status
+        const holdEnabled = this.pieceSystem?.holdSystem?.holdEnabled !== false;
+        
+        if (heldPiece) {
+            // Has piece: render piece first (regardless of enabled state)
+            const pieceShapes = {
+                'I': [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
+                'O': [[1, 1], [1, 1]],
+                'T': [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+                'S': [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+                'Z': [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+                'J': [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+                'L': [[0, 0, 1], [1, 1, 1], [0, 0, 0]]
+            };
+            
+            const pieceColors = {
+                'I': '#00f5ff', 'O': '#ffff00', 'T': '#a000f0',
+                'S': '#00f000', 'Z': '#f00000', 'J': '#0000f0', 'L': '#ff8000'
+            };
+            
+            this.renderPiecePreview(holdCanvas, heldPiece, pieceShapes, pieceColors);
+            
+            // CRITICAL FIX: If disabled, render X OVER the piece (not instead of)
+            if (!holdEnabled) {
+                this.renderDisabledOverlay(ctx, holdCanvas);
             }
         } else {
+            // No piece: clear canvas first
+            ctx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+            
+            // If disabled, show disabled state (grayed background + X)
+            if (!holdEnabled) {
+                this.renderHoldDisabled(ctx, holdCanvas);
+            }
+            // If enabled + no piece: leave empty (normal state)
         }
+    }
+
+    /**
+     * Render disabled hold state with X overlay (Gaming UX Standard)
+     */
+    renderHoldDisabled(ctx, canvas) {
+        // Clear canvas first
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // GAMING UX: Semi-transparent background to show "disabled" state
+        ctx.fillStyle = 'rgba(100, 100, 100, 0.3)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        // Render prominent X to indicate disabled
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        const size = Math.min(canvas.width, canvas.height) * 0.6; // 60% of canvas size
+        
+        ctx.strokeStyle = '#ff4444'; // Red X color
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        
+        // Draw X (two diagonal lines)
+        ctx.beginPath();
+        // Top-left to bottom-right
+        ctx.moveTo(centerX - size/2, centerY - size/2);
+        ctx.lineTo(centerX + size/2, centerY + size/2);
+        // Top-right to bottom-left  
+        ctx.moveTo(centerX + size/2, centerY - size/2);
+        ctx.lineTo(centerX - size/2, centerY + size/2);
+        ctx.stroke();
+        
+        // Optional: Add border to show this is the hold area
+        ctx.strokeStyle = '#666666';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+    }
+
+    /**
+     * Render disabled overlay (X only) over existing content
+     */
+    renderDisabledOverlay(ctx, canvas) {
+        // DON'T clear canvas - render X OVER existing piece
+        
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        const size = Math.min(canvas.width, canvas.height) * 0.6; // 60% of canvas size
+        
+        // VISUAL FEEDBACK: Semi-transparent background behind X for visibility
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'; // Dark overlay for contrast
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.strokeStyle = '#ff4444'; // Red X color
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        
+        // Draw X (two diagonal lines)
+        ctx.beginPath();
+        // Top-left to bottom-right
+        ctx.moveTo(centerX - size/2, centerY - size/2);
+        ctx.lineTo(centerX + size/2, centerY + size/2);
+        // Top-right to bottom-left  
+        ctx.moveTo(centerX + size/2, centerY - size/2);
+        ctx.lineTo(centerX - size/2, centerY + size/2);
+        ctx.stroke();
     }
 
     

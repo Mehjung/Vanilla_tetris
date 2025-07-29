@@ -1016,10 +1016,8 @@ export default class PieceSystem extends IGameSystem {
         // Store the setting in the hold system
         this.holdSystem.holdEnabled = Boolean(enabled);
         
-        // If disabling hold, clear the held piece
-        if (!enabled && this.holdSystem.heldPiece) {
-            this.holdSystem.heldPiece = null;
-        }
+        // DESIGN CHANGE: DON'T clear held piece when disabling
+        // Piece should remain visible with X overlay, ready to use when re-enabled
         
         console.log(`[PieceSystem] Hold system ${enabled ? 'enabled' : 'disabled'}`);
         
