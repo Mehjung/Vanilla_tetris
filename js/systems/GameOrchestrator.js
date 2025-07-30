@@ -14,7 +14,7 @@ import IGameSystem from '../interfaces/IGameSystem.js';
 export default class GameOrchestrator extends IGameSystem {
     constructor() {
         super('GameOrchestrator', [
-            'GameManager', 'StorageSystem', 'AudioSystem',
+            'GameManager', 'StorageSystem', 'MIDISystem',
             'AnimationSystem', 'MetricsSystem', 'GameBoardCore', 'PieceSystem',
             'CanvasRenderer', 'ThemeApplier', 'CoordinatesCalculator',
             'UIFacade', 'NotificationManager', 'LineClearCoordinator'
@@ -84,7 +84,7 @@ export default class GameOrchestrator extends IGameSystem {
         // Phase 2: Core Systems
         this.gameManager = this.getDependency('GameManager');
         this.storageSystem = this.getDependency('StorageSystem');
-        this.audioSystem = this.getDependency('AudioSystem');
+        this.audioSystem = this.getDependency('MIDISystem');
         this.eventSystem = this.systemFactory.eventSystem;
         
         // Phase 3: Specialized Systems
@@ -106,6 +106,9 @@ export default class GameOrchestrator extends IGameSystem {
         this.lineClearCoordinator = this.getDependency('LineClearCoordinator');
         this.uiUpdateCoordinator = this.getDependency('UIUpdateCoordinator');
         this.settingsManager = this.getDependency('SettingsManager');
+        
+        // State management for settings pause/resume UX
+        this.preSettingsGameState = null; // Track state before opening settings
     }
 
     setupEventSystem() {
@@ -347,13 +350,18 @@ export default class GameOrchestrator extends IGameSystem {
     }
 
     async firstGameStart() {
-        // STEP 1: Hide welcome message
+        // STEP 1: Initialize audio on first game start (loads and starts Tone.js)
+        if (this.audioSystem && !this.audioSystem.audioContextReady) {
+            await this.audioSystem.initializeOnUserGesture();
+        }
+        
+        // STEP 2: Hide welcome message
         if (this.notificationManager && this.welcomeMessageId) {
             this.notificationManager.hideWelcomeMessage();
             this.welcomeMessageId = null;
         }
         
-        // STEP 2: Change internal state
+        // STEP 3: Change internal state
         this.gameStartState = 'PLAYING';
         
         // 🎯 ARCHITECTURE: Emit game state change for PRE_GAME system
@@ -363,11 +371,11 @@ export default class GameOrchestrator extends IGameSystem {
             timestamp: Date.now()
         });
         
-        // STEP 3: Initialize game systems (SEQUENTIAL, no events yet)
+        // STEP 4: Initialize game systems (SEQUENTIAL, no events yet)
         await this.gameManager.startNewGame();
         await this.gameBoardCore.reset();
         
-        // STEP 4: Spawn first piece
+        // STEP 5: Spawn first piece
         if (this.pieceSystem) {
             const spawnResult = this.pieceSystem.spawnNextPiece();
             if (!spawnResult.success) {
@@ -376,7 +384,7 @@ export default class GameOrchestrator extends IGameSystem {
             }
         }
         
-        // STEP 5: Update UI state (COORDINATED, after all systems ready)
+        // STEP 6: Update UI state (COORDINATED, after all systems ready)
         this.uiFacade?.updateGameState('playing');
         
         // 🐟 ENTFERNT: Doppeltes Event - GameManager hat bereits game.gameStarted emittiert
@@ -387,16 +395,11 @@ export default class GameOrchestrator extends IGameSystem {
 
     // Context-sensitive Space handler (übertragen aus Legacy)
     async handleSpacePressed() {
-        // BEST PRACTICE: Initialize audio on first user gesture
-        if (this.audioSystem && !this.audioSystem.audioContextReady) {
-            await this.audioSystem.initializeOnUserGesture();
-        }
-        
         const currentGameState = this.gameManager?.getState() || 'idle';
         
         // DESIGN CHANGE: Space is ONLY for game start, never pause/resume
         if (this.gameStartState === 'WAITING_FOR_START') {
-            // Initial game start
+            // Initial game start - Tone.js will be started in firstGameStart()
             await this.executeCommand('FIRST_GAME_START');
         } else if (currentGameState === 'game_over') {
             // Restart game
@@ -639,9 +642,12 @@ export default class GameOrchestrator extends IGameSystem {
         }
         
         if (this.settingsManager) {
+            // SMART STATE MANAGEMENT: Remember state before opening settings
+            this.preSettingsGameState = currentGameState;
+            this.log(`Remembered pre-settings state: ${this.preSettingsGameState}`);
+            
             // Silent pause logic for settings (NO TOAST)
-            const wasGamePaused = (currentGameState === 'paused');
-            if (!wasGamePaused && currentGameState === 'playing') {
+            if (currentGameState === 'playing') {
                 // Silent pause for settings (NO TOAST)
                 this.gameManager.pauseGame(); // Direct call, no toast
                 this.uiFacade?.updateGameState('paused');
@@ -663,21 +669,24 @@ export default class GameOrchestrator extends IGameSystem {
      */
     async closeSettings() {
         if (this.settingsManager) {
-            // Capture game state before closing settings
-            const currentGameState = this.gameManager?.getState();
-            const wasGamePaused = (currentGameState === 'paused');
-            
             await this.settingsManager.close();
             
-            // Silent resume logic for settings (NO TOAST)
-            // Only resume if we auto-paused it for settings
-            if (!wasGamePaused && currentGameState === 'paused') {
+            // SMART STATE RESTORATION: Restore exact pre-settings state
+            this.log(`Restoring pre-settings state: ${this.preSettingsGameState}`);
+            
+            if (this.preSettingsGameState === 'playing') {
+                // Only resume if game was playing BEFORE settings
                 this.gameManager.resumeGame(); // Direct call, no toast
                 this.uiFacade?.updateGameState('playing');
                 this.eventSystem?.emit('GAME_RESUME');
-                // NO notification toast for silent resume
-                this.log('Game silently resumed after settings close');
+                this.log('Game silently resumed after settings close (was playing before)');
+            } else if (this.preSettingsGameState === 'paused') {
+                // Game was already paused before settings - keep it paused!
+                this.log('Game remains paused (was paused before settings)');
             }
+            
+            // Clear the stored state
+            this.preSettingsGameState = null;
             
             this.log('Settings closed via GameOrchestrator command');
         } else {

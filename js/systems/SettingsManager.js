@@ -86,6 +86,12 @@ export default class SettingsManager extends IGameSystem {
                 particleEffects: { type: 'boolean', default: true, validate: this.validateBoolean },
                 screenShake: { type: 'boolean', default: true, validate: this.validateBoolean },
                 fpsDisplay: { type: 'boolean', default: false, validate: this.validateBoolean }
+            },
+            audio: {
+                masterVolume: { type: 'number', default: 70, min: 0, max: 100, validate: this.validateRange },
+                musicVolume: { type: 'number', default: 50, min: 0, max: 100, validate: this.validateRange },
+                sfxVolume: { type: 'number', default: 80, min: 0, max: 100, validate: this.validateRange },
+                audioTheme: { type: 'string', default: 'classic', options: ['classic', 'modern', 'retro'], validate: this.validateOptions }
             }
         };
     }
@@ -547,6 +553,9 @@ export default class SettingsManager extends IGameSystem {
             // Graphics Tab: Theme selector and toggles
             this.setupGraphicsTabListeners();
             
+            // Audio Tab: Volume controls and theme selector
+            this.setupAudioTabListeners();
+            
             this.log('Settings UI listeners initialized');
         } catch (error) {
             this.error('Failed to setup settings UI listeners:', error);
@@ -995,6 +1004,69 @@ export default class SettingsManager extends IGameSystem {
     }
 
     /**
+     * Setup audio tab event listeners
+     */
+    setupAudioTabListeners() {
+        try {
+            // Master Volume
+            const masterVolumeSlider = document.getElementById('master-volume');
+            if (masterVolumeSlider) {
+                masterVolumeSlider.addEventListener('input', (e) => {
+                    const value = parseInt(e.target.value);
+                    this.handleSettingChange('audio', 'masterVolume', value);
+                    
+                    // Update display value
+                    const rangeValue = e.target.nextElementSibling;
+                    if (rangeValue && rangeValue.classList.contains('range-value')) {
+                        rangeValue.textContent = `${value}%`;
+                    }
+                });
+            }
+            
+            // Music Volume
+            const musicVolumeSlider = document.getElementById('music-volume');
+            if (musicVolumeSlider) {
+                musicVolumeSlider.addEventListener('input', (e) => {
+                    const value = parseInt(e.target.value);
+                    this.handleSettingChange('audio', 'musicVolume', value);
+                    
+                    // Update display value
+                    const rangeValue = e.target.nextElementSibling;
+                    if (rangeValue && rangeValue.classList.contains('range-value')) {
+                        rangeValue.textContent = `${value}%`;
+                    }
+                });
+            }
+            
+            // SFX Volume
+            const sfxVolumeSlider = document.getElementById('sfx-volume');
+            if (sfxVolumeSlider) {
+                sfxVolumeSlider.addEventListener('input', (e) => {
+                    const value = parseInt(e.target.value);
+                    this.handleSettingChange('audio', 'sfxVolume', value);
+                    
+                    // Update display value
+                    const rangeValue = e.target.nextElementSibling;
+                    if (rangeValue && rangeValue.classList.contains('range-value')) {
+                        rangeValue.textContent = `${value}%`;
+                    }
+                });
+            }
+            
+            // Audio Theme
+            const audioThemeSelect = document.getElementById('audio-theme');
+            if (audioThemeSelect) {
+                audioThemeSelect.addEventListener('change', (e) => {
+                    this.handleSettingChange('audio', 'audioTheme', e.target.value);
+                });
+            }
+            
+        } catch (error) {
+            this.error('Failed to setup audio tab listeners:', error);
+        }
+    }
+
+    /**
      * Load current settings into all UI tabs
      */
     loadAllSettingsIntoUI() {
@@ -1010,6 +1082,9 @@ export default class SettingsManager extends IGameSystem {
             
             // Load graphics settings  
             this.loadGraphicsSettings();
+            
+            // Load audio settings
+            this.loadAudioSettings();
             
             this.log('All settings loaded into UI');
         } catch (error) {
@@ -1105,6 +1180,63 @@ export default class SettingsManager extends IGameSystem {
             
         } catch (error) {
             this.error('Failed to load graphics settings:', error);
+        }
+    }
+
+    /**
+     * Load audio settings into UI elements
+     */
+    loadAudioSettings() {
+        try {
+            const audioSettings = this.currentSettings.audio || {};
+            
+            // Master Volume
+            const masterVolumeSlider = document.getElementById('master-volume');
+            if (masterVolumeSlider) {
+                const value = audioSettings.masterVolume || 70;
+                masterVolumeSlider.value = value;
+                
+                // Update display value
+                const rangeValue = masterVolumeSlider.nextElementSibling;
+                if (rangeValue && rangeValue.classList.contains('range-value')) {
+                    rangeValue.textContent = `${value}%`;
+                }
+            }
+            
+            // Music Volume
+            const musicVolumeSlider = document.getElementById('music-volume');
+            if (musicVolumeSlider) {
+                const value = audioSettings.musicVolume || 50;
+                musicVolumeSlider.value = value;
+                
+                // Update display value
+                const rangeValue = musicVolumeSlider.nextElementSibling;
+                if (rangeValue && rangeValue.classList.contains('range-value')) {
+                    rangeValue.textContent = `${value}%`;
+                }
+            }
+            
+            // SFX Volume
+            const sfxVolumeSlider = document.getElementById('sfx-volume');
+            if (sfxVolumeSlider) {
+                const value = audioSettings.sfxVolume || 80;
+                sfxVolumeSlider.value = value;
+                
+                // Update display value
+                const rangeValue = sfxVolumeSlider.nextElementSibling;
+                if (rangeValue && rangeValue.classList.contains('range-value')) {
+                    rangeValue.textContent = `${value}%`;
+                }
+            }
+            
+            // Audio Theme
+            const audioThemeSelect = document.getElementById('audio-theme');
+            if (audioThemeSelect) {
+                audioThemeSelect.value = audioSettings.audioTheme || 'classic';
+            }
+            
+        } catch (error) {
+            this.error('Failed to load audio settings:', error);
         }
     }
 

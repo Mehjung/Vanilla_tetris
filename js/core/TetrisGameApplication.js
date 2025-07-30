@@ -65,7 +65,7 @@ class TetrisGameApplication {
     const { default: StorageSystem } = await import(
       "../systems/StorageSystem.js"
     );
-    const { default: AudioSystem } = await import("../systems/AudioSystem.js");
+    const { default: MIDISystem } = await import("../systems/MIDISystem.js");
     const { default: AnimationSystem } = await import(
       "../systems/AnimationSystem.js"
     );
@@ -114,7 +114,7 @@ class TetrisGameApplication {
       "EventSystem",
       "StorageSystem",
     ]);
-    this.systemFactory.registerSystem("AudioSystem", AudioSystem, [
+    this.systemFactory.registerSystem("MIDISystem", MIDISystem, [
       "ConfigManager",
       "StorageSystem",
     ]);
@@ -177,7 +177,7 @@ class TetrisGameApplication {
     this.systemFactory.registerSystem("GameOrchestrator", GameOrchestrator, [
       "GameManager",
       "StorageSystem",
-      "AudioSystem",
+      "MIDISystem",
       "AnimationSystem",
       "MetricsSystem",
       "GameBoardCore",
@@ -205,7 +205,7 @@ class TetrisGameApplication {
       "EventSystem",
       "StorageSystem",
       "InputSystem",
-      "AudioSystem",
+      "MIDISystem",
       "GameManager",
       "AnimationSystem",
       "MetricsSystem",

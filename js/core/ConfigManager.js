@@ -120,7 +120,7 @@ class ConfigManager {
             'AnimationSystem': 'animation',
             'MetricsSystem': 'metrics', 
             'GameBoardCore': 'board',
-            'AudioSystem': 'audio',
+            'MIDISystem': 'audio',
             'GameManager': 'game',
             'StorageSystem': 'storage',
             // Phase 4: Rendering Systems

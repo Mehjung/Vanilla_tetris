@@ -43,7 +43,11 @@
       "mcp__playwright__browser_console_messages",
       "Bash(cp:*)",
       "Bash(npm start)",
-      "Bash(npm run:*)"
+      "Bash(npm run:*)",
+      "Bash(ls:*)",
+      "mcp__serena__read_file",
+      "WebFetch(domain:tonejs.github.io)",
+      "WebFetch(domain:github.com)"
     ],
     "deny": []
   },
