@@ -107,8 +107,7 @@ export default class GameOrchestrator extends IGameSystem {
         this.uiUpdateCoordinator = this.getDependency('UIUpdateCoordinator');
         this.settingsManager = this.getDependency('SettingsManager');
         
-        // State management for settings pause/resume UX
-        this.preSettingsGameState = null; // Track state before opening settings
+        // REMOVED: preSettingsGameState - now using central settingsState system
     }
 
     setupEventSystem() {
@@ -572,11 +571,11 @@ export default class GameOrchestrator extends IGameSystem {
         if (this.gameStartState === 'WAITING_FOR_START') {
             // Before game starts: ESC opens settings directly (no pause needed)
             if (this.settingsManager && !this.settingsManager.isModalOpen) {
-                await this.settingsManager.open();
+                await this.centralOpenSettings();
                 this.log('Settings opened - game not started yet');
                 return true;
             } else if (this.settingsManager && this.settingsManager.isModalOpen) {
-                await this.settingsManager.close();
+                await this.centralCloseSettings();
                 this.log('Settings closed - game not started yet');
                 return true;
             }
@@ -585,39 +584,10 @@ export default class GameOrchestrator extends IGameSystem {
         // DURING GAMEPLAY: Standard toggle with pause logic
         if (this.settingsManager) {
             if (this.settingsManager.isModalOpen) {
-                // CLOSE SETTINGS: Smart resume logic with stored state
-                await this.settingsManager.close();
-                
-                // Resume game if we paused it for settings (using stored state)
-                if (!this.settingsState.wasGamePausedBeforeSettings && currentGameState === 'paused') {
-                    this.gameManager.resumeGame(); // Direct call, no toast
-                    this.uiFacade?.updateGameState('playing');
-                    this.eventSystem?.emit('GAME_RESUME');
-                    // NO notification toast for silent resume
-                    this.log('Game silently resumed after settings close');
-                }
-                
-                // Reset settings state
-                this.settingsState.wasGamePausedBeforeSettings = false;
-                this.settingsState.gameStateBeforeSettings = null;
-                
+                await this.centralCloseSettings();
                 this.log('Settings closed via toggle');
             } else {
-                // OPEN SETTINGS: Smart pause logic with state capture
-                // Capture ORIGINAL state BEFORE pausing
-                this.settingsState.wasGamePausedBeforeSettings = (currentGameState === 'paused');
-                this.settingsState.gameStateBeforeSettings = currentGameState;
-                
-                if (!this.settingsState.wasGamePausedBeforeSettings && currentGameState === 'playing') {
-                    // Silent pause for settings (NO TOAST)
-                    this.gameManager.pauseGame(); // Direct call, no toast
-                    this.uiFacade?.updateGameState('paused');
-                    this.eventSystem?.emit('GAME_PAUSE');
-                    // NO notification toast for settings pause
-                    this.log('Game silently paused for settings');
-                }
-                
-                await this.settingsManager.open();
+                await this.centralOpenSettings();
                 this.log('Settings opened via toggle');
             }
             
@@ -641,26 +611,8 @@ export default class GameOrchestrator extends IGameSystem {
             return false;
         }
         
-        if (this.settingsManager) {
-            // SMART STATE MANAGEMENT: Remember state before opening settings
-            this.preSettingsGameState = currentGameState;
-            this.log(`Remembered pre-settings state: ${this.preSettingsGameState}`);
-            
-            // Silent pause logic for settings (NO TOAST)
-            if (currentGameState === 'playing') {
-                // Silent pause for settings (NO TOAST)
-                this.gameManager.pauseGame(); // Direct call, no toast
-                this.uiFacade?.updateGameState('paused');
-                this.eventSystem?.emit('GAME_PAUSE');
-                // NO notification toast for settings pause
-                this.log('Game silently paused for settings');
-            }
-            
-            await this.settingsManager.open();
-            this.log('Settings opened via GameOrchestrator command');
-        } else {
-            this.warn('SettingsManager not available for open command');
-        }
+        await this.centralOpenSettings();
+        this.log('Settings opened via GameOrchestrator command');
         return true;
     }
 
@@ -668,30 +620,86 @@ export default class GameOrchestrator extends IGameSystem {
      * Close settings modal - handles CLOSE_SETTINGS command
      */
     async closeSettings() {
-        if (this.settingsManager) {
-            await this.settingsManager.close();
+        await this.centralCloseSettings();
+        this.log('Settings closed via GameOrchestrator command');
+        return true;
+    }
+
+    // === Central Settings Pause Management ===
+    
+    /**
+     * CENTRAL METHOD: Opens settings with consistent pause handling
+     * Used by all settings open operations (button clicks, keyboard, etc.)
+     */
+    async centralOpenSettings() {
+        if (!this.settingsManager) {
+            this.warn('SettingsManager not available for central open');
+            return false;
+        }
+
+        const currentGameState = this.gameManager?.getState();
+        
+        // CENTRAL STATE MANAGEMENT: One source of truth for pause state
+        this.settingsState = this.settingsState || {
+            wasGamePausedBeforeSettings: false,
+            gameStateBeforeSettings: null
+        };
+        
+        // Capture ORIGINAL state BEFORE any changes
+        this.settingsState.wasGamePausedBeforeSettings = (currentGameState === 'paused');
+        this.settingsState.gameStateBeforeSettings = currentGameState;
+        
+        this.log(`Central open: Captured pre-settings state: ${currentGameState} (was paused: ${this.settingsState.wasGamePausedBeforeSettings})`);
+        
+        // Silent pause logic for settings (only if game was playing)
+        if (!this.settingsState.wasGamePausedBeforeSettings && currentGameState === 'playing') {
+            // Silent pause for settings (NO TOAST)
+            this.gameManager.pauseGame(); // Direct call, no toast
+            this.uiFacade?.updateGameState('paused');
+            this.eventSystem?.emit('GAME_PAUSE');
+            this.log('Game silently paused for settings');
+        }
+        
+        await this.settingsManager.open();
+        this.log('Settings opened via central method');
+        return true;
+    }
+
+    /**
+     * CENTRAL METHOD: Closes settings with consistent pause restoration  
+     * Used by all settings close operations (button clicks, keyboard, etc.)
+     */
+    async centralCloseSettings() {
+        if (!this.settingsManager) {
+            this.warn('SettingsManager not available for central close');
+            return false;
+        }
+
+        await this.settingsManager.close();
+        
+        // CENTRAL STATE RESTORATION: Restore exact pre-settings state
+        if (this.settingsState && this.settingsState.gameStateBeforeSettings !== null) {
+            this.log(`Central close: Restoring pre-settings state: ${this.settingsState.gameStateBeforeSettings} (was paused: ${this.settingsState.wasGamePausedBeforeSettings})`);
             
-            // SMART STATE RESTORATION: Restore exact pre-settings state
-            this.log(`Restoring pre-settings state: ${this.preSettingsGameState}`);
-            
-            if (this.preSettingsGameState === 'playing') {
-                // Only resume if game was playing BEFORE settings
+            if (this.settingsState.gameStateBeforeSettings === 'playing' && !this.settingsState.wasGamePausedBeforeSettings) {
+                // Only resume if game was playing BEFORE settings AND we paused it
                 this.gameManager.resumeGame(); // Direct call, no toast
                 this.uiFacade?.updateGameState('playing');
                 this.eventSystem?.emit('GAME_RESUME');
                 this.log('Game silently resumed after settings close (was playing before)');
-            } else if (this.preSettingsGameState === 'paused') {
+            } else if (this.settingsState.wasGamePausedBeforeSettings) {
                 // Game was already paused before settings - keep it paused!
                 this.log('Game remains paused (was paused before settings)');
             }
             
-            // Clear the stored state
-            this.preSettingsGameState = null;
-            
-            this.log('Settings closed via GameOrchestrator command');
+            // Reset central state
+            this.settingsState.wasGamePausedBeforeSettings = false;
+            this.settingsState.gameStateBeforeSettings = null;
         } else {
-            this.warn('SettingsManager not available for close command');
+            this.warn('Central close: No stored settings state found');
         }
+        
+        this.log('Settings closed via central method');
         return true;
     }
 
